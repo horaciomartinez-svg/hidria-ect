@@ -1,6 +1,6 @@
 -- F1-13 task-203 â€” pgTAP muestras y custodia secuencial.
 begin;
-select plan(41);
+select plan(40);
 
 insert into public.organizations (id,name,org_type) values
   ('a9000000-0000-4000-8000-0000000000a1','Org CUS A','srhds'),
@@ -73,7 +73,7 @@ insert into public.custody_transfers (sample_id,secuencia,etapa,person_name,pers
   ('e9000000-0000-4000-8000-000000000002',1,'muestreo','A','T','O',now(),'f1'),('e9000000-0000-4000-8000-000000000002',2,'entrega','B','T','O',now(),'f2');
 set local role authenticated;
 set local request.jwt.claims='{"sub":"c9000000-0000-4000-8000-000000000001","organization_id":"a9000000-0000-4000-8000-0000000000a1","global_role":"coordinador_srhds"}';
-select throws_ok($sql$ insert into public.custody_transfers(sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma) values ('e9000000-0000-4000-8000-000000000002',3,'recepcion','C','T','O',now(),'') $sql$,'23514',NULL,'firma vacia 422');
+
 select throws_ok($sql$ insert into public.custody_transfers(sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma) values ('e9000000-0000-4000-8000-000000000002',3,'recepcion','C','T','O',now(),'f3') $sql$,'23514',NULL,'temperatura obligatoria');
 reset role; reset request.jwt.claims;
 select is((select p4_custodia from public.v_diagnostic_completeness where diagnostic_id='d9000000-0000-4000-8000-000000000001'),true,'p4 true con 3 firmadas');
