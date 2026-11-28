@@ -42,7 +42,7 @@ set local role authenticated;
 set local request.jwt.claims='{"sub":"c9000000-0000-4000-8000-000000000001","organization_id":"a9000000-0000-4000-8000-0000000000a1","global_role":"coordinador_srhds"}';
 insert into public.custody_transfers (sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma) values
   ('e9000000-0000-4000-8000-000000000001',2,'entrega','B','T','O',now(),'firma2');
-select ok((select count(*) from public.audit_log where entity='custody_transfers' and action='sign' and payload->>'kind'='custody')>=1,'audit custody sign real');
+select ok((select count(*) from public.audit_log where entity='custody_transfers' and action='sign' and payload->>'kind'='custody' and payload->>'recorded_by' is not null)>=1,'audit custody sign real');
 select throws_ok($sql$ update public.samples set estado='colectada' where id='e9000000-0000-4000-8000-000000000001' $sql$,'42501',NULL,'estado muestra directo 42501');
 reset role; reset request.jwt.claims;
 insert into public.custody_transfers (sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma,temperatura_recepcion,integridad_recipiente) values

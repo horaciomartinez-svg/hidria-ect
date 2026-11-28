@@ -3,6 +3,8 @@
 -- Forward-only; docs/02 intacto. Base main@7729fea.
 -- ============================================================================
 
+alter table public.custody_transfers add column if not exists recorded_by uuid;
+
 create or replace function public.trg_sample_guard()
 returns trigger language plpgsql security definer set search_path=public,pg_temp as $$
 declare v_org uuid; v_folio text; v_n int; v_item jsonb;
@@ -23,7 +25,7 @@ begin
       select count(*)+1 into v_n from public.samples where diagnostic_id=new.diagnostic_id;
       new.codigo:=v_folio||'-M'||lpad(v_n::text,2,'0');
     end if;
-    new.colecta_ts:=coalesce(new.colecta_ts,now());
+    if auth.uid() is not null then new.colecta_ts:=now(); else new.colecta_ts:=coalesce(new.colecta_ts,now()); end if;
     new.estado:='planificada';
   else
     if new.codigo is distinct from old.codigo or new.organization_id is distinct from old.organization_id
@@ -73,6 +75,7 @@ begin
   new.ts:=now();
   if auth.uid() is not null and new.secuencia=3 and new.temperatura_recepcion is null then raise exception 'Custodia: temperatura de recepción obligatoria.' using errcode='23514'; end if;
   if new.secuencia=3 and new.integridad_recipiente is null then new.integridad_recipiente:=true; end if;
+  if auth.uid() is not null then new.recorded_by:=auth.uid(); end if;
   perform set_config('app.custody_trigger','1',true);
   if new.secuencia=1 then update public.samples set estado='colectada' where id=new.sample_id;
   elsif new.secuencia=3 then update public.samples set estado='enviada' where id=new.sample_id; end if;
@@ -130,11 +133,11 @@ returns trigger language plpgsql security definer set search_path=public,extensi
 declare v_prev text;
 begin
   select encode(digest(coalesce(ct.firma,'')||ct.ts::text,'sha256'),'hex') into v_prev
-   from public.custody_transfers ct where ct.sample_id=new.sample_id order by ct.secuencia desc limit 1;
+   from public.custody_transfers ct where ct.sample_id=new.sample_id and ct.secuencia < new.secuencia order by ct.secuencia desc limit 1;
   if auth.uid() is not null then
     perform public.fn_audit_write(auth.uid(),'sign','custody_transfers',new.sample_id::text,
       jsonb_build_object('sample_id',new.sample_id,'secuencia',new.secuencia,'etapa',new.etapa,
-        'person_name',new.person_name,'firma_hash',encode(digest(coalesce(new.firma,''),'sha256'),'hex'),'prev_hash',v_prev));
+        'person_name',new.person_name,'recorded_by',new.recorded_by,'firma_hash',encode(digest(coalesce(new.firma,''),'sha256'),'hex'),'prev_hash',v_prev));
   end if;
   return new;
 end; $$;
@@ -169,7 +172,7 @@ select d.id as diagnostic_id,
   (select bool_and(a.verificado_v1) from public.iih_assets a where a.diagnostic_id=d.id) as p3_iih,
   (exists (select 1 from public.samples s where s.diagnostic_id=d.id
     and (select array_agg(ct.secuencia order by ct.secuencia) from public.custody_transfers ct where ct.sample_id=s.id)::int[] = array[1,2,3]
-    and (select count(*) from public.custody_transfers ct where ct.sample_id=s.id and ct.etapa=case ct.secuencia when 1 then 'muestreo' when 2 then 'entrega' when 3 then 'recepcion' end and ct.firma is not null and btrim(ct.firma)<>'') = 3)) as p4_custodia,
+    and (select count(*) from public.custody_transfers ct where ct.sample_id=s.id and ct.etapa=case ct.secuencia when 1 then 'muestreo' when 2 then 'entrega' when 3 then 'recepcion' end and ct.firma is not null and btrim(ct.firma)<>'' and (ct.secuencia <> 3 or (ct.temperatura_recepcion is not null and ct.integridad_recipiente is true))) = 3)) as p4_custodia,
   (select bool_and(wb.estado='validado_r3') from public.water_balances wb where wb.diagnostic_id=d.id) as p5_bhe,
   (exists (select 1 from public.lab_results lr join public.samples s on s.id=lr.sample_id where s.diagnostic_id=d.id and lr.dictamen is not null)) as p6_lab,
   (select count(distinct le.clave)=8 and bool_and(le.estado='cerrada') and count(*) filter (where le.estado in ('abierta','en_revision'))=0 from public.logbook_entries le where le.diagnostic_id=d.id and le.clave in ('V1','V2','V3','R1','R2','R3','R4','R5')) as p7_bitacoras,
@@ -184,6 +187,7 @@ begin
   if new.dictamen is not null and (
     select count(*) from public.custody_transfers ct where ct.sample_id=new.sample_id
       and ct.firma is not null and btrim(ct.firma)<>'' and ct.secuencia between 1 and 3
+      and (ct.secuencia <> 3 or (ct.temperatura_recepcion is not null and ct.integridad_recipiente is true))
   ) < 3 then
     raise exception 'Dictamen bloqueado: la muestra % requiere 3 transferencias firmadas de custodia.', new.sample_id;
   end if;
