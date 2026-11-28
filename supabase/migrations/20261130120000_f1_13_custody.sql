@@ -156,6 +156,10 @@ drop policy if exists custody_transfers_upd on public.custody_transfers;
 create policy custody_transfers_ins on public.custody_transfers for insert to authenticated with check (
   exists (select 1 from public.samples s where s.id=sample_id and is_diagnostic_member(s.diagnostic_id)
     and my_diagnostic_role(s.diagnostic_id) in ('coordinador','equipo')));
+drop policy if exists custody_transfers_upd on public.custody_transfers;
+create policy custody_transfers_upd on public.custody_transfers for update to authenticated using (exists (select 1 from public.samples s where s.id=sample_id and is_diagnostic_member(s.diagnostic_id))) with check (exists (select 1 from public.samples s where s.id=sample_id and is_diagnostic_member(s.diagnostic_id)));
+drop policy if exists custody_transfers_del on public.custody_transfers;
+create policy custody_transfers_del on public.custody_transfers for delete to authenticated using (exists (select 1 from public.samples s where s.id=sample_id and is_diagnostic_member(s.diagnostic_id)));
 
 -- p4 exacta
 create or replace view public.v_diagnostic_completeness with (security_invoker = true) as

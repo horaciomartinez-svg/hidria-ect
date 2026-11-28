@@ -76,7 +76,7 @@ select throws_ok($sql$
   insert into public.samples (organization_id, diagnostic_id, codigo, punto,
     tipo_muestra, params_solicitados, acreditacion_ema, estado)
   values ('11111111-1111-4111-8111-111111111111','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
-    'SEC02-M1','descarga_final','simple','[]'::jsonb,false,'planificada')
+    'SEC02-M1','descarga_final','simple','["DQO"]'::jsonb,false,'planificada')
 $sql$, '42501', NULL, 'observador no puede INSERTAR samples');
 select throws_ok($sql$
   insert into public.water_balances (organization_id, diagnostic_id, periodo_anio, mes_inicio)
