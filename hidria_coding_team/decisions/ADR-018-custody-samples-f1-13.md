@@ -42,7 +42,7 @@
 
 ### D7 — UI M7
 - `/muestras` (o pestaña del diagnóstico): listado de muestras con folio/estado/progreso 0–3; alta mínima (punto/tipo/parámetros/laboratorio/norma); detalle con stepper de 3 transferencias, formulario de firmante, bloqueo hasta completar la anterior, read-only al 3/3.
-- Offline: borrador local; las firmas/transferencias **requieren conexión** (gate); mensajes `CONFLICT_STATE`/`GATE_CUSTODIA`/403; a11y; roles coord/equipo escritura, resto lectura.
+- Offline: borrador **en memoria** (sin persistencia offline en F1); las firmas/transferencias **requieren conexión** (gate); mensajes `CONFLICT_STATE`/`GATE_CUSTODIA`/403; a11y; roles coord/equipo escritura, resto lectura.
 - Sin escritura directa de folio/secuencia/estado/tenant; sin `service_role` ni R2.
 
 ### D8 — Pruebas
