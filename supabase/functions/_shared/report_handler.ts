@@ -34,6 +34,9 @@ import {
 } from "./realtime.ts";
 import {
   buildReportsR2Config,
+  downloadObject,
+  headObject,
+  MAX_REPORT_BYTES,
   presignGetObject,
   putObject,
   type R2Config,
@@ -92,6 +95,8 @@ export interface ReportDeps {
   readonly client: ReportClient;
   readonly putObject?: typeof putObject;
   readonly presignGet?: typeof presignGetObject;
+  readonly headObject?: typeof headObject;
+  readonly download?: typeof downloadObject;
   readonly buildPdf?: typeof buildReportPdf;
   readonly broadcast?: typeof broadcastRealtime;
 }
@@ -181,6 +186,27 @@ function reporteJson(
   };
 }
 
+/** SEC-PR83-03: el documento debe pertenecer al diagnóstico/tenant y estar registrado. */
+function assertReportDocumentBinding(
+  doc: ReportDocumentRow,
+  diagnosticId: string,
+  organizationId: string,
+): void {
+  const prefix = `org/${organizationId}/diag/${diagnosticId}/`;
+  if (
+    doc.diagnosticId !== diagnosticId ||
+    doc.organizationId !== organizationId ||
+    doc.uploadStatus !== "registered" ||
+    !doc.r2Key.startsWith(prefix)
+  ) {
+    throw new ApiError(
+      "CONFLICT_STATE",
+      "El documento del reporte no corresponde al diagnóstico.",
+      { reason: "documento_no_valido" },
+    );
+  }
+}
+
 /** Handler de EF-07 con dependencias inyectables. */
 export function createReportHandler(
   config: ReportConfig,
@@ -250,6 +276,11 @@ export function createReportHandler(
             "El documento del reporte no está disponible.",
           );
         }
+        assertReportDocumentBinding(
+          document,
+          diagnosticId,
+          state.organizationId,
+        );
         const url = await presign(
           config.r2Reports,
           document.r2Key,
@@ -273,6 +304,11 @@ export function createReportHandler(
             "El documento del reporte no está disponible.",
           );
         }
+        assertReportDocumentBinding(
+          document,
+          diagnosticId,
+          state.organizationId,
+        );
         const url = await presign(
           config.r2Reports,
           document.r2Key,
@@ -293,7 +329,8 @@ export function createReportHandler(
         );
       }
       const emitible = matrix.length > 0 &&
-        matrix.every((row) => row.reporteEmitible || row.ok);
+        matrix.every((row) => row.reporteEmitible === true) &&
+        matrix.every((row) => row.ok === true);
       if (!emitible) {
         throw new ApiError(
           "GATE_REPORTE_INCOMPLETO",
@@ -349,6 +386,38 @@ export function createReportHandler(
         pdf,
         "application/pdf",
       );
+      // SEC-PR83-02: verifica el objeto remoto (HEAD tamaño/MIME) y rehashea el contenido
+      // descargado antes de registrar el documento; si no coincide ⇒ 422, sin RPC/documents.
+      const head = await (deps.headObject ?? headObject)(
+        config.r2Reports,
+        r2Key,
+      );
+      if (
+        !head.exists || head.sizeBytes !== pdf.byteLength ||
+        (head.contentType !== null && head.contentType !== "application/pdf")
+      ) {
+        throw new ApiError(
+          "VALIDATION_FILE",
+          "El reporte no se verificó en el almacenamiento.",
+          { reason: "objeto_no_verificado" },
+        );
+      }
+      const downloaded = await (deps.download ?? downloadObject)(
+        config.r2Reports,
+        r2Key,
+        MAX_REPORT_BYTES,
+      );
+      if (
+        downloaded === null ||
+        downloaded.bytes.byteLength !== pdf.byteLength ||
+        await sha256HexBytes(downloaded.bytes) !== checksum
+      ) {
+        throw new ApiError(
+          "VALIDATION_FILE",
+          "El reporte no se verificó en el almacenamiento.",
+          { reason: "checksum_no_coincide" },
+        );
+      }
       const requestHash = await sha256Hex(JSON.stringify({
         endpoint,
         diagnostic_id: diagnosticId,

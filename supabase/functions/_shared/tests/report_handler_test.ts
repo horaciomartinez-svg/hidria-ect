@@ -32,6 +32,7 @@ import {
 } from "./ef_fakes.ts";
 
 const DOC_ID = "d1000000-0000-4000-8000-000000000001";
+const OTHER_DIAG = "c1000000-0000-4000-8000-000000000002";
 const REPORT_KEY = `org/${ORG_ID}/diag/${DIAG_ID}/${DOC_ID}.pdf`;
 const URL_PREFIRMADA =
   "https://r2.example/hidria-reports/doc.pdf?X-Amz-Signature=x";
@@ -97,6 +98,7 @@ interface FakeOptions {
   r5?: Partial<FichaRow> | null;
   document?: Partial<ReportDocumentRow> | null;
   rpc?: RpcResult;
+  verify?: "ok" | "missing" | "mismatch";
 }
 
 function makeDeps(options: FakeOptions = {}): {
@@ -126,6 +128,9 @@ function makeDeps(options: FakeOptions = {}): {
     ? null
     : {
       id: DOC_ID,
+      diagnosticId: DIAG_ID,
+      organizationId: ORG_ID,
+      uploadStatus: "registered",
       folio: "MDOHI-2026-001-R1",
       createdAt: "2026-11-28T18:00:00Z",
       sha256: "a".repeat(64),
@@ -194,6 +199,25 @@ function makeDeps(options: FakeOptions = {}): {
         recorded.presigns.push({ key, ttl: ttl ?? 900 });
         return Promise.resolve(URL_PREFIRMADA);
       },
+      headObject: () =>
+        Promise.resolve(
+          options.verify === "missing"
+            ? { exists: false, sizeBytes: null, contentType: null }
+            : {
+              exists: true,
+              sizeBytes: options.verify === "mismatch"
+                ? PDF_BYTES.length - 1
+                : PDF_BYTES.length,
+              contentType: "application/pdf",
+            },
+        ),
+      download: () =>
+        Promise.resolve({
+          bytes: options.verify === "mismatch"
+            ? new Uint8Array([...PDF_BYTES, 0x01])
+            : PDF_BYTES,
+          contentType: "application/pdf",
+        }),
       broadcast: ((_config, messages: readonly RealtimeMessage[]) => {
         recorded.broadcast = messages;
         return Promise.resolve(true);
@@ -362,6 +386,40 @@ Deno.test("EF-07 409/422: conflicto de RPC e Idempotency-Key inválida", async (
     errorOf(invalid.payload).code,
     "VALIDATION_IDEMPOTENCY_KEY",
   );
+});
+
+Deno.test("EF-07 422: objeto R2 faltante o corrupto no llama RPC (SEC-PR83-02)", async () => {
+  for (const verify of ["missing", "mismatch"] as const) {
+    const { response, payload, recorded } = await call("emit-report", {}, {
+      verify,
+    });
+    assertEquals(response.status, 422);
+    assertEquals(errorOf(payload).code, "VALIDATION_FILE");
+    assertEquals(recorded.rpcCalls.length, 0);
+    assertEquals(recorded.uploads.length, 1);
+  }
+});
+
+Deno.test("EF-07 GET 409: documento de otro diagnóstico no se prefirma (SEC-PR83-03)", async () => {
+  const { response, payload, recorded } = await call("report", {}, {
+    state: { estado: "reportado", reporteDocumentId: DOC_ID },
+    document: { diagnosticId: OTHER_DIAG },
+  });
+  assertEquals(response.status, 409);
+  assertEquals(errorOf(payload).code, "CONFLICT_STATE");
+  assertEquals(recorded.presigns.length, 0);
+});
+
+Deno.test("EF-07 emit 409: reporteEmitible AND exige todos los ok (m1)", async () => {
+  const rows = matrix().map((row, index) =>
+    index === 9 ? { ...row, reporteEmitible: true, ok: false } : row
+  );
+  const { response, payload, recorded } = await call("emit-report", {}, {
+    matrix: rows,
+  });
+  assertEquals(response.status, 409);
+  assertEquals(errorOf(payload).code, "GATE_REPORTE_INCOMPLETO");
+  assertEquals(recorded.uploads.length, 0);
 });
 
 Deno.test("EF-07: CORS preflight y ruta desconocida", async () => {

@@ -269,5 +269,5 @@ supabase/functions --ignore=supabase/functions/README.md`,
 pruebas**: 101 base + 50 F1-04 + 15 F1-05 + 16 F1-06b + 12 F1-07b + 17 F1-08b
 
 - 7 F1-09 EF-05 + 6 F1-09 BHE + 8 F1-10 EF-06 + 10 F1-11 EF-02
-- 16 F1-12 EF-07). Sin red ni permisos: DB/RPC, R2 (PUT/GET) y broadcast se
+- 20 F1-12 EF-07). Sin red ni permisos: DB/RPC, R2 (PUT/GET) y broadcast se
   inyectan.

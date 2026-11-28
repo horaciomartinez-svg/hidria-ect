@@ -114,6 +114,8 @@ export interface ReportStateRow {
 /** F1-12: documento de reporte emitido. */
 export interface ReportDocumentRow {
   id: string;
+  diagnosticId: string | null;
+  organizationId: string;
   folio: string | null;
   createdAt: string;
   sha256: string;
@@ -121,6 +123,7 @@ export interface ReportDocumentRow {
   r2Key: string;
   mime: string;
   title: string;
+  uploadStatus: string;
 }
 
 /** F1-12: resumen de datos para el PDF (valores server-side, sin cálculos cliente). */
@@ -778,7 +781,7 @@ export function createServiceClient(
   ): Promise<ReportDocumentRow | null> => {
     const rows = await select<Record<string, unknown>>(
       `/rest/v1/documents?id=eq.${encodeURIComponent(documentId)}` +
-        "&select=id,folio,created_at,sha256,size_bytes,r2_key,mime,title&limit=1",
+        "&select=id,diagnostic_id,organization_id,upload_status,folio,created_at,sha256,size_bytes,r2_key,mime,title&limit=1",
     );
     if (rows.length === 0) return null;
     const row = rows[0];
@@ -790,6 +793,15 @@ export function createServiceClient(
     }
     return {
       id: row.id,
+      diagnosticId: typeof row.diagnostic_id === "string"
+        ? row.diagnostic_id
+        : null,
+      organizationId: typeof row.organization_id === "string"
+        ? row.organization_id
+        : "",
+      uploadStatus: typeof row.upload_status === "string"
+        ? row.upload_status
+        : "registered",
       folio: typeof row.folio === "string" ? row.folio : null,
       createdAt: typeof row.created_at === "string"
         ? row.created_at
@@ -827,8 +839,6 @@ export function createServiceClient(
         diagnostics,
         iih,
         samples,
-        custody,
-        lab,
         ivoh,
         logbooks,
         alternatives,
@@ -846,12 +856,6 @@ export function createServiceClient(
           `/rest/v1/samples?diagnostic_id=eq.${
             encodeURIComponent(diagnosticId)
           }&select=id`,
-        ),
-        select<Record<string, unknown>>(
-          `/rest/v1/custody_transfers?select=sample_id,firma`,
-        ),
-        select<Record<string, unknown>>(
-          `/rest/v1/lab_results?select=id,dictamen`,
         ),
         select<Record<string, unknown>>(
           `/rest/v1/v_ivoh_score?diagnostic_id=eq.${
@@ -876,31 +880,51 @@ export function createServiceClient(
       const organizationId = typeof diagnostic.organization_id === "string"
         ? diagnostic.organization_id
         : null;
-      const [companies, organizations, water] = await Promise.all([
-        companyId === null
-          ? Promise.resolve([])
-          : select<Record<string, unknown>>(
-            `/rest/v1/companies?id=eq.${
-              encodeURIComponent(companyId)
-            }&select=name&limit=1`,
-          ),
-        organizationId === null
-          ? Promise.resolve([])
-          : select<Record<string, unknown>>(
-            `/rest/v1/organizations?id=eq.${
-              encodeURIComponent(organizationId)
-            }&select=nombre&limit=1`,
-          ),
-        select<Record<string, unknown>>(
-          `/rest/v1/water_balances?diagnostic_id=eq.${
-            encodeURIComponent(diagnosticId)
-          }&select=estado&limit=1`,
-        ),
-      ]);
-      const sampleIds = new Set(
+      // SEC-PR83-01: las hijas de muestras se consultan SOLO por los sample_id del diagnóstico.
+      const sampleIdValues = new Set(
         samples.map((row) => row.id).filter((value): value is string =>
           typeof value === "string"
         ),
+      );
+      const sampleFilter = sampleIdValues.size === 0
+        ? null
+        : `&sample_id=in.(${
+          Array.from(sampleIdValues).map((id) => encodeURIComponent(id)).join(
+            ",",
+          )
+        })`;
+      const [companies, organizations, water, custody, lab] = await Promise.all(
+        [
+          companyId === null
+            ? Promise.resolve([])
+            : select<Record<string, unknown>>(
+              `/rest/v1/companies?id=eq.${
+                encodeURIComponent(companyId)
+              }&select=name&limit=1`,
+            ),
+          organizationId === null
+            ? Promise.resolve([])
+            : select<Record<string, unknown>>(
+              `/rest/v1/organizations?id=eq.${
+                encodeURIComponent(organizationId)
+              }&select=nombre&limit=1`,
+            ),
+          select<Record<string, unknown>>(
+            `/rest/v1/water_balances?diagnostic_id=eq.${
+              encodeURIComponent(diagnosticId)
+            }&select=estado&limit=1`,
+          ),
+          sampleFilter === null
+            ? Promise.resolve([])
+            : select<Record<string, unknown>>(
+              `/rest/v1/custody_transfers?select=sample_id,firma${sampleFilter}`,
+            ),
+          sampleFilter === null
+            ? Promise.resolve([])
+            : select<Record<string, unknown>>(
+              `/rest/v1/lab_results?select=id,dictamen,sample_id${sampleFilter}`,
+            ),
+        ],
       );
       const custodyBySample = new Map<string, number>();
       for (const row of custody) {
@@ -908,16 +932,16 @@ export function createServiceClient(
           typeof row.sample_id !== "string" || typeof row.firma !== "string"
         ) continue;
         if (row.firma.trim().length === 0) continue;
-        if (!sampleIds.has(row.sample_id)) continue;
+        if (!sampleIdValues.has(row.sample_id)) continue;
         custodyBySample.set(
           row.sample_id,
           (custodyBySample.get(row.sample_id) ?? 0) + 1,
         );
       }
-      const sampleIdValues = new Set(samples.map((row) => row.id));
       const labCount = lab.filter((row) =>
-        typeof row.dictamen === "string" && row.dictamen.trim().length > 0 &&
-        row.id !== undefined
+        typeof row.sample_id === "string" &&
+        sampleIdValues.has(row.sample_id) &&
+        typeof row.dictamen === "string" && row.dictamen.trim().length > 0
       ).length;
       const closedLogbooks = logbooks.filter((row) =>
         row.estado === "cerrada"
