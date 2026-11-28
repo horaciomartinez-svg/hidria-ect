@@ -23,7 +23,7 @@
 
 ### D3 — Inmutabilidad y auditoría
 - `custody_transfers` **append-only**: INSERT permitido; UPDATE/DELETE ⇒ **42501** para `authenticated`; correcciones = muestra nueva (no editar cadena).
-- Trigger `trg_custody_audit` escribe `audit_log(action='custody')` con `sample_id`, `secuencia`, `etapa`, firmante y hash encadenado; `samples` alta también auditada (`action='insert'`).
+- Trigger `trg_custody_audit` escribe `audit_log(action='sign')` con meta `kind='custody'` con `sample_id`, `secuencia`, `etapa`, firmante y hash encadenado; `samples` alta también auditada (`action='insert'`).
 - `samples` UPDATE solo coord/equipo y solo campos no folio; no DELETE si tiene transferencias/resultados.
 
 ### D4 — RLS
@@ -58,7 +58,7 @@
 - **B3 secuencia:** `trg_custody_sequence` BEFORE INSERT: `secuencia` debe ser `max+1` (1 inicial); etapa fija 1=`muestreo`,2=`entrega`,3=`recepcion`; firma no vacía; `ts := now()`; recepción exige `temperatura_recepcion` no nula e `integridad_recipiente` default true; secuencia 4 rechazada. Hueco/duplicado/etapa incorrecta ⇒ 42501/`CONFLICT_STATE`. `samples.estado` pasa a `colectada` (sec1) y `enviada` (sec3); sin saltos.
 - **B4 p4:** `v_diagnostic_completeness.p4_custodia` = existe muestra del diagnóstico con exactamente 3 filas, `array_agg(secuencia)={1,2,3}`, etapas exactas y `firma` no vacía por fila. “Al menos una muestra completa” (no todas).
 - **B5/B6 muestra:** validar `punto`/`tipo_muestra` (CHECK existente), `n_simples` obligatorio si `compuesta` y null/0 si simple, `params_solicitados` array de `quality_parameters_catalog.code` (trigger o CHECK función), `caudal` ≥0; UPDATE solo coord/equipo y no `codigo`/org/diag/colecta_ts.
-- **B7 audit:** triggers `trg_custody_audit` y `trg_sample_audit` (SECURITY DEFINER) escriben `audit_log` `action='custody'`/`'insert'` con sample_id, secuencia, etapa, firmante, rol y hash encadenado; sin exponer secretos; `trg_custody_gate` se conserva.
+- **B7 audit:** triggers `trg_custody_audit` y `trg_sample_audit` (SECURITY DEFINER) escriben `audit_log` `action='sign'` (custodia, meta `kind`) / `'create'` (muestra) con sample_id, secuencia, etapa, firmante, rol y hash encadenado; sin exponer secretos; `trg_custody_gate` se conserva.
 - **B8 precedencia:** 401 → 403 rol/membresía → 42501 inmutabilidad/append-only → 409 secuencia/estado → 422 validación (firma, params, temperatura, n_simples) → 500. Tests `180` cubren folio, tenant/roles, secuencias/huecos/duplicados, firma vacía, ts server, UPDATE/DELETE 42501, p4 2/3 vs 3/3, audit/hash y `trg_custody_gate`.
 
 ### D10 — Aclaraciones UI/spec
