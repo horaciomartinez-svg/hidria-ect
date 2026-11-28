@@ -1,6 +1,6 @@
 -- F1-13 task-203 â€” pgTAP muestras y custodia secuencial.
 begin;
-select plan(27);
+select plan(40);
 
 insert into public.organizations (id,name,org_type) values
   ('a9000000-0000-4000-8000-0000000000a1','Org CUS A','srhds'),
@@ -78,10 +78,49 @@ select throws_ok($sql$ insert into public.lab_results(sample_id,param_code,valor
 
 set local role authenticated;
 set local request.jwt.claims='{"sub":"c9000000-0000-4000-8000-000000000002","organization_id":"a9000000-0000-4000-8000-0000000000a1","global_role":"observador"}';
-select is((select count(*) from public.samples where diagnostic_id='d9000000-0000-4000-8000-000000000001'),3::bigint,'observador lee muestras');
+select is((select count(*) from public.samples where diagnostic_id='d9000000-0000-4000-8000-000000000001'),4::bigint,'observador lee muestras');
 select throws_ok($sql$ insert into public.samples(diagnostic_id,punto,tipo_muestra,params_solicitados) values ('d9000000-0000-4000-8000-000000000001','descarga_final','simple',jsonb_build_array((select code from public.quality_parameters_catalog order by code limit 1))) $sql$,'42501',NULL,'observador no inserta muestra');
 reset role;
 reset request.jwt.claims;
+
+
+-- QA: audit create, SEC-02 ts, SEC-03 cadena, params, p4 1/2/integridad, folio D2 y cross-tenant.
+set local role authenticated;
+set local request.jwt.claims='{"sub":"c9000000-0000-4000-8000-000000000001","organization_id":"a9000000-0000-4000-8000-0000000000a1","global_role":"coordinador_srhds"}';
+insert into public.samples (id,diagnostic_id,punto,tipo_muestra,params_solicitados) values
+  ('e9000000-0000-4000-8000-000000000004','d9000000-0000-4000-8000-000000000001','descarga_final','simple',jsonb_build_array((select code from public.quality_parameters_catalog order by code limit 1)));
+select ok((select count(*) from public.audit_log where entity='samples' and action='create' and entity_id='e9000000-0000-4000-8000-000000000004')>=1,'audit create muestra');
+select ok((select count(*) from public.audit_log where entity='custody_transfers' and action='sign' and meta->>'prev_hash' is not null)>=1,'SEC-03 cadena prev_hash');
+select ok((select ts from public.custody_transfers where sample_id='e9000000-0000-4000-8000-000000000001' and secuencia=2) > now()-interval '1 minute','SEC-02 ts auth');
+select throws_ok($sql$ insert into public.samples(diagnostic_id,punto,tipo_muestra,params_solicitados) values ('d9000000-0000-4000-8000-000000000001','descarga_final','simple','["NOEXISTE"]'::jsonb) $sql$,'23514',NULL,'parametro fuera catalogo');
+select throws_ok($sql$ insert into public.samples(diagnostic_id,punto,tipo_muestra,params_solicitados) values ('d9000000-0000-4000-8000-000000000001','descarga_final','compuesta',jsonb_build_array((select code from public.quality_parameters_catalog order by code limit 1))) $sql$,'23514',NULL,'compuesta sin n_simples');
+reset role; reset request.jwt.claims;
+
+insert into public.samples (id,diagnostic_id,punto,tipo_muestra,params_solicitados) values
+  ('e9000000-0000-4000-8000-000000000005','d9000000-0000-4000-8000-000000000002','descarga_final','simple',jsonb_build_array((select code from public.quality_parameters_catalog order by code limit 1)));
+select is((select codigo from public.samples where id='e9000000-0000-4000-8000-000000000005'),(select folio||'-M01' from public.diagnostics where id='d9000000-0000-4000-8000-000000000002'),'folio segundo diagnostico');
+select is((select p4_custodia from public.v_diagnostic_completeness where diagnostic_id='d9000000-0000-4000-8000-000000000002'),false,'p4 false 0');
+insert into public.custody_transfers (sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma) values ('e9000000-0000-4000-8000-000000000005',1,'muestreo','A','T','O',now(),'f');
+select is((select p4_custodia from public.v_diagnostic_completeness where diagnostic_id='d9000000-0000-4000-8000-000000000002'),false,'p4 false 1');
+insert into public.custody_transfers (sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma) values ('e9000000-0000-4000-8000-000000000005',2,'entrega','B','T','O',now(),'f');
+select is((select p4_custodia from public.v_diagnostic_completeness where diagnostic_id='d9000000-0000-4000-8000-000000000002'),false,'p4 false 2');
+insert into public.custody_transfers (sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma) values ('e9000000-0000-4000-8000-000000000005',3,'recepcion','C','T','O',now(),'f');
+select is((select p4_custodia from public.v_diagnostic_completeness where diagnostic_id='d9000000-0000-4000-8000-000000000002'),false,'SEC-04 p4 false sin temperatura');
+insert into public.samples (id,diagnostic_id,punto,tipo_muestra,params_solicitados) values
+  ('e9000000-0000-4000-8000-000000000006','d9000000-0000-4000-8000-000000000002','descarga_final','simple',jsonb_build_array((select code from public.quality_parameters_catalog order by code limit 1)));
+insert into public.custody_transfers (sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma,temperatura_recepcion,integridad_recipiente) values
+  ('e9000000-0000-4000-8000-000000000006',1,'muestreo','A','T','O',now(),'f',null,true),
+  ('e9000000-0000-4000-8000-000000000006',2,'entrega','B','T','O',now(),'f',null,true),
+  ('e9000000-0000-4000-8000-000000000006',3,'recepcion','C','T','O',now(),'f',4.5,true);
+select is((select p4_custodia from public.v_diagnostic_completeness where diagnostic_id='d9000000-0000-4000-8000-000000000002'),true,'SEC-04 p4 true recepcion valida');
+
+insert into auth.users (id,aud,role,email,created_at,updated_at) values ('c9000000-0000-4000-8000-000000000003','authenticated','authenticated','otro114@example.invalid',now(),now());
+insert into public.profiles (user_id,organization_id,full_name,email,global_role) values ('c9000000-0000-4000-8000-000000000003','a9000000-0000-4000-8000-0000000000b1','Otro','otro114@example.invalid','empresa');
+set local role authenticated;
+set local request.jwt.claims='{"sub":"c9000000-0000-4000-8000-000000000003","organization_id":"a9000000-0000-4000-8000-0000000000b1","global_role":"empresa"}';
+select throws_ok($sql$ insert into public.samples(diagnostic_id,punto,tipo_muestra,params_solicitados) values ('d9000000-0000-4000-8000-000000000001','descarga_final','simple',jsonb_build_array((select code from public.quality_parameters_catalog order by code limit 1))) $sql$,'42501',NULL,'cross-tenant INSERT sample');
+select throws_ok($sql$ insert into public.custody_transfers(sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma) values ('e9000000-0000-4000-8000-000000000001',4,'recepcion','X','T','O',now(),'f') $sql$,'42501',NULL,'transfer sin membresia');
+reset role; reset request.jwt.claims;
 
 select * from finish();
 rollback;
