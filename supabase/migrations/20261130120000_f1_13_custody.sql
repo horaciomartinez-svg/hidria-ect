@@ -116,7 +116,7 @@ create or replace function public.trg_sample_audit()
 returns trigger language plpgsql security definer set search_path=public,pg_temp as $$
 begin
   if auth.uid() is not null then
-    perform public.fn_audit_write(auth.uid(),'insert','samples',new.id::text,
+    perform public.fn_audit_write(auth.uid(),'create','samples',new.id::text,
       jsonb_build_object('codigo',new.codigo,'diagnostic_id',new.diagnostic_id,'estado',new.estado));
   end if;
   return new;
@@ -132,7 +132,7 @@ begin
   select encode(digest(coalesce(ct.firma,'')||ct.ts::text,'sha256'),'hex') into v_prev
    from public.custody_transfers ct where ct.sample_id=new.sample_id order by ct.secuencia desc limit 1;
   if auth.uid() is not null then
-    perform public.fn_audit_write(auth.uid(),'custody','custody_transfers',new.sample_id::text,
+    perform public.fn_audit_write(auth.uid(),'sign','custody_transfers',new.sample_id::text,
       jsonb_build_object('sample_id',new.sample_id,'secuencia',new.secuencia,'etapa',new.etapa,
         'person_name',new.person_name,'firma_hash',encode(digest(coalesce(new.firma,''),'sha256'),'hex'),'prev_hash',v_prev));
   end if;
