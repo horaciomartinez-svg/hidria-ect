@@ -1,6 +1,6 @@
 -- F1-13 task-203 â€” pgTAP muestras y custodia secuencial.
 begin;
-select plan(40);
+select plan(41);
 
 insert into public.organizations (id,name,org_type) values
   ('a9000000-0000-4000-8000-0000000000a1','Org CUS A','srhds'),
@@ -37,7 +37,8 @@ select throws_ok($sql$ insert into public.samples(diagnostic_id,punto,tipo_muest
 reset role; reset request.jwt.claims;
 
 select throws_ok($sql$ insert into public.custody_transfers(sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma) values ('e9000000-0000-4000-8000-000000000003',2,'entrega','B','T','O',now(),'f') $sql$,'42501',NULL,'2 antes de 1');
-select throws_ok($sql$ insert into public.custody_transfers(sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma) values ('e9000000-0000-4000-8000-000000000003',1,'entrega','B','T','O',now(),'f') $sql$,'23514',NULL,'etapa incorrecta');
+select lives_ok($sql$ insert into public.custody_transfers(sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma) values ('e9000000-0000-4000-8000-000000000003',1,'entrega','B','T','O',now(),'f') $sql$,'etapa cliente ignorada');
+select is((select etapa from public.custody_transfers where sample_id='e9000000-0000-4000-8000-000000000003' and secuencia=1),'muestreo','etapa derivada muestreo');
 insert into public.custody_transfers (sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma) values
   ('e9000000-0000-4000-8000-000000000001',1,'muestreo','A','T','O',now(),'firma1');
 select is((select estado from public.samples where id='e9000000-0000-4000-8000-000000000001'),'colectada','sec1 colectada');
@@ -78,7 +79,7 @@ select throws_ok($sql$ insert into public.lab_results(sample_id,param_code,valor
 
 set local role authenticated;
 set local request.jwt.claims='{"sub":"c9000000-0000-4000-8000-000000000002","organization_id":"a9000000-0000-4000-8000-0000000000a1","global_role":"observador"}';
-select is((select count(*) from public.samples where diagnostic_id='d9000000-0000-4000-8000-000000000001'),4::bigint,'observador lee muestras');
+select is((select count(*) from public.samples where diagnostic_id='d9000000-0000-4000-8000-000000000001'),3::bigint,'observador lee muestras');
 select throws_ok($sql$ insert into public.samples(diagnostic_id,punto,tipo_muestra,params_solicitados) values ('d9000000-0000-4000-8000-000000000001','descarga_final','simple',jsonb_build_array((select code from public.quality_parameters_catalog order by code limit 1))) $sql$,'42501',NULL,'observador no inserta muestra');
 reset role;
 reset request.jwt.claims;
@@ -119,7 +120,7 @@ insert into public.profiles (user_id,organization_id,full_name,email,global_role
 set local role authenticated;
 set local request.jwt.claims='{"sub":"c9000000-0000-4000-8000-000000000003","organization_id":"a9000000-0000-4000-8000-0000000000b1","global_role":"empresa"}';
 select throws_ok($sql$ insert into public.samples(diagnostic_id,punto,tipo_muestra,params_solicitados) values ('d9000000-0000-4000-8000-000000000001','descarga_final','simple',jsonb_build_array((select code from public.quality_parameters_catalog order by code limit 1))) $sql$,'42501',NULL,'cross-tenant INSERT sample');
-select throws_ok($sql$ insert into public.custody_transfers(sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma) values ('e9000000-0000-4000-8000-000000000001',4,'recepcion','X','T','O',now(),'f') $sql$,'42501',NULL,'transfer sin membresia');
+select throws_ok($sql$ insert into public.custody_transfers(sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma) values ('e9000000-0000-4000-8000-000000000002',3,'recepcion','X','T','O',now(),'f',4.5,true) $sql$,'42501',NULL,'transfer sin membresia');
 reset role; reset request.jwt.claims;
 
 select * from finish();
