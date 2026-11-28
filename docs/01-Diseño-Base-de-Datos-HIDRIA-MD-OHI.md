@@ -284,7 +284,7 @@ Vistas calculadas (la «hoja 4 como tablero»):
 
 ## 4.7 Muestreo y laboratorio (M7)
 `samples`: `codigo` UNIQUE (`{folio-diag}-Mnn`), `punto` CHECK (`descarga_final · corriente_interna`), `tipo_muestra` CHECK (`simple · compuesta`), `n_simples`, `colecta_ts`, `caudal_momentaneo`, `preservacion`, `params_solicitados` jsonb (catálogo de parámetros), `norma_ref`, `laboratorio`, `acreditacion_ema` bool, `estado` CHECK (`planificada · colectada · enviada · en_analisis · resultados_recibidos · descartada`).
-`custody_transfers`: PK (sample_id, secuencia); `etapa` CHECK (`muestreo · entrega · recepcion`), persona/rol/org, `ts`, `firma`, `temperatura_recepcion`, `integridad_recipiente`, observaciones. **Regla:** sin las 3 transferencias firmadas, `lab_results.dictamen` queda bloqueado (trigger).
+`custody_transfers`: PK (sample_id, secuencia); `etapa` CHECK (`muestreo · entrega · recepcion`), `person_name/person_role/person_org` derivados del perfil, `recorded_by` FK profiles **NOT NULL** (firmante autenticado), `ts`, `firma` SHA-256 server-side, `temperatura_recepcion`, `integridad_recipiente`, observaciones. **Reglas:** secuencia 1→2→3 append-only (UPDATE/DELETE 42501); `unique(sample_id, recorded_by)` exige **3 usuarios distintos**; `ts`/`firma`/persona derivados server-side; sin las 3 transferencias válidas (firma hash, recepción con temperatura e integridad), `lab_results.dictamen` queda bloqueado y `p4_custodia=false`.
 `lab_results`: PK (sample_id, param_code); `valor`, `unidad`, `metodo`, `informe_document_id`, `dictamen` bool.
 
 ## 4.8 IVOH (M8)

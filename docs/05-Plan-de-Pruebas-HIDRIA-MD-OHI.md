@@ -133,6 +133,11 @@ Herramientas: **pgTAP** (SQL), **Vitest + React Testing Library** (unidad), **Pl
 | CUS-02 | Muestra con 3 custodias firmadas (temperatura e integridad registradas en recepción) | EF-10 con parámetros ⊆ `params_solicitados` | 200; `lab_results` insertados; `samples.estado='resultados_recibidos'`; dictámenes propagados a `quality_parameters` del BHE vigente |
 | CUS-03 | 3 custodias; resultado con parámetro no solicitado | EF-10 | 422 `VALIDATION_PARAM_NO_SOLICITADO`; rollback total |
 | CUS-04 | 3 custodias; `norma_ref='NOM-001'` y laboratorio `acreditacion_ema=false` | EF-10 | 422 `VALIDATION_LAB_NO_ACREDITADO` |
+| CUS-05 | Alta de muestra por coord/equipo | INSERT sin `codigo`/org/estado/`colecta_ts` | Folio server-side `{diagnostics.folio}-Mnn` (`-M01`, `-M02`), `estado='planificada'`, `colecta_ts=now()`, org/diag del diagnóstico |
+| CUS-06 | Custodia secuencial | INSERT 2 antes de 1 / 3 antes de 2 / duplicada | 42501; sin filas; estado no avanza |
+| CUS-07 | Firma personal | 3 usuarios autenticados distintos firman 1/2/3 | 3 `recorded_by` distintos, `firma` SHA-256 server-side; mismo usuario en 2ª etapa ⇒ 42501; 3/3 ⇒ `p4_custodia=true` y estados `colectada`/`enviada` |
+| CUS-08 | Recepción | Secuencia 3 sin temperatura/integridad | 23514; p4 false; gate no habilita dictamen |
+| CUS-09 | Append-only/RLS | UPDATE/DELETE de transferencia; observador/empresa inserta; cross-tenant | 42501/0 filas; `docs/02` intacto; auditoría `sign` con `prev_hash` encadenado |
 
 ## 3.5 Bitácora (LB)
 

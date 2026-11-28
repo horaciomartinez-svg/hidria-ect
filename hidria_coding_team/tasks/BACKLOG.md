@@ -38,9 +38,9 @@
 | F1-08 | M5 — IIH y EF-09 (`kind='iih'`, XLS-01/02) | dev-edge-functions + dev-frontend-pwa | F1-04 | **movida a F2-06** (decisión híbrida 2026-11-08: M5 completo a F2; M7 mínimo se queda en F1 para EF-07/10-10) |
 | F1-09 | M6 — BHE, EF-05 (brecha > 10 %) y EF-09 (`kind='bhe'`) | dev-edge-functions + dev-frontend-pwa | F1-04 | pendiente |
 | F1-10 | M8 — IVOH y EF-06 (fórmula + semáforo) | dev-edge-functions + dev-frontend-pwa | F1-09 | pendiente |
-| F1-11 | M10 — Bitácora y EF-02 (cierre ≤ 24 h) | dev-edge-functions + dev-frontend-pwa | F1-04 | pendiente |
-| F1-12 | M9 — Reporte esencial y EF-07 (folio `-R1`, matriz 10/10) | dev-edge-functions + dev-frontend-pwa | F1-10, F1-11, F1-13, F1-14, F1-15 | pendiente |
-| F1-13 | M7 mínimo — muestras y 3 transferencias de custodia (captura) | dev-frontend-pwa | F1-04 | pendiente |
+| F1-11 | M10 — Bitácora y EF-02 (cierre ≤ 24 h) | dev-edge-functions + dev-frontend-pwa | F1-04 | hecha |
+| F1-12 | M9 — Reporte esencial y EF-07 (folio `-R1`, matriz 10/10) | dev-edge-functions + dev-frontend-pwa | F1-10, F1-11, F1-13, F1-14, F1-15 | hecha (código; datos reales requieren F1-13/14/15) |
+| F1-13 | M7 mínimo — muestras y 3 transferencias de custodia (captura) | dev-frontend-pwa | F1-04 | hecha |
 | F1-14 | M7 mínimo — resultados de laboratorio con dictamen manual | dev-frontend-pwa | F1-13 | pendiente |
 | F1-15 | M9 mínimo — cartera de alternativas validada en R4 | dev-frontend-pwa | F1-04 | pendiente |
 | F1-16 | Deploy a staging (Pages + Supabase + R2) y verificación | devops-github-cloudflare + qa-tester | F1-12 | pendiente |
