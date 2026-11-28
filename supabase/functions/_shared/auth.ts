@@ -521,7 +521,8 @@ export type EndpointId =
   | "EF-05"
   | "EF-06.score"
   | "EF-06.validate-r4"
-  | "EF-07"
+  | "EF-07.emit-report"
+  | "EF-07.report"
   | "EF-08.presign"
   | "EF-08.register"
   | "EF-09"
@@ -534,7 +535,7 @@ export interface EndpointDefinition {
   readonly id: EndpointId;
   /** Contrato `docs/04` §3/§4. */
   readonly ef: string;
-  readonly method: "POST";
+  readonly method: "POST" | "GET";
   readonly path: string;
   readonly scope: ResourceScope | null;
   readonly policy: EndpointRolePolicy;
@@ -668,7 +669,7 @@ export const ENDPOINTS: readonly EndpointDefinition[] = [
     docRef: "docs/04 §4 EF-06 (validate-r4)",
   },
   {
-    id: "EF-07",
+    id: "EF-07.emit-report",
     ef: "EF-07",
     method: "POST",
     path: "/diagnostics/{diagnostic_id}/emit-report",
@@ -676,7 +677,17 @@ export const ENDPOINTS: readonly EndpointDefinition[] = [
     // Solo coordinador (docs/04 EF-07; docs/05 RPT-03).
     policy: { kind: "diagnostic", roles: ["coordinador"] },
     tenantRequired: true,
-    docRef: "docs/04 §4 EF-07",
+    docRef: "docs/04 §4 EF-07 (emit-report)",
+  },
+  {
+    id: "EF-07.report",
+    ef: "EF-07",
+    method: "GET",
+    path: "/diagnostics/{diagnostic_id}/report",
+    scope: { kind: "diagnostic", param: "diagnostic_id" },
+    policy: { kind: "diagnostic", roles: ["coordinador"] },
+    tenantRequired: true,
+    docRef: "docs/04 §4 EF-07 (report)",
   },
   {
     id: "EF-08.presign",

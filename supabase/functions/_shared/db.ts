@@ -89,6 +89,59 @@ export interface LogbookEntryRow {
   horarioInicio: string | null;
 }
 
+/** F1-12: fila de la matriz de completitud (fn_completeness). */
+export interface CompletenessRow {
+  orden: number;
+  nombre: string;
+  verificadoEn: string;
+  ok: boolean;
+  reporteEmitible: boolean;
+}
+
+/** F1-12: estado del diagnóstico relevante para el reporte. */
+export interface ReportStateRow {
+  id: string;
+  organizationId: string;
+  companyId: string | null;
+  folio: string;
+  faseActual: number;
+  estado: string;
+  catEstado: string;
+  brechaPct: number | null;
+  reporteDocumentId: string | null;
+}
+
+/** F1-12: documento de reporte emitido. */
+export interface ReportDocumentRow {
+  id: string;
+  folio: string | null;
+  createdAt: string;
+  sha256: string;
+  sizeBytes: number;
+  r2Key: string;
+  mime: string;
+  title: string;
+}
+
+/** F1-12: resumen de datos para el PDF (valores server-side, sin cálculos cliente). */
+export interface ReportSummaryData {
+  companyName: string;
+  organizationName: string;
+  periodo: string;
+  catEstado: string;
+  iihTotal: number;
+  iihVerificados: number;
+  bheEstado: string;
+  brechaPct: number | null;
+  muestras: number;
+  custodiaCompleta: number;
+  resultadosLab: number;
+  ivohTotal: number | null;
+  ivohSemaforo: string | null;
+  bitacorasCerradas: number;
+  alternativasValidadas: number;
+}
+
 /** Balance hídrico para EF-05 (validate-r3). */
 export interface WaterBalanceRow {
   id: string;
@@ -171,6 +224,16 @@ export interface ServiceClient {
   fetchWaterBalance?(balanceId: string): Promise<WaterBalanceRow | null>;
   /** F1-11: ficha de bitácora por id (EF-02). */
   fetchLogbookEntryForEf02?(entryId: string): Promise<LogbookEntryRow | null>;
+  /** F1-12: matriz de completitud (fn_completeness) para EF-07. */
+  fetchCompleteness?(diagnosticId: string): Promise<CompletenessRow[]>;
+  /** F1-12: estado del diagnóstico para EF-07. */
+  fetchReportState?(diagnosticId: string): Promise<ReportStateRow | null>;
+  /** F1-12: documento de reporte emitido. */
+  fetchReportDocument?(
+    documentId: string,
+  ): Promise<ReportDocumentRow | null>;
+  /** F1-12: resumen de datos para el PDF del reporte. */
+  fetchReportSummary?(diagnosticId: string): Promise<ReportSummaryData>;
   /** F1-06b: usuarios de un rol del diagnóstico (notificación a empresa). */
   listRoleUserIds?(diagnosticId: string, role: string): Promise<string[]>;
   /** F1-07b: ítems del banco CAT A1-v1. */
@@ -650,6 +713,255 @@ export function createServiceClient(
     };
   };
 
+  const fetchCompleteness = async (
+    diagnosticId: string,
+  ): Promise<CompletenessRow[]> => {
+    const payload = await request("/rest/v1/rpc/fn_completeness", {
+      method: "POST",
+      body: JSON.stringify({ p_diagnostic_id: diagnosticId }),
+    });
+    if (!Array.isArray(payload)) return [];
+    return payload
+      .map((row): CompletenessRow | null => {
+        if (typeof row !== "object" || row === null) return null;
+        const value = row as Record<string, unknown>;
+        if (
+          typeof value.orden !== "number" || typeof value.nombre !== "string" ||
+          typeof value.verificado_en !== "string"
+        ) {
+          return null;
+        }
+        return {
+          orden: value.orden,
+          nombre: value.nombre,
+          verificadoEn: value.verificado_en,
+          ok: value.ok === true,
+          reporteEmitible: value.reporte_emitible === true,
+        };
+      })
+      .filter((row): row is CompletenessRow => row !== null)
+      .sort((left, right) => left.orden - right.orden);
+  };
+
+  const fetchReportState = async (
+    diagnosticId: string,
+  ): Promise<ReportStateRow | null> => {
+    const rows = await select<Record<string, unknown>>(
+      `/rest/v1/diagnostics?id=eq.${encodeURIComponent(diagnosticId)}` +
+        "&select=id,organization_id,company_id,folio,fase_actual,estado,cat_estado,brecha_pct,reporte_document_id&limit=1",
+    );
+    if (rows.length === 0) return null;
+    const row = rows[0];
+    if (
+      typeof row.id !== "string" || typeof row.organization_id !== "string" ||
+      typeof row.folio !== "string" || typeof row.estado !== "string"
+    ) {
+      return null;
+    }
+    return {
+      id: row.id,
+      organizationId: row.organization_id,
+      companyId: typeof row.company_id === "string" ? row.company_id : null,
+      folio: row.folio,
+      faseActual: typeof row.fase_actual === "number" ? row.fase_actual : 0,
+      estado: row.estado,
+      catEstado: typeof row.cat_estado === "string" ? row.cat_estado : "—",
+      brechaPct: typeof row.brecha_pct === "number" ? row.brecha_pct : null,
+      reporteDocumentId: typeof row.reporte_document_id === "string"
+        ? row.reporte_document_id
+        : null,
+    };
+  };
+
+  const fetchReportDocument = async (
+    documentId: string,
+  ): Promise<ReportDocumentRow | null> => {
+    const rows = await select<Record<string, unknown>>(
+      `/rest/v1/documents?id=eq.${encodeURIComponent(documentId)}` +
+        "&select=id,folio,created_at,sha256,size_bytes,r2_key,mime,title&limit=1",
+    );
+    if (rows.length === 0) return null;
+    const row = rows[0];
+    if (
+      typeof row.id !== "string" || typeof row.sha256 !== "string" ||
+      typeof row.r2_key !== "string" || typeof row.mime !== "string"
+    ) {
+      return null;
+    }
+    return {
+      id: row.id,
+      folio: typeof row.folio === "string" ? row.folio : null,
+      createdAt: typeof row.created_at === "string"
+        ? row.created_at
+        : new Date(0).toISOString(),
+      sha256: row.sha256,
+      sizeBytes: typeof row.size_bytes === "number" ? row.size_bytes : 0,
+      r2Key: row.r2_key,
+      mime: row.mime,
+      title: typeof row.title === "string" ? row.title : "Reporte",
+    };
+  };
+
+  const fetchReportSummary = async (
+    diagnosticId: string,
+  ): Promise<ReportSummaryData> => {
+    const fallback: ReportSummaryData = {
+      companyName: "—",
+      organizationName: "—",
+      periodo: "—",
+      catEstado: "—",
+      iihTotal: 0,
+      iihVerificados: 0,
+      bheEstado: "—",
+      brechaPct: null,
+      muestras: 0,
+      custodiaCompleta: 0,
+      resultadosLab: 0,
+      ivohTotal: null,
+      ivohSemaforo: null,
+      bitacorasCerradas: 0,
+      alternativasValidadas: 0,
+    };
+    try {
+      const [
+        diagnostics,
+        iih,
+        samples,
+        custody,
+        lab,
+        ivoh,
+        logbooks,
+        alternatives,
+      ] = await Promise.all([
+        select<Record<string, unknown>>(
+          `/rest/v1/diagnostics?id=eq.${encodeURIComponent(diagnosticId)}` +
+            "&select=company_id,organization_id,cat_estado,brecha_pct,fecha_inicio&limit=1",
+        ),
+        select<Record<string, unknown>>(
+          `/rest/v1/iih_assets?diagnostic_id=eq.${
+            encodeURIComponent(diagnosticId)
+          }&select=verificado_v1`,
+        ),
+        select<Record<string, unknown>>(
+          `/rest/v1/samples?diagnostic_id=eq.${
+            encodeURIComponent(diagnosticId)
+          }&select=id`,
+        ),
+        select<Record<string, unknown>>(
+          `/rest/v1/custody_transfers?select=sample_id,firma`,
+        ),
+        select<Record<string, unknown>>(
+          `/rest/v1/lab_results?select=id,dictamen`,
+        ),
+        select<Record<string, unknown>>(
+          `/rest/v1/v_ivoh_score?diagnostic_id=eq.${
+            encodeURIComponent(diagnosticId)
+          }&select=ivoh,semaforo&limit=1`,
+        ),
+        select<Record<string, unknown>>(
+          `/rest/v1/logbook_entries?diagnostic_id=eq.${
+            encodeURIComponent(diagnosticId)
+          }&select=clave,estado`,
+        ),
+        select<Record<string, unknown>>(
+          `/rest/v1/alternatives?diagnostic_id=eq.${
+            encodeURIComponent(diagnosticId)
+          }&select=validado_r4`,
+        ),
+      ]);
+      const diagnostic = diagnostics[0] ?? {};
+      const companyId = typeof diagnostic.company_id === "string"
+        ? diagnostic.company_id
+        : null;
+      const organizationId = typeof diagnostic.organization_id === "string"
+        ? diagnostic.organization_id
+        : null;
+      const [companies, organizations, water] = await Promise.all([
+        companyId === null
+          ? Promise.resolve([])
+          : select<Record<string, unknown>>(
+            `/rest/v1/companies?id=eq.${
+              encodeURIComponent(companyId)
+            }&select=name&limit=1`,
+          ),
+        organizationId === null
+          ? Promise.resolve([])
+          : select<Record<string, unknown>>(
+            `/rest/v1/organizations?id=eq.${
+              encodeURIComponent(organizationId)
+            }&select=nombre&limit=1`,
+          ),
+        select<Record<string, unknown>>(
+          `/rest/v1/water_balances?diagnostic_id=eq.${
+            encodeURIComponent(diagnosticId)
+          }&select=estado&limit=1`,
+        ),
+      ]);
+      const sampleIds = new Set(
+        samples.map((row) => row.id).filter((value): value is string =>
+          typeof value === "string"
+        ),
+      );
+      const custodyBySample = new Map<string, number>();
+      for (const row of custody) {
+        if (
+          typeof row.sample_id !== "string" || typeof row.firma !== "string"
+        ) continue;
+        if (row.firma.trim().length === 0) continue;
+        if (!sampleIds.has(row.sample_id)) continue;
+        custodyBySample.set(
+          row.sample_id,
+          (custodyBySample.get(row.sample_id) ?? 0) + 1,
+        );
+      }
+      const sampleIdValues = new Set(samples.map((row) => row.id));
+      const labCount = lab.filter((row) =>
+        typeof row.dictamen === "string" && row.dictamen.trim().length > 0 &&
+        row.id !== undefined
+      ).length;
+      const closedLogbooks = logbooks.filter((row) =>
+        row.estado === "cerrada"
+      ).length;
+      const ivohRow = ivoh[0];
+      const fechaInicio = typeof diagnostic.fecha_inicio === "string"
+        ? diagnostic.fecha_inicio
+        : "";
+      return {
+        companyName: typeof companies[0]?.name === "string"
+          ? companies[0].name
+          : "—",
+        organizationName: typeof organizations[0]?.nombre === "string"
+          ? organizations[0].nombre
+          : "—",
+        periodo: fechaInicio.length >= 4 ? fechaInicio.slice(0, 4) : "—",
+        catEstado: typeof diagnostic.cat_estado === "string"
+          ? diagnostic.cat_estado
+          : "—",
+        iihTotal: iih.length,
+        iihVerificados: iih.filter((row) => row.verificado_v1 === true).length,
+        bheEstado: typeof water[0]?.estado === "string" ? water[0].estado : "—",
+        brechaPct: typeof diagnostic.brecha_pct === "number"
+          ? diagnostic.brecha_pct
+          : null,
+        muestras: sampleIdValues.size,
+        custodiaCompleta: Array.from(custodyBySample.values()).filter((count) =>
+          count >= 3
+        ).length,
+        resultadosLab: labCount,
+        ivohTotal: typeof ivohRow?.ivoh === "number" ? ivohRow.ivoh : null,
+        ivohSemaforo: typeof ivohRow?.semaforo === "string"
+          ? ivohRow.semaforo
+          : null,
+        bitacorasCerradas: closedLogbooks,
+        alternativasValidadas: alternatives.filter((row) =>
+          row.validado_r4 === true
+        ).length,
+      };
+    } catch {
+      return fallback;
+    }
+  };
+
   const fetchLogbookEntryForEf02 = async (
     entryId: string,
   ): Promise<LogbookEntryRow | null> => {
@@ -782,6 +1094,10 @@ export function createServiceClient(
     fetchDocumentById,
     fetchDocumentForImport,
     fetchWaterBalance,
+    fetchCompleteness,
+    fetchReportState,
+    fetchReportDocument,
+    fetchReportSummary,
     fetchLogbookEntryForEf02,
     listRoleUserIds,
     fetchCatItems,
