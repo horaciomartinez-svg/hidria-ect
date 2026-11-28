@@ -21,7 +21,8 @@ insert into public.diagnostics (id,organization_id,company_id,tipo,fecha_inicio,
 insert into public.project_members (diagnostic_id,user_id,organization_id,role) values
   ('df000000-0000-4000-8000-000000000001','cf000000-0000-4000-8000-000000000001','af000000-0000-4000-8000-0000000000a1','coordinador'),
   ('df000000-0000-4000-8000-000000000001','cf000000-0000-4000-8000-000000000002','af000000-0000-4000-8000-0000000000a1','equipo'),
-  ('df000000-0000-4000-8000-000000000002','cf000000-0000-4000-8000-000000000001','af000000-0000-4000-8000-0000000000a1','coordinador');
+  ('df000000-0000-4000-8000-000000000002','cf000000-0000-4000-8000-000000000001','af000000-0000-4000-8000-0000000000a1','coordinador'),
+  ('df000000-0000-4000-8000-000000000001','cf000000-0000-4000-8000-000000000003','af000000-0000-4000-8000-0000000000a1','equipo');
 insert into public.document_checklist_items (diagnostic_id,item_code,estado) values ('df000000-0000-4000-8000-000000000001','layout','validado_r1');
 insert into public.iih_assets (organization_id,diagnostic_id,stage_code,asset_type_id,tag,ubicacion,estado_fisico,opera,criticidad,intervencion,prioridad,verificado_v1)
 select 'af000000-0000-4000-8000-0000000000a1','df000000-0000-4000-8000-000000000001','CAP',id,'RPT-CAP','U','bueno','si','alta','ninguna','media',true
@@ -53,10 +54,10 @@ insert into public.photo_log (entry_id,folio,document_id) values
   ('ff000000-0000-4000-8000-000000000001','RPT-P08','ff000000-0000-4000-8000-000000000009');
 insert into public.samples (id,organization_id,diagnostic_id,codigo,punto,tipo_muestra,params_solicitados,estado) values
   ('ff000000-0000-4000-8000-00000000000b','af000000-0000-4000-8000-0000000000a1','df000000-0000-4000-8000-000000000001','RPT-M1','descarga_final','simple','[]'::jsonb,'resultados_recibidos');
-insert into public.custody_transfers (sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma,temperatura_recepcion,integridad_recipiente) values
-  ('ff000000-0000-4000-8000-00000000000b',1,'muestreo','A','T','O',now(),'f1',null,true),
-  ('ff000000-0000-4000-8000-00000000000b',2,'entrega','B','T','O',now(),'f2',null,true),
-  ('ff000000-0000-4000-8000-00000000000b',3,'recepcion','C','T','O',now(),'f3',4.5,true);
+insert into public.custody_transfers (sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma,temperatura_recepcion,integridad_recipiente,recorded_by) values
+  ('ff000000-0000-4000-8000-00000000000b',1,'muestreo','A','T','O',now(),'f1',null,true,'cf000000-0000-4000-8000-000000000001'),
+  ('ff000000-0000-4000-8000-00000000000b',2,'entrega','B','T','O',now(),'f2',null,true,'cf000000-0000-4000-8000-000000000002'),
+  ('ff000000-0000-4000-8000-00000000000b',3,'recepcion','C','T','O',now(),'f3',4.5,true,'cf000000-0000-4000-8000-000000000003');
 insert into public.lab_results (sample_id,param_code,valor,unidad,dictamen) values ('ff000000-0000-4000-8000-00000000000b','DQO',12.5,'mg/L',true);
 insert into public.ivoh_evaluations (diagnostic_id,factor_code,version_id,puntaje,justificacion,evidencia,estado)
 select 'df000000-0000-4000-8000-000000000001',f,'00000000-0000-4000-8000-0000000000a1',7,'J','[]'::jsonb,'validado_r4' from unnest(array['F1','F2','F3','F4','F5','F6']) f;

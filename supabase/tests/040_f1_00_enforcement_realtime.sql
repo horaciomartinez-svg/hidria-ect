@@ -25,6 +25,10 @@ values ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','11111111-1111-4111-8111-11111111
   'validado_r2','00000000-0000-4000-8000-0000000000a1');
 insert into public.project_members (diagnostic_id, user_id, organization_id, role)
 values ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  '11111111-1111-4111-8111-111111111111','equipo'),
+ ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+  '11111111-1111-4111-8111-111111111111','equipo'),
+ ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','cccccccc-cccc-4ccc-8ccc-cccccccccccc',
   '11111111-1111-4111-8111-111111111111','equipo');
 insert into public.document_checklist_items (diagnostic_id, item_code, estado)
 values ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','layout','validado_r1');
@@ -58,19 +62,19 @@ values ('23232323-2323-4232-8232-232323232323','11111111-1111-4111-8111-11111111
   'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','MDOHI-T-M1','descarga_final','simple',
   '["DQO"]'::jsonb,false,'resultados_recibidos');
 insert into public.custody_transfers (sample_id, secuencia, etapa, person_name,
-  person_role, person_org, ts, firma, temperatura_recepcion, integridad_recipiente)
+  person_role, person_org, ts, firma, temperatura_recepcion, integridad_recipiente, recorded_by)
 values
- ('23232323-2323-4232-8232-232323232323',1,'muestreo','P1','muestreador','Org','2026-01-01T10:00:00Z','',null,true),
- ('23232323-2323-4232-8232-232323232323',2,'entrega','P2','transportista','Org','2026-01-01T11:00:00Z',' ',null,true),
- ('23232323-2323-4232-8232-232323232323',3,'recepcion','P3','laboratorio','Lab','2026-01-01T12:00:00Z','',4.5,true);
+ ('23232323-2323-4232-8232-232323232323',1,'muestreo','P1','muestreador','Org','2026-01-01T10:00:00Z','f1',null,true,'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
+ ('23232323-2323-4232-8232-232323232323',2,'entrega','P2','transportista','Org','2026-01-01T11:00:00Z','f2',null,true,'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
 select throws_ok($sql$
   insert into public.lab_results (sample_id, param_code, valor, unidad, dictamen)
   values ('23232323-2323-4232-8232-232323232323','DQO',12.5,'mg/L',true)
 $sql$, 'P0001',
   'Dictamen bloqueado: la muestra 23232323-2323-4232-8232-232323232323 requiere 3 transferencias firmadas de custodia.',
   'sin firmas no hay dictamen');
-update public.custody_transfers set firma='firma-sintetica'
- where sample_id='23232323-2323-4232-8232-232323232323';
+insert into public.custody_transfers (sample_id, secuencia, etapa, person_name,
+  person_role, person_org, ts, firma, temperatura_recepcion, integridad_recipiente, recorded_by)
+values ('23232323-2323-4232-8232-232323232323',3,'recepcion','P3','laboratorio','Lab','2026-01-01T12:00:00Z','f3',4.5,true,'cccccccc-cccc-4ccc-8ccc-cccccccccccc');
 select lives_ok($sql$
   insert into public.lab_results (sample_id, param_code, valor, unidad, dictamen)
   values ('23232323-2323-4232-8232-232323232323','DQO',12.5,'mg/L',true)
