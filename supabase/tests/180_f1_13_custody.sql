@@ -1,4 +1,4 @@
--- F1-13 task-203 â€” pgTAP muestras y custodia secuencial.
+-- F1-13 task-203 Ã¢â‚¬â€ pgTAP muestras y custodia secuencial.
 begin;
 select plan(40);
 
@@ -36,7 +36,7 @@ select is((select estado from public.samples where id='e9000000-0000-4000-8000-0
 select throws_ok($sql$ update public.samples set codigo='X' where id='e9000000-0000-4000-8000-000000000001' $sql$,'42501',NULL,'codigo inmutable');
 set local role authenticated;
 set local request.jwt.claims='{"sub":"c9000000-0000-4000-8000-000000000001","organization_id":"a9000000-0000-4000-8000-0000000000a1","global_role":"coordinador_srhds"}';
-select throws_ok($sql$ insert into public.samples(diagnostic_id,punto,tipo_muestra,params_solicitados) values ('d9000000-0000-4000-8000-000000000001','descarga_final','compuesta','[]'::jsonb) $sql$,'23514',NULL,'params catÃ¡logo obligatorio');
+select throws_ok($sql$ insert into public.samples(diagnostic_id,punto,tipo_muestra,params_solicitados) values ('d9000000-0000-4000-8000-000000000001','descarga_final','compuesta','[]'::jsonb) $sql$,'23514',NULL,'params catÃƒÂ¡logo obligatorio');
 reset role; reset request.jwt.claims;
 
 select throws_ok($sql$ insert into public.custody_transfers(sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma) values ('e9000000-0000-4000-8000-000000000003',2,'entrega','B','T','O',now(),'f') $sql$,'42501',NULL,'2 antes de 1');
@@ -72,7 +72,7 @@ select throws_ok($sql$ delete from public.samples where id='e9000000-0000-4000-8
 insert into public.custody_transfers (sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma) values
   ('e9000000-0000-4000-8000-000000000002',1,'muestreo','A','T','O',now(),'f1'),('e9000000-0000-4000-8000-000000000002',2,'entrega','B','T','O',now(),'f2');
 set local role authenticated;
-set local request.jwt.claims='{"sub":"c9000000-0000-4000-8000-000000000001","organization_id":"a9000000-0000-4000-8000-0000000000a1","global_role":"coordinador_srhds"}';
+set local request.jwt.claims='{"sub":"c9000000-0000-4000-8000-000000000004","organization_id":"a9000000-0000-4000-8000-0000000000a1","global_role":"equipo"}';
 
 select throws_ok($sql$ insert into public.custody_transfers(sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma) values ('e9000000-0000-4000-8000-000000000002',3,'recepcion','C','T','O',now(),'f3') $sql$,'23514',NULL,'temperatura obligatoria');
 reset role; reset request.jwt.claims;
