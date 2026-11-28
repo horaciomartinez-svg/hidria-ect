@@ -11,6 +11,8 @@ insert into auth.users (id,aud,role,email,created_at,updated_at) values
 insert into public.profiles (user_id,organization_id,full_name,email,global_role) values
   ('cf000000-0000-4000-8000-000000000001','af000000-0000-4000-8000-0000000000a1','Coord 113','coord113@example.invalid','coordinador_srhds'),
   ('cf000000-0000-4000-8000-000000000002','af000000-0000-4000-8000-0000000000a1','Equipo 113','equipo113@example.invalid','equipo');
+insert into auth.users (id,aud,role,email,created_at,updated_at) values ('cf000000-0000-4000-8000-000000000003','authenticated','authenticated','obs113@example.invalid',now(),now());
+insert into public.profiles (user_id,organization_id,full_name,email,global_role) values ('cf000000-0000-4000-8000-000000000003','af000000-0000-4000-8000-0000000000a1','Obs 113','obs113@example.invalid','observador');
 insert into public.companies (id,organization_id,razon_social,nombre_planta,giro,calle,colonia_parque,cp,municipio,organismo_operador) values
   ('bf000000-0000-4000-8000-000000000001','af000000-0000-4000-8000-0000000000a1','Empresa RPT','Planta RPT','manufacturera','Calle','Parque','87000','Victoria','COMAPA');
 insert into public.diagnostics (id,organization_id,company_id,tipo,fecha_inicio,fecha_fin,fase_actual,cat_estado,index_version_id) values

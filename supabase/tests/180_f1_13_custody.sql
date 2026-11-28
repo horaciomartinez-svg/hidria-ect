@@ -11,6 +11,8 @@ insert into auth.users (id,aud,role,email,created_at,updated_at) values
 insert into public.profiles (user_id,organization_id,full_name,email,global_role) values
   ('c9000000-0000-4000-8000-000000000001','a9000000-0000-4000-8000-0000000000a1','Coord 114','coord114@example.invalid','coordinador_srhds'),
   ('c9000000-0000-4000-8000-000000000002','a9000000-0000-4000-8000-0000000000a1','Obs 114','obs114@example.invalid','observador');
+insert into auth.users (id,aud,role,email,created_at,updated_at) values ('c9000000-0000-4000-8000-000000000004','authenticated','authenticated','tercero114@example.invalid',now(),now());
+insert into public.profiles (user_id,organization_id,full_name,email,global_role) values ('c9000000-0000-4000-8000-000000000004','a9000000-0000-4000-8000-0000000000a1','Tercero 114','tercero114@example.invalid','equipo');
 insert into public.companies (id,organization_id,razon_social,nombre_planta,giro,calle,colonia_parque,cp,municipio,organismo_operador) values
   ('b9000000-0000-4000-8000-000000000001','a9000000-0000-4000-8000-0000000000a1','Empresa CUS','Planta','manufacturera','Calle','Parque','87000','Victoria','COMAPA');
 insert into public.diagnostics (id,organization_id,company_id,tipo,fecha_inicio,fecha_fin,index_version_id) values
@@ -45,10 +47,10 @@ select is((select estado from public.samples where id='e9000000-0000-4000-8000-0
 select throws_ok($sql$ insert into public.custody_transfers(sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma) values ('e9000000-0000-4000-8000-000000000001',3,'recepcion','C','T','O',now(),'f3') $sql$,'42501',NULL,'salto secuencia');
 select throws_ok($sql$ insert into public.custody_transfers(sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma) values ('e9000000-0000-4000-8000-000000000001',1,'muestreo','D','T','O',now(),'duplicada') $sql$,'42501',NULL,'secuencia duplicada');
 set local role authenticated;
-set local request.jwt.claims='{"sub":"c9000000-0000-4000-8000-000000000001","organization_id":"a9000000-0000-4000-8000-0000000000a1","global_role":"coordinador_srhds"}';
+set local request.jwt.claims='{"sub":"c9000000-0000-4000-8000-000000000002","organization_id":"a9000000-0000-4000-8000-0000000000a1","global_role":"observador"}';
 insert into public.custody_transfers (sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma) values
   ('e9000000-0000-4000-8000-000000000001',2,'entrega','B','T','O',now(),'firma2');
-select is((select person_name from public.custody_transfers where sample_id='e9000000-0000-4000-8000-000000000001' and secuencia=2),'Coord 114','SEC-01 firma derivada del perfil');
+select is((select person_name from public.custody_transfers where sample_id='e9000000-0000-4000-8000-000000000001' and secuencia=2),'Obs 114','SEC-01 firma derivada del perfil');
 select ok((select count(*) from public.audit_log where entity='custody_transfers' and action='sign')>=1,'audit custody sign real');
 select throws_ok($sql$ update public.samples set estado='enviada' where id='e9000000-0000-4000-8000-000000000001' $sql$,'42501',NULL,'estado muestra directo 42501');
 reset role; reset request.jwt.claims;
