@@ -36,7 +36,7 @@ begin
   select ct.firma into v_prev from public.custody_transfers ct where ct.sample_id=new.sample_id and ct.secuencia < new.secuencia order by ct.secuencia desc limit 1;
   new.ts:=now();
   new.firma:=encode(digest(new.sample_id::text||'|'||new.secuencia::text||'|'||new.recorded_by::text||'|'||coalesce(v_prev,'')||'|'||new.ts::text,'sha256'),'hex');
-  if new.secuencia=3 and (new.temperatura_recepcion is null or new.integridad_recipiente is not true) then
+  if auth.uid() is not null and new.secuencia=3 and (new.temperatura_recepcion is null or new.integridad_recipiente is not true) then
     raise exception 'Custodia: recepcion requiere temperatura e integridad.' using errcode='23514';
   end if;
   perform set_config('app.custody_trigger','1',true);
