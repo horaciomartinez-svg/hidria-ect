@@ -47,10 +47,10 @@ select is((select estado from public.samples where id='e9000000-0000-4000-8000-0
 select throws_ok($sql$ insert into public.custody_transfers(sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma) values ('e9000000-0000-4000-8000-000000000001',3,'recepcion','C','T','O',now(),'f3') $sql$,'42501',NULL,'salto secuencia');
 select throws_ok($sql$ insert into public.custody_transfers(sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma) values ('e9000000-0000-4000-8000-000000000001',1,'muestreo','D','T','O',now(),'duplicada') $sql$,'42501',NULL,'secuencia duplicada');
 set local role authenticated;
-set local request.jwt.claims='{"sub":"c9000000-0000-4000-8000-000000000002","organization_id":"a9000000-0000-4000-8000-0000000000a1","global_role":"observador"}';
+set local request.jwt.claims='{"sub":"c9000000-0000-4000-8000-000000000004","organization_id":"a9000000-0000-4000-8000-0000000000a1","global_role":"equipo"}';
 insert into public.custody_transfers (sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma) values
   ('e9000000-0000-4000-8000-000000000001',2,'entrega','B','T','O',now(),'firma2');
-select is((select person_name from public.custody_transfers where sample_id='e9000000-0000-4000-8000-000000000001' and secuencia=2),'Obs 114','SEC-01 firma derivada del perfil');
+select is((select person_name from public.custody_transfers where sample_id='e9000000-0000-4000-8000-000000000001' and secuencia=2),'Tercero 114','SEC-01 firma derivada del perfil');
 select ok((select count(*) from public.audit_log where entity='custody_transfers' and action='sign')>=1,'audit custody sign real');
 select throws_ok($sql$ update public.samples set estado='enviada' where id='e9000000-0000-4000-8000-000000000001' $sql$,'42501',NULL,'estado muestra directo 42501');
 reset role; reset request.jwt.claims;

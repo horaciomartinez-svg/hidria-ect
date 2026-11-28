@@ -16,6 +16,8 @@ values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','authenticated','authenticated',
 insert into public.profiles (user_id, organization_id, full_name, email, global_role)
 values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','11111111-1111-4111-8111-111111111111',
   'Usuario H5','h5@example.invalid','equipo');
+insert into auth.users (id, aud, role, email, created_at, updated_at) values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','authenticated','authenticated','h6@example.invalid',now(),now()),('cccccccc-cccc-4ccc-8ccc-cccccccccccc','authenticated','authenticated','h7@example.invalid',now(),now());
+insert into public.profiles (user_id, organization_id, full_name, email, global_role) values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','11111111-1111-4111-8111-111111111111','Usuario H6','h6@example.invalid','equipo'),('cccccccc-cccc-4ccc-8ccc-cccccccccccc','11111111-1111-4111-8111-111111111111','Usuario H7','h7@example.invalid','equipo');
 insert into public.diagnostics (id, organization_id, company_id, tipo, fecha_inicio,
   fecha_fin, fase_actual, cat_estado, index_version_id)
 values ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','11111111-1111-4111-8111-111111111111',
