@@ -1,6 +1,6 @@
 -- F1-13 task-203 â€” pgTAP muestras y custodia secuencial.
 begin;
-select plan(17);
+select plan(22);
 
 insert into public.organizations (id,name,org_type) values
   ('a9000000-0000-4000-8000-0000000000a1','Org CUS A','srhds'),
@@ -15,6 +15,8 @@ insert into public.companies (id,organization_id,razon_social,nombre_planta,giro
   ('b9000000-0000-4000-8000-000000000001','a9000000-0000-4000-8000-0000000000a1','Empresa CUS','Planta','manufacturera','Calle','Parque','87000','Victoria','COMAPA');
 insert into public.diagnostics (id,organization_id,company_id,tipo,fecha_inicio,fecha_fin,index_version_id) values
   ('d9000000-0000-4000-8000-000000000001','a9000000-0000-4000-8000-0000000000a1','b9000000-0000-4000-8000-000000000001','inicial','2026-01-01','2026-02-12','00000000-0000-4000-8000-0000000000a1');
+insert into public.diagnostics (id,organization_id,company_id,tipo,fecha_inicio,fecha_fin,index_version_id) values
+  ('d9000000-0000-4000-8000-000000000002','a9000000-0000-4000-8000-0000000000a1','b9000000-0000-4000-8000-000000000001','inicial','2026-01-01','2026-02-12','00000000-0000-4000-8000-0000000000a2');
 insert into public.project_members (diagnostic_id,user_id,organization_id,role) values
   ('d9000000-0000-4000-8000-000000000001','c9000000-0000-4000-8000-000000000001','a9000000-0000-4000-8000-0000000000a1','coordinador'),
   ('d9000000-0000-4000-8000-000000000001','c9000000-0000-4000-8000-000000000002','a9000000-0000-4000-8000-0000000000a1','observador');
@@ -36,8 +38,13 @@ insert into public.custody_transfers (sample_id,secuencia,etapa,person_name,pers
 select is((select estado from public.samples where id='e9000000-0000-4000-8000-000000000001'),'colectada','sec1 colectada');
 select throws_ok($sql$ insert into public.custody_transfers(sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma) values ('e9000000-0000-4000-8000-000000000001',3,'recepcion','C','T','O',now(),'f3') $sql$,'42501',NULL,'salto secuencia');
 select throws_ok($sql$ insert into public.custody_transfers(sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma) values ('e9000000-0000-4000-8000-000000000001',1,'muestreo','D','T','O',now(),'duplicada') $sql$,'42501',NULL,'secuencia duplicada');
+set local role authenticated;
+set local request.jwt.claims='{"sub":"c9000000-0000-4000-8000-000000000001","organization_id":"a9000000-0000-4000-8000-0000000000a1","global_role":"coordinador_srhds"}';
 insert into public.custody_transfers (sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma) values
   ('e9000000-0000-4000-8000-000000000001',2,'entrega','B','T','O',now(),'firma2');
+select ok((select count(*) from public.audit_log where entity='custody_transfers' and action='sign' and payload->>'kind'='custody')>=1,'audit custody sign real');
+select throws_ok($sql$ update public.samples set estado='colectada' where id='e9000000-0000-4000-8000-000000000001' $sql$,'42501',NULL,'estado muestra directo 42501');
+reset role; reset request.jwt.claims;
 insert into public.custody_transfers (sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma,temperatura_recepcion,integridad_recipiente) values
   ('e9000000-0000-4000-8000-000000000001',3,'recepcion','C','T','O',now(),'firma3',4.5,true);
 select is((select estado from public.samples where id='e9000000-0000-4000-8000-000000000001'),'enviada','sec3 enviada');
@@ -54,8 +61,14 @@ select throws_ok($sql$ delete from public.samples where id='e9000000-0000-4000-8
 
 insert into public.custody_transfers (sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma) values
   ('e9000000-0000-4000-8000-000000000002',1,'muestreo','A','T','O',now(),'f1'),('e9000000-0000-4000-8000-000000000002',2,'entrega','B','T','O',now(),'f2');
+set local role authenticated;
+set local request.jwt.claims='{"sub":"c9000000-0000-4000-8000-000000000001","organization_id":"a9000000-0000-4000-8000-0000000000a1","global_role":"coordinador_srhds"}';
+select throws_ok($sql$ insert into public.custody_transfers(sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma) values ('e9000000-0000-4000-8000-000000000002',3,'recepcion','C','T','O',now(),'') $sql$,'23514',NULL,'firma vacia 422');
+select throws_ok($sql$ insert into public.custody_transfers(sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma) values ('e9000000-0000-4000-8000-000000000002',3,'recepcion','C','T','O',now(),'f3') $sql$,'23514',NULL,'temperatura obligatoria');
+reset role; reset request.jwt.claims;
 select is((select p4_custodia from public.v_diagnostic_completeness where diagnostic_id='d9000000-0000-4000-8000-000000000001'),true,'p4 true con 3 firmadas');
-select ok((select count(*) from public.audit_log where entity='custody_transfers')>=0,'audit custody');
+select is((select p4_custodia from public.v_diagnostic_completeness where diagnostic_id='d9000000-0000-4000-8000-000000000002'),false,'p4 false sin muestras');
+select throws_ok($sql$ insert into public.lab_results(sample_id,param_code,valor,unidad,dictamen) values ('e9000000-0000-4000-8000-000000000002','DQO',1,'mg/L',true) $sql$,'P0001',NULL,'CUS-01 gate dictamen 2/3');
 
 set local role authenticated;
 set local request.jwt.claims='{"sub":"c9000000-0000-4000-8000-000000000002","organization_id":"a9000000-0000-4000-8000-0000000000a1","global_role":"observador"}';
