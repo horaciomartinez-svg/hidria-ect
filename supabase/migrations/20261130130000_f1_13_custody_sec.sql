@@ -122,7 +122,7 @@ begin
       and ct.firma is not null and btrim(ct.firma)<>'' and ct.secuencia between 1 and 3
       and (ct.secuencia <> 3 or (ct.temperatura_recepcion is not null and ct.integridad_recipiente is true))
   ) < 3 then
-    raise exception 'Dictamen bloqueado: requiere 3 transferencias firmadas con recepción válida.';
+    raise exception 'Dictamen bloqueado: la muestra % requiere 3 transferencias firmadas de custodia.', new.sample_id;
   end if;
   return new;
 end; $$;
