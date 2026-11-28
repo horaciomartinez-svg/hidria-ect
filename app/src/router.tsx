@@ -14,6 +14,8 @@ import { BitacoraEntryPage } from './routes/bitacora/BitacoraEntryPage';
 import { BitacoraListPage } from './routes/bitacora/BitacoraListPage';
 import { ReportDetailPage } from './routes/reporte/ReportDetailPage';
 import { ReportListPage } from './routes/reporte/ReportListPage';
+import { SampleDetailPage } from './routes/muestras/SampleDetailPage';
+import { SamplesListPage } from './routes/muestras/SamplesListPage';
 import { IihInventoryPage } from './routes/iih/IihInventoryPage';
 import { IihListPage } from './routes/iih/IihListPage';
 import { EmpresaDetailPage } from './routes/empresas/EmpresaDetailPage';
@@ -40,6 +42,7 @@ const placeholderRoutes: RouteObject[] = MODULES.filter(
     module.id !== 'M4' &&
     module.id !== 'M5' &&
     module.id !== 'M6' &&
+    module.id !== 'M7' &&
     module.id !== 'M8' &&
     module.id !== 'M9' &&
     module.id !== 'M10',
@@ -122,6 +125,10 @@ export const router = createBrowserRouter([
       // M9 — Reporte (F1-12a): matriz 10/10, fotos p10, emisión/descarga EF-07.
       { path: 'reporte', element: <ReportListPage /> },
       { path: 'reporte/:diagnosticId', element: <ReportDetailPage /> },
+      // M7 — Muestras y custodia (F1-13a).
+      { path: 'muestras', element: <SamplesListPage /> },
+      { path: 'muestras/:sampleId', element: <SampleDetailPage /> },
+      { path: 'muestreo', element: <Navigate to="/muestras" replace /> },
       ...placeholderRoutes,
       { path: 'sincronizacion', element: <SincronizacionPage /> },
       { path: 'acerca', element: <AboutPage /> },

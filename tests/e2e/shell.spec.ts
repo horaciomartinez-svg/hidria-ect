@@ -77,7 +77,7 @@ test.describe('rutas protegidas y sesión', () => {
     await expect(page.locator('dd').filter({ hasText: ORG_ID })).toBeVisible();
   });
 
-  test('con sesión válida, M5 /iih monta la UI real y M7 /muestreo F1 mínimo (decisión híbrida)', async ({
+  test('con sesión válida, M5 /iih y M7 /muestras montan UI real (decisión híbrida)', async ({
     page,
   }) => {
     await seedSession(page, CLAIMS_EQUIPO);
@@ -94,12 +94,13 @@ test.describe('rutas protegidas y sesión', () => {
     await expect(page.locator('[data-iih-state="empty"]')).toBeVisible();
     await expect(page.getByText('Fase prevista F2', { exact: false })).toHaveCount(0);
 
-    // M7 (Muestreo): F1 mínimo / F2 completo, con su phaseNote visible.
+    // M7 (Muestreo): ruta real `/muestras` (F1-13a); el alias `/muestreo` redirige.
+    await page.goto('/muestras');
+    await expect(page.locator('[data-sample-state="empty"]')).toBeVisible();
+    await expect(page.getByText('Fase prevista F1', { exact: false })).toHaveCount(0);
     await page.goto('/muestreo');
-    await expect(page.getByRole('heading', { name: 'Muestreo y cadena de custodia' }))
-      .toBeVisible();
-    await expect(page.getByText('Fase prevista F1', { exact: false })).toBeVisible();
-    await expect(page.getByText('F1 mínimo / F2 completo', { exact: false })).toBeVisible();
+    await expect(page).toHaveURL(/\/muestras$/);
+    await expect(page.locator('[data-sample-state="empty"]')).toBeVisible();
   });
 
   test('rol invitado queda restringido en /kanban (no ve el placeholder)', async ({ page }) => {
