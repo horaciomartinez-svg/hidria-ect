@@ -102,6 +102,16 @@ begin
     return jsonb_build_object('ok',false,'code','CONFLICT_STATE','message','El diagnóstico no está activo en fase 6.');
   end if;
   v_folio := v_diag.folio || '-R1';
+  select coalesce(jsonb_agg(jsonb_build_object('orden',orden,'nombre',nombre,'verificado_en',verificado_en,'ok',ok) order by orden),'[]'::jsonb),
+         coalesce(array_agg(nombre order by orden) filter (where not ok),'{}'::text[])
+    into v_matrix,v_faltantes
+    from public.fn_completeness(p_diagnostic_id);
+  if coalesce(array_length(v_faltantes,1),0) > 0 then
+    return jsonb_build_object('ok',false,'code','GATE_REPORTE_INCOMPLETO','message','La matriz 10/10 no está completa.','details',jsonb_build_object('faltantes',to_jsonb(v_faltantes)));
+  end if;
+  if not exists (select 1 from public.logbook_entries le where le.diagnostic_id=p_diagnostic_id and le.clave='R5' and le.estado='cerrada') then
+    return jsonb_build_object('ok',false,'code','GATE_FICHA','message','Falta la ficha R5 cerrada.');
+  end if;
   if p_r2_key not like ('org/'||v_diag.organization_id::text||'/diag/'||p_diagnostic_id::text||'/%') then
     return jsonb_build_object('ok',false,'code','VALIDATION_R2_KEY','message','r2_key fuera del prefijo del diagnóstico.');
   end if;
