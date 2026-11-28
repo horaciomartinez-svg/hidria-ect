@@ -44,16 +44,14 @@ create policy photo_log_ins on public.photo_log for insert to authenticated
     and is_diagnostic_member(e.diagnostic_id)
     and fn_diag_role(auth.uid(),e.diagnostic_id) in ('coordinador','equipo')));
 drop policy if exists photo_log_upd on public.photo_log;
-create policy photo_log_upd on public.photo_log for update to authenticated
-  using (exists (select 1 from public.logbook_entries e where e.id=entry_id and fn_diag_role(auth.uid(),e.diagnostic_id) in ('coordinador','equipo')))
-  with check (exists (select 1 from public.logbook_entries e where e.id=entry_id and fn_diag_role(auth.uid(),e.diagnostic_id) in ('coordinador','equipo')));
+
 
 -- ---------------------------------------------------------------------------
 -- fn_emit_report
 -- ---------------------------------------------------------------------------
 create or replace function public.fn_emit_report(
   p_user_id uuid, p_diagnostic_id uuid, p_document_id uuid,
-  p_r2_key text, p_sha256 text, p_size_bytes bigint, p_folio text,
+  p_r2_key text, p_sha256 text, p_size_bytes bigint, p_folio text default null,
   p_idempotency_key text default null, p_request_hash text default null
 ) returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
 declare
@@ -63,7 +61,7 @@ declare
   v_audit text; v_resp jsonb; v_emitido timestamptz;
 begin
   if p_user_id is null or p_diagnostic_id is null or p_document_id is null or p_r2_key is null
-     or p_sha256 is null or p_size_bytes is null or p_folio is null then
+     or p_sha256 is null or p_size_bytes is null then
     return jsonb_build_object('ok',false,'code','VALIDATION_PARAMETRO_REQUERIDO','message','Parámetros incompletos.');
   end if;
   if v_key is not null then
