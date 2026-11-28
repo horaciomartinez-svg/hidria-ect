@@ -120,7 +120,7 @@ insert into public.profiles (user_id,organization_id,full_name,email,global_role
 set local role authenticated;
 set local request.jwt.claims='{"sub":"c9000000-0000-4000-8000-000000000003","organization_id":"a9000000-0000-4000-8000-0000000000b1","global_role":"empresa"}';
 select throws_ok($sql$ insert into public.samples(diagnostic_id,punto,tipo_muestra,params_solicitados) values ('d9000000-0000-4000-8000-000000000001','descarga_final','simple',jsonb_build_array((select code from public.quality_parameters_catalog order by code limit 1))) $sql$,'42501',NULL,'cross-tenant INSERT sample');
-select throws_ok($sql$ insert into public.custody_transfers(sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma) values ('e9000000-0000-4000-8000-000000000002',3,'recepcion','X','T','O',now(),'f',4.5,true) $sql$,'42501',NULL,'transfer sin membresia');
+select throws_ok($sql$ insert into public.custody_transfers(sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma,temperatura_recepcion,integridad_recipiente) values ('e9000000-0000-4000-8000-000000000002',3,'recepcion','X','T','O',now(),'f',4.5,true) $sql$,'42501',NULL,'transfer sin membresia');
 reset role; reset request.jwt.claims;
 
 select * from finish();
