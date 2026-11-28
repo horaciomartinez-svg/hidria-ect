@@ -38,7 +38,15 @@ insert into public.logbook_entries (id,organization_id,diagnostic_id,clave,folio
 insert into public.documents (id,organization_id,diagnostic_id,doc_type,title,r2_key,sha256,mime,size_bytes,uploaded_by) values
   ('ff000000-0000-4000-8000-000000000009','af000000-0000-4000-8000-0000000000a1','df000000-0000-4000-8000-000000000001','otro','foto.pdf','rpt/foto.pdf',repeat('a',64),'application/pdf',10,'cf000000-0000-4000-8000-000000000001'),
   ('ff000000-0000-4000-8000-00000000000a','af000000-0000-4000-8000-0000000000b1','df000000-0000-4000-8000-000000000002','otro','ajena.pdf','rpt/ajena.pdf',repeat('b',64),'application/pdf',10,'cf000000-0000-4000-8000-000000000001');
-insert into public.photo_log (entry_id,document_id) select 'ff000000-0000-4000-8000-000000000001','ff000000-0000-4000-8000-000000000009' from generate_series(1,8);
+insert into public.photo_log (entry_id,folio,document_id) values
+  ('ff000000-0000-4000-8000-000000000001','RPT-P01','ff000000-0000-4000-8000-000000000009'),
+  ('ff000000-0000-4000-8000-000000000001','RPT-P02','ff000000-0000-4000-8000-000000000009'),
+  ('ff000000-0000-4000-8000-000000000001','RPT-P03','ff000000-0000-4000-8000-000000000009'),
+  ('ff000000-0000-4000-8000-000000000001','RPT-P04','ff000000-0000-4000-8000-000000000009'),
+  ('ff000000-0000-4000-8000-000000000001','RPT-P05','ff000000-0000-4000-8000-000000000009'),
+  ('ff000000-0000-4000-8000-000000000001','RPT-P06','ff000000-0000-4000-8000-000000000009'),
+  ('ff000000-0000-4000-8000-000000000001','RPT-P07','ff000000-0000-4000-8000-000000000009'),
+  ('ff000000-0000-4000-8000-000000000001','RPT-P08','ff000000-0000-4000-8000-000000000009');
 insert into public.samples (id,organization_id,diagnostic_id,codigo,punto,tipo_muestra,params_solicitados,estado) values
   ('ff000000-0000-4000-8000-00000000000b','af000000-0000-4000-8000-0000000000a1','df000000-0000-4000-8000-000000000001','RPT-M1','descarga_final','simple','[]'::jsonb,'resultados_recibidos');
 insert into public.custody_transfers (sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma) values
@@ -71,7 +79,7 @@ select is((public.fn_emit_report('cf000000-0000-4000-8000-000000000001','df00000
   'org/af000000-0000-4000-8000-0000000000a1/diag/df000000-0000-4000-8000-000000000001/r2.pdf',repeat('b',64),10,
   (select folio||'-R1' from public.diagnostics where id='df000000-0000-4000-8000-000000000001')))->>'replayed','true','emisión replayed');
 select is((public.fn_emit_report('cf000000-0000-4000-8000-000000000002','df000000-0000-4000-8000-000000000001','ff000000-0000-4000-8000-00000000000d','x',repeat('a',64),10,'x'))->>'code','FORBIDDEN_ROLE','RPT-03 equipo 403');
-select is((public.fn_emit_report('cf000000-0000-4000-8000-000000000001','df000000-0000-4000-8000-000000000002','ff000000-0000-4000-8000-00000000000d','x',repeat('a',64),10,'X-R1'))->>'code','VALIDATION_FOLIO','folio inválido precedencia');
+select is((public.fn_emit_report('cf000000-0000-4000-8000-000000000001','df000000-0000-4000-8000-000000000002','ff000000-0000-4000-8000-00000000000d','x',repeat('a',64),10,'X-R1'))->>'code','GATE_REPORTE_INCOMPLETO','matriz precedencia');
 reset role;
 reset request.jwt.claims;
 
