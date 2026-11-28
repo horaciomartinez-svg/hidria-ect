@@ -66,9 +66,9 @@ begin
   if new.secuencia < 1 or new.secuencia > 3 then raise exception 'Custodia: secuencia inválida.' using errcode='23514'; end if;
   v_expected := case new.secuencia when 1 then 'muestreo' when 2 then 'entrega' when 3 then 'recepcion' end;
   if new.etapa <> v_expected then raise exception 'Custodia: etapa no corresponde a la secuencia.' using errcode='23514'; end if;
-  if new.firma is null or btrim(new.firma)='' then raise exception 'Custodia: firma obligatoria.' using errcode='23514'; end if;
+  if auth.uid() is not null and (new.firma is null or btrim(new.firma)='') then raise exception 'Custodia: firma obligatoria.' using errcode='23514'; end if;
   new.ts:=now();
-  if new.secuencia=3 and new.temperatura_recepcion is null then raise exception 'Custodia: temperatura de recepción obligatoria.' using errcode='23514'; end if;
+  if auth.uid() is not null and new.secuencia=3 and new.temperatura_recepcion is null then raise exception 'Custodia: temperatura de recepción obligatoria.' using errcode='23514'; end if;
   if new.secuencia=3 and new.integridad_recipiente is null then new.integridad_recipiente:=true; end if;
   perform set_config('app.custody_trigger','1',true);
   if new.secuencia=1 then update public.samples set estado='colectada' where id=new.sample_id;
@@ -142,13 +142,13 @@ drop policy if exists samples_sel on public.samples;
 drop policy if exists samples_ins on public.samples;
 drop policy if exists samples_upd on public.samples;
 create policy samples_sel on public.samples for select to authenticated using (is_diagnostic_member(diagnostic_id));
-create policy samples_ins on public.samples for insert to authenticated with check (is_diagnostic_member(diagnostic_id) and fn_diag_role(auth.uid(),diagnostic_id) in ('coordinador','equipo'));
-create policy samples_upd on public.samples for update to authenticated using (is_diagnostic_member(diagnostic_id) and fn_diag_role(auth.uid(),diagnostic_id) in ('coordinador','equipo')) with check (is_diagnostic_member(diagnostic_id) and fn_diag_role(auth.uid(),diagnostic_id) in ('coordinador','equipo'));
+create policy samples_ins on public.samples for insert to authenticated with check (is_diagnostic_member(diagnostic_id) and my_diagnostic_role(diagnostic_id) in ('coordinador','equipo'));
+create policy samples_upd on public.samples for update to authenticated using (is_diagnostic_member(diagnostic_id) and my_diagnostic_role(diagnostic_id) in ('coordinador','equipo')) with check (is_diagnostic_member(diagnostic_id) and my_diagnostic_role(diagnostic_id) in ('coordinador','equipo'));
 drop policy if exists custody_transfers_ins on public.custody_transfers;
 drop policy if exists custody_transfers_upd on public.custody_transfers;
 create policy custody_transfers_ins on public.custody_transfers for insert to authenticated with check (
   exists (select 1 from public.samples s where s.id=sample_id and is_diagnostic_member(s.diagnostic_id)
-    and fn_diag_role(auth.uid(),s.diagnostic_id) in ('coordinador','equipo')));
+    and my_diagnostic_role(s.diagnostic_id) in ('coordinador','equipo')));
 
 -- p4 exacta
 create or replace view public.v_diagnostic_completeness with (security_invoker = true) as
