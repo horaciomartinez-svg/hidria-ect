@@ -1,0 +1,57 @@
+# ADR-017 — F1-12: M9 Reporte de Diagnóstico + EF-07
+
+**Estado:** aceptado (Lead, 2026-11-28) — base `main@bf6fe6f`.
+**Ámbito:** F1-12 (M9 + EF-07). Decisiones vinculantes; no implementa código.
+
+## Contexto
+
+`completeness_items` (10 requisitos), `v_diagnostic_completeness`, `documents` (metadatos; bytes en R2), `diagnostics.estado`/`reporte_document_id`, `logbook_entries` (R5 cerrada) y `audit_log` existen. Faltan: `reporte_emitible`, folio de reporte persistido, PDF/R2, RPC atómica, EF-07, UI y gate.
+
+## Decisiones
+
+### D1 — Matriz 10/10 y gate
+- Fuente: `v_diagnostic_completeness` (p1…p10). Se añade **`reporte_emitible`** = `p1 AND … AND p10` (incluye p7 bitácoras y p10 fotos).
+- EF-07/RPC validan `reporte_emitible=true`; si falta, `GATE_REPORTE_INCOMPLETO` 409 con `details.faltantes` = nombres de `completeness_items` fallidos.
+- Requisito adicional: **ficha `BIT-R5-*` cerrada** del diagnóstico (autoridad RPC/trigger; `GATE_FICHA` 409 si falta).
+- Rol: **solo `coordinador`** del diagnóstico; `equipo`/empresa/observador ⇒ 403.
+
+### D2 — Folio y persistencia
+- Folio del reporte = **`{diagnostics.folio}-R1`** (server-side, inmutable). Se añade `documents.folio text unique` (nullable para documentos existentes) para persistirlo.
+- `documents.doc_type='reporte'`, `exposure_level='restringido_nda'`, `title='Reporte de Diagnóstico'`, `mime='application/pdf'`, `size_bytes` real, `sha256` del PDF, `r2_key` server-side.
+- `diagnostics.estado='reportado'` y `reporte_document_id` solo por RPC service_role; UN directo autenticado ⇒ 42501.
+- Una emisión por diagnóstico: si ya `estado='reportado'`/`reporte_document_id` existe, EF-07 devuelve el reporte existente (idempotente) o `CONFLICT_STATE` si el payload contradice; re-emisión/versionado fuera de F1-12.
+
+### D3 — PDF y R2
+- PDF generado **server-side** en `_shared/report_pdf.ts` (PDF 1.4 mínimo, sin dependencias externas): portada con folio, diagnóstico/empresa/fechas, matriz 10/10, resumen CAT/IIH/BHE/custodia/IVOH/bitácoras/plan, leyenda **«referencia NOM-151 en proceso»**.
+- Subida a R2 server-side con SigV4 (`R2_BUCKET_REPORTS` default `hidria-reports`; key `org/{org}/diag/{diag}/{document_id}.pdf`); los bytes nunca pasan por el cliente.
+- URL de descarga prefirmada GET **900 s** en la respuesta; no se exponen credenciales/bucket/`r2_key`.
+- Hash SHA-256 calculado sobre los bytes; el objeto se sube antes de la RPC; si la RPC falla, el objeto huérfano queda para limpieza (follow-up), nunca un documento sin objeto.
+
+### D4 — RPC atómica
+`fn_emit_report(p_user_id,p_diagnostic_id,p_document_id,p_r2_key,p_sha256,p_size_bytes,p_folio,p_idempotency_key,p_request_hash)` `SECURITY DEFINER service_role`-only, `search_path=public,pg_temp`, REVOKE public/anon/authenticated:
+- valida rol coordinador, tenant/membresía, `estado='activo'`, matriz 10/10, R5 cerrada, folio `=diagnostics.folio||'-R1'`;
+- INSERT `documents` (idempotente por `document_id`/`EF-07.emit-report`) + `UPDATE diagnostics SET estado='reportado', reporte_document_id` + `audit_log('sign')` + `api_idempotency` en una transacción;
+- responde `{diagnostic_id, documento:{document_id,folio,emitido_en}, matriz:[{orden,nombre,ok}]}`;
+- errores `GATE_REPORTE_INCOMPLETO` 409 (faltantes), `GATE_FICHA` 409, `FORBIDDEN_ROLE` 403, `CONFLICT_STATE` 409, `VALIDATION_*` 422, 500 saneado.
+
+### D5 — EF-07
+`POST /functions/v1/ef-07-report/diagnostics/{diagnostic_id}/emit-report` (alias `/diagnostics/{id}/emit-report`):
+- auth/claims (`verifyProfile`,`nbf`,`p_user_id` JWT), coordinador, tenant/anti-enumeración;
+- valida matriz/R5 contra PostgREST service_role, genera PDF, sube R2, llama RPC, prefirma GET 900 s;
+- idempotencia `EF-07.emit-report`; post-commit `report_emitted` + notificación `firma` best-effort;
+- sin `R2_*`/`service_role` en cliente; errores del catálogo; NOM-151 queda como leyenda (EF-13 fase 3, `NOT_IMPLEMENTED_PHASE` 501 si se intenta firmar).
+
+### D6 — UI M9
+- `/reporte` (diagnósticos reportables por RLS) y `/reporte/:diagnosticId`: matriz 10/10 con faltantes, R5/estado, botón **Emitir reporte** solo coordinador, descarga con URL prefirmada, leyenda NOM-151, estado `reportado` read-only; sin cálculos de gate en cliente.
+- Errores `GATE_REPORTE_INCOMPLETO` con lista, 403/409/422; a11y/offline; E2E.
+
+### D7 — Pruebas
+- pgTAP `170`: RPT-01 (9/10 sin cartera ⇒ 409/faltante, sin PDF), RPT-02 (10/10+R5 ⇒ documents/folio/estado/audit), RPT-03 (equipo ⇒ 403), RPT-04 (EF-13 501 fuera), `reporte_emitible`, folio único, idempotencia/replay, 42501, ACL/RLS.
+- Deno: PDF válido, R2 signed PUT/GET, handler roles/tenant/matriz/errores/idempotencia.
+- E2E UI RPT.
+
+### D8 — Follow-ups
+`photo_log`/M10 ampliado, sanitize inputs, notificación solo reuniones, `created_by` UPDATE, endurecimientos y `api_rate_limit` **no bloquean F1-12**; se atienden después del cierre.
+
+## Evidencia
+`docs/01` §4.2/§4.9, `docs/04` EF-07/TD-4, `docs/05` RPT-01…04, `docs/02` tablas/vistas, `main@bf6fe6f`.
