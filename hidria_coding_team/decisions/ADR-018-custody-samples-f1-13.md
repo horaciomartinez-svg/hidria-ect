@@ -11,7 +11,7 @@
 
 ### D1 — Muestra
 - `samples` existente; alta por `coordinador|equipo` del diagnóstico (RLS), tenant/membresía fail-closed.
-- `codigo` se genera server-side si el cliente lo omite: `M-{diagnostics.folio}-{nn}` (consecutivo por diagnóstico vía trigger); nunca se acepta folio del cliente. `codigo` inmutable.
+- `codigo` se genera server-side si el cliente lo omite: `{diagnostics.folio}-Mnn` (formato docs/01 §4.7; consecutivo por diagnóstico vía trigger); nunca se acepta folio del cliente. `codigo` inmutable.
 - Campos: `punto` (`descarga_final|corriente_interna`), `tipo_muestra` (`simple|compuesta`), `n_simples` si compuesta, `colecta_ts` (server `now()` al crear), `caudal_momentaneo`, `preservacion`, `params_solicitados` ⊆ `quality_parameters_catalog`, `norma_ref`, `laboratorio`, `acreditacion_ema`, `estado` inicial `planificada`.
 - `organization_id`/`diagnostic_id` server-side desde el diagnóstico (trigger/RPC); no spoofeable.
 
@@ -53,7 +53,7 @@
 ## Adenda 2026-11-28 — cierres B1–B8
 
 ### D9 — Contrato DB/RLS final
-- **B1 folio/tenant:** `trg_sample_folio` BEFORE INSERT; si `codigo` null/trim vacío o enviado por cliente, **sobrescribe** `M-{diagnostics.folio}-{nn}` con `pg_advisory_xact_lock(diag)` y consecutivo `count+1`; `organization_id`/`diagnostic_id` se fuerzan desde `diagnostics`; `colecta_ts := now()` y `estado='planificada'`; `codigo` inmutable en UPDATE. Los fixtures `postgres` pueden conservar código explícito (auth.uid null) para tests.
+- **B1 folio/tenant:** `trg_sample_folio` BEFORE INSERT; si `codigo` null/trim vacío o enviado por cliente, **sobrescribe** `{diagnostics.folio}-Mnn` con `pg_advisory_xact_lock(diag)` y consecutivo `count+1`; `organization_id`/`diagnostic_id` se fuerzan desde `diagnostics`; `colecta_ts := now()` y `estado='planificada'`; `codigo` inmutable en UPDATE. Los fixtures `postgres` pueden conservar código explícito (auth.uid null) para tests.
 - **B2 RLS:** DROP `samples_write`/`*_for all`; `samples_ins`/`samples_upd` solo `coordinador|equipo` con membresía; `samples_del` sin policy (42501) y trigger bloquea DELETE con transferencias/resultados. `custody_transfers_ins` solo coord/equipo + membresía; DROP `custody_transfers_upd`; DELETE sin policy; trigger append-only ⇒ UPDATE/DELETE 42501.
 - **B3 secuencia:** `trg_custody_sequence` BEFORE INSERT: `secuencia` debe ser `max+1` (1 inicial); etapa fija 1=`muestreo`,2=`entrega`,3=`recepcion`; firma no vacía; `ts := now()`; recepción exige `temperatura_recepcion` no nula e `integridad_recipiente` default true; secuencia 4 rechazada. Hueco/duplicado/etapa incorrecta ⇒ 42501/`CONFLICT_STATE`. `samples.estado` pasa a `colectada` (sec1) y `enviada` (sec3); sin saltos.
 - **B4 p4:** `v_diagnostic_completeness.p4_custodia` = existe muestra del diagnóstico con exactamente 3 filas, `array_agg(secuencia)={1,2,3}`, etapas exactas y `firma` no vacía por fila. “Al menos una muestra completa” (no todas).
