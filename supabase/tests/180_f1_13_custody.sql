@@ -21,7 +21,8 @@ insert into public.diagnostics (id,organization_id,company_id,tipo,fecha_inicio,
   ('d9000000-0000-4000-8000-000000000002','a9000000-0000-4000-8000-0000000000a1','b9000000-0000-4000-8000-000000000001','inicial','2026-01-01','2026-02-12','00000000-0000-4000-8000-0000000000a1');
 insert into public.project_members (diagnostic_id,user_id,organization_id,role) values
   ('d9000000-0000-4000-8000-000000000001','c9000000-0000-4000-8000-000000000001','a9000000-0000-4000-8000-0000000000a1','coordinador'),
-  ('d9000000-0000-4000-8000-000000000001','c9000000-0000-4000-8000-000000000002','a9000000-0000-4000-8000-0000000000a1','observador');
+  ('d9000000-0000-4000-8000-000000000001','c9000000-0000-4000-8000-000000000002','a9000000-0000-4000-8000-0000000000a1','observador'),
+  ('d9000000-0000-4000-8000-000000000001','c9000000-0000-4000-8000-000000000004','a9000000-0000-4000-8000-0000000000a1','equipo');
 insert into public.samples (id,diagnostic_id,punto,tipo_muestra,params_solicitados) values
   ('e9000000-0000-4000-8000-000000000001','d9000000-0000-4000-8000-000000000001','descarga_final','simple',jsonb_build_array((select code from public.quality_parameters_catalog order by code limit 1))),
   ('e9000000-0000-4000-8000-000000000002','d9000000-0000-4000-8000-000000000001','corriente_interna','simple',jsonb_build_array((select code from public.quality_parameters_catalog order by code limit 1)));
