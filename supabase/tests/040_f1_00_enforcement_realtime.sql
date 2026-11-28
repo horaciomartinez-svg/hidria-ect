@@ -56,11 +56,11 @@ values ('23232323-2323-4232-8232-232323232323','11111111-1111-4111-8111-11111111
   'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','MDOHI-T-M1','descarga_final','simple',
   '["DQO"]'::jsonb,false,'resultados_recibidos');
 insert into public.custody_transfers (sample_id, secuencia, etapa, person_name,
-  person_role, person_org, ts, firma)
+  person_role, person_org, ts, firma, temperatura_recepcion, integridad_recipiente)
 values
- ('23232323-2323-4232-8232-232323232323',1,'muestreo','P1','muestreador','Org','2026-01-01T10:00:00Z',''),
- ('23232323-2323-4232-8232-232323232323',2,'entrega','P2','transportista','Org','2026-01-01T11:00:00Z',' '),
- ('23232323-2323-4232-8232-232323232323',3,'recepcion','P3','laboratorio','Lab','2026-01-01T12:00:00Z','');
+ ('23232323-2323-4232-8232-232323232323',1,'muestreo','P1','muestreador','Org','2026-01-01T10:00:00Z','',null,null),
+ ('23232323-2323-4232-8232-232323232323',2,'entrega','P2','transportista','Org','2026-01-01T11:00:00Z',' ',null,null),
+ ('23232323-2323-4232-8232-232323232323',3,'recepcion','P3','laboratorio','Lab','2026-01-01T12:00:00Z','',4.5,true);
 select throws_ok($sql$
   insert into public.lab_results (sample_id, param_code, valor, unidad, dictamen)
   values ('23232323-2323-4232-8232-232323232323','DQO',12.5,'mg/L',true)

@@ -51,10 +51,10 @@ insert into public.photo_log (entry_id,folio,document_id) values
   ('ff000000-0000-4000-8000-000000000001','RPT-P08','ff000000-0000-4000-8000-000000000009');
 insert into public.samples (id,organization_id,diagnostic_id,codigo,punto,tipo_muestra,params_solicitados,estado) values
   ('ff000000-0000-4000-8000-00000000000b','af000000-0000-4000-8000-0000000000a1','df000000-0000-4000-8000-000000000001','RPT-M1','descarga_final','simple','[]'::jsonb,'resultados_recibidos');
-insert into public.custody_transfers (sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma) values
-  ('ff000000-0000-4000-8000-00000000000b',1,'muestreo','A','T','O',now(),'f1'),
-  ('ff000000-0000-4000-8000-00000000000b',2,'entrega','B','T','O',now(),'f2'),
-  ('ff000000-0000-4000-8000-00000000000b',3,'recepcion','C','T','O',now(),'f3');
+insert into public.custody_transfers (sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma,temperatura_recepcion,integridad_recipiente) values
+  ('ff000000-0000-4000-8000-00000000000b',1,'muestreo','A','T','O',now(),'f1',null,null),
+  ('ff000000-0000-4000-8000-00000000000b',2,'entrega','B','T','O',now(),'f2',null,null),
+  ('ff000000-0000-4000-8000-00000000000b',3,'recepcion','C','T','O',now(),'f3',4.5,true);
 insert into public.lab_results (sample_id,param_code,valor,unidad,dictamen) values ('ff000000-0000-4000-8000-00000000000b','DQO',12.5,'mg/L',true);
 insert into public.ivoh_evaluations (diagnostic_id,factor_code,version_id,puntaje,justificacion,evidencia,estado)
 select 'df000000-0000-4000-8000-000000000001',f,'00000000-0000-4000-8000-0000000000a1',7,'J','[]'::jsonb,'validado_r4' from unnest(array['F1','F2','F3','F4','F5','F6']) f;
