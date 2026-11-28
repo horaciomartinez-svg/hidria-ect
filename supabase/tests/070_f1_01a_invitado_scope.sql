@@ -60,7 +60,7 @@ values ('e4000000-0000-4000-8000-000000000011','a1000000-0000-4000-8000-00000000
 insert into public.samples (id, organization_id, diagnostic_id, codigo, punto,
   tipo_muestra, params_solicitados, acreditacion_ema, estado)
 values ('e4000000-0000-4000-8000-000000000021','a1000000-0000-4000-8000-0000000000a1',
-  'd2000000-0000-4000-8000-000000000001','T35-M1','descarga_final','simple','[]'::jsonb,false,'planificada');
+  'd2000000-0000-4000-8000-000000000001','T35-M1','descarga_final','simple','["DQO"]'::jsonb,false,'planificada');
 
 insert into public.signatures (id, organization_id, document_id, signer_name,
   signer_role, signer_org) values
@@ -222,7 +222,7 @@ select throws_ok($sql$
 $sql$, '42501', NULL, 'M1 admin sin membresía: INSERT iih_assets denegado');
 select throws_ok($sql$
   insert into public.samples (id, organization_id, diagnostic_id, codigo, punto, tipo_muestra, params_solicitados, acreditacion_ema, estado)
-  values ('e4000000-0000-4000-8000-000000000022','a1000000-0000-4000-8000-0000000000a1','d2000000-0000-4000-8000-000000000001','T35-W','descarga_final','simple','[]'::jsonb,false,'planificada')
+  values ('e4000000-0000-4000-8000-000000000022','a1000000-0000-4000-8000-0000000000a1','d2000000-0000-4000-8000-000000000001','T35-W','descarga_final','simple','["DQO"]'::jsonb,false,'planificada')
 $sql$, '42501', NULL, 'M1 admin sin membresía: INSERT samples denegado');
 select throws_ok($sql$
   insert into public.water_balances (id, organization_id, diagnostic_id, periodo_anio, mes_inicio, estado)
@@ -244,7 +244,7 @@ select lives_ok($sql$
 $sql$, 'M1 coordinador con membresía: INSERT iih_assets OK');
 select lives_ok($sql$
   insert into public.samples (id, organization_id, diagnostic_id, codigo, punto, tipo_muestra, params_solicitados, acreditacion_ema, estado)
-  values ('e4000000-0000-4000-8000-000000000023','a1000000-0000-4000-8000-0000000000a1','d2000000-0000-4000-8000-000000000001','T35-W2','descarga_final','simple','[]'::jsonb,false,'planificada')
+  values ('e4000000-0000-4000-8000-000000000023','a1000000-0000-4000-8000-0000000000a1','d2000000-0000-4000-8000-000000000001','T35-W2','descarga_final','simple','["DQO"]'::jsonb,false,'planificada')
 $sql$, 'M1 coordinador con membresía: INSERT samples OK');
 select lives_ok($sql$
   insert into public.water_balances (id, organization_id, diagnostic_id, periodo_anio, mes_inicio, estado, version)
