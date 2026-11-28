@@ -26,7 +26,10 @@ select is((select codigo from public.samples where id='e9000000-0000-4000-8000-0
 select is((select organization_id from public.samples where id='e9000000-0000-4000-8000-000000000001'),'a9000000-0000-4000-8000-0000000000a1','org server-side');
 select is((select estado from public.samples where id='e9000000-0000-4000-8000-000000000001'),'planificada','estado inicial');
 select throws_ok($sql$ update public.samples set codigo='X' where id='e9000000-0000-4000-8000-000000000001' $sql$,'42501',NULL,'codigo inmutable');
+set local role authenticated;
+set local request.jwt.claims='{"sub":"c9000000-0000-4000-8000-000000000001","organization_id":"a9000000-0000-4000-8000-0000000000a1","global_role":"coordinador_srhds"}';
 select throws_ok($sql$ insert into public.samples(diagnostic_id,punto,tipo_muestra,params_solicitados) values ('d9000000-0000-4000-8000-000000000001','descarga_final','compuesta','[]'::jsonb) $sql$,'23514',NULL,'params catÃ¡logo obligatorio');
+reset role; reset request.jwt.claims;
 
 insert into public.custody_transfers (sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma) values
   ('e9000000-0000-4000-8000-000000000001',1,'muestreo','A','T','O',now(),'firma1');
@@ -39,8 +42,11 @@ insert into public.custody_transfers (sample_id,secuencia,etapa,person_name,pers
   ('e9000000-0000-4000-8000-000000000001',3,'recepcion','C','T','O',now(),'firma3',4.5,true);
 select is((select estado from public.samples where id='e9000000-0000-4000-8000-000000000001'),'enviada','sec3 enviada');
 select is((select ts from public.custody_transfers where sample_id='e9000000-0000-4000-8000-000000000001' and secuencia=1) > now()-interval '1 minute',true,'ts server');
+set local role authenticated;
+set local request.jwt.claims='{"sub":"c9000000-0000-4000-8000-000000000001","organization_id":"a9000000-0000-4000-8000-0000000000a1","global_role":"coordinador_srhds"}';
 select throws_ok($sql$ update public.custody_transfers set firma='x' where sample_id='e9000000-0000-4000-8000-000000000001' and secuencia=1 $sql$,'42501',NULL,'custodia UPDATE 42501');
 select throws_ok($sql$ delete from public.custody_transfers where sample_id='e9000000-0000-4000-8000-000000000001' and secuencia=1 $sql$,'42501',NULL,'custodia DELETE 42501');
+reset role; reset request.jwt.claims;
 select throws_ok($sql$ delete from public.samples where id='e9000000-0000-4000-8000-000000000001' $sql$,'42501',NULL,'muestra con hijos no DELETE');
 
 insert into public.custody_transfers (sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma) values
