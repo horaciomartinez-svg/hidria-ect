@@ -83,7 +83,7 @@ select is((select estado from public.samples where id='e9000000-0000-4000-8000-0
 select ok((select count(*) from public.audit_log where entity='custody_transfers' and action='sign' and entity_id='e9000000-0000-4000-8000-000000000001' and meta->>'secuencia'='1' and meta->>'recorded_by'='c9000000-0000-4000-8000-000000000001' and meta->>'firma_hash' ~ '^[0-9a-f]{64}$')>0,'audit sign real seq1');
 select ok((select ts from public.custody_transfers where sample_id='e9000000-0000-4000-8000-000000000001' and secuencia=1) > now()-interval '1 minute','ts server-side');
 select throws_ok($sql$ insert into public.custody_transfers(sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma) values ('e9000000-0000-4000-8000-000000000001',2,'entrega','Y','X','X',now(),'') $sql$,'42501',NULL,'mismo usuario segunda etapa 42501');
-set local request.jwt.claims='{"sub":"c9000000-0000-4000-8000-000000000005","organization_id":"a9000000-0000-4000-8000-0000000000a1","global_role":"equipo"}';
+set local request.jwt.claims='{"sub":"c9000000-0000-4000-8000-000000000004","organization_id":"a9000000-0000-4000-8000-0000000000a1","global_role":"equipo"}';
 select lives_ok($sql$ insert into public.custody_transfers(sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma,recorded_by) values ('e9000000-0000-4000-8000-000000000001',2,'entrega','Spoof','X','X',now(),'x','c9000000-0000-4000-8000-000000000001') $sql$,'segundo usuario distinto con spoof');
 reset role; reset request.jwt.claims;
 select is((select recorded_by from public.custody_transfers where sample_id='e9000000-0000-4000-8000-000000000001' and secuencia=2),'c9000000-0000-4000-8000-000000000004'::uuid,'seq2 recorded_by real');
@@ -168,7 +168,7 @@ select is((select p4_custodia from public.v_diagnostic_completeness where diagno
 set local role authenticated;
 set local request.jwt.claims='{"sub":"c9000000-0000-4000-8000-000000000001","organization_id":"a9000000-0000-4000-8000-0000000000a1","global_role":"coordinador_srhds"}';
 insert into public.custody_transfers(sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma) values ('e9000000-0000-4000-8000-000000000011',1,'muestreo','X','X','X',now(),'');
-set local request.jwt.claims='{"sub":"c9000000-0000-4000-8000-000000000005","organization_id":"a9000000-0000-4000-8000-0000000000a1","global_role":"equipo"}';
+set local request.jwt.claims='{"sub":"c9000000-0000-4000-8000-000000000004","organization_id":"a9000000-0000-4000-8000-0000000000a1","global_role":"equipo"}';
 insert into public.custody_transfers(sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma) values ('e9000000-0000-4000-8000-000000000011',2,'entrega','X','X','X',now(),'');
 set local request.jwt.claims='{"sub":"c9000000-0000-4000-8000-000000000005","organization_id":"a9000000-0000-4000-8000-0000000000a1","global_role":"equipo"}';
 select throws_ok($sql$ insert into public.custody_transfers(sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma) values ('e9000000-0000-4000-8000-000000000011',3,'recepcion','X','X','X',now(),'') $sql$,'23514',NULL,'recepcion sin temperatura 23514');
