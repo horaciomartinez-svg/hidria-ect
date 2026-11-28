@@ -49,9 +49,12 @@ export class SampleApiError extends Error {
 function postgresError(error: { code?: string; message?: string; details?: string } | null): SampleApiError {
   const code = error?.code;
   if (code === '42501' || code === 'PGRST301') {
+    const repeated = (error?.message ?? '').toLowerCase().includes('ya firm');
     return new SampleApiError(
       'forbidden',
-      'No tienes permiso o la cadena es inmutable (RLS/guards de custodia).',
+      repeated
+        ? 'Ya firmaste una etapa de esta cadena; otra persona debe firmar la siguiente.'
+        : 'No tienes permiso o la cadena es inmutable (RLS/guards de custodia).',
       { code, details: error?.details },
     );
   }
@@ -94,7 +97,7 @@ const DIAGNOSTIC_COLUMNS = 'id, folio, fase_actual, companies(razon_social)';
 const SAMPLE_COLUMNS =
   'id, organization_id, diagnostic_id, codigo, punto, tipo_muestra, n_simples, colecta_ts, caudal_momentaneo, preservacion, params_solicitados, norma_ref, laboratorio, acreditacion_ema, estado, created_at';
 const TRANSFER_COLUMNS =
-  'sample_id, secuencia, etapa, person_name, person_role, person_org, ts, firma, temperatura_recepcion, integridad_recipiente, observaciones';
+  'sample_id, secuencia, etapa, person_name, person_role, person_org, ts, firma, temperatura_recepcion, integridad_recipiente, observaciones, recorded_by';
 
 interface RawDiagnostic {
   id: string;
@@ -214,6 +217,18 @@ export interface SampleContextData {
   diagnostic: SampleDiagnostic;
   transfers: CustodyTransfer[];
   catalog: QualityParameter[];
+  profileName: string | null;
+}
+
+async function getCurrentProfileName(userId: string): Promise<string | null> {
+  const db = client();
+  const { data, error } = await db
+    .from('profiles')
+    .select('full_name')
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (error) return null;
+  return (data as { full_name?: string } | null)?.full_name ?? null;
 }
 
 export async function getSampleContext(
@@ -229,7 +244,7 @@ export async function getSampleContext(
   if (sampleError) throw postgresError(sampleError);
   if (!sampleData) return null;
   const sample = sampleData as unknown as Sample;
-  const [diagnostic, transfersResult, catalog] = await Promise.all([
+  const [diagnostic, transfersResult, catalog, profileName] = await Promise.all([
     getSampleDiagnostic(sample.diagnostic_id, userId),
     db
       .from('custody_transfers')
@@ -237,6 +252,7 @@ export async function getSampleContext(
       .eq('sample_id', sample.id)
       .order('secuencia', { ascending: true }),
     listQualityParameters(),
+    getCurrentProfileName(userId),
   ]);
   if (!diagnostic) return null;
   if (transfersResult.error) throw postgresError(transfersResult.error);
@@ -245,6 +261,7 @@ export async function getSampleContext(
     diagnostic,
     transfers: (transfersResult.data ?? []) as unknown as CustodyTransfer[],
     catalog,
+    profileName,
   };
 }
 
@@ -285,12 +302,7 @@ export async function addCustodyTransfer(
   const payload: Record<string, unknown> = {
     sample_id: sampleId,
     secuencia: sequence,
-    person_name: input.person_name.trim(),
-    person_role: input.person_role.trim(),
-    person_org: input.person_org.trim(),
-    firma: input.firma.trim(),
     integridad_recipiente: input.integridad_recipiente,
-    observaciones: input.observaciones?.trim() || null,
   };
   if (sequence === 3) {
     payload.temperatura_recepcion = Number(input.temperatura_recepcion);

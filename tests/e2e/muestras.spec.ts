@@ -46,6 +46,7 @@ function transfer(sequence: number, overrides: Record<string, unknown> = {}) {
     temperatura_recepcion: sequence === 3 ? '20.5' : null,
     integridad_recipiente: true,
     observaciones: null,
+    recorded_by: `firmante-${sequence}`,
     ...overrides,
   };
 }
@@ -106,6 +107,7 @@ async function seedSession(page: Page, claims: Record<string, unknown>) {
 
 interface MockState {
   role: string;
+  currentUserId: string;
   sample: Record<string, unknown> | null;
   transfers: Array<Record<string, unknown>>;
   transferError?: { status: number; body: unknown };
@@ -125,6 +127,7 @@ function diagnosticBody() {
 async function mockSamples(page: Page, overrides: Partial<MockState> = {}): Promise<MockState> {
   const state: MockState = {
     role: 'equipo',
+    currentUserId: CLAIMS_EQUIPO.sub,
     sample: sampleFixture(),
     transfers: [],
     createCalls: [],
@@ -140,7 +143,9 @@ async function mockSamples(page: Page, overrides: Partial<MockState> = {}): Prom
   await page.route('**/auth/v1/**', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }),
   );
-  await page.route('**/rest/v1/profiles**', (route) => route.abort());
+  await page.route('**/rest/v1/profiles**', (route) =>
+    json(route, 200, { user_id: state.currentUserId, full_name: 'Equipo E2E' }),
+  );
   await page.route('**/rest/v1/organizations**', (route) => route.abort());
   await page.route('**/rest/v1/project_members**', (route) =>
     json(route, 200, [{ diagnostic_id: DIAG, role: state.role, user_id: 'x' }]),
@@ -176,7 +181,11 @@ async function mockSamples(page: Page, overrides: Partial<MockState> = {}): Prom
       ts: `2026-11-28T16:0${sequence}:00Z`,
       temperatura_recepcion: body.temperatura_recepcion ?? null,
       integridad_recipiente: true,
-      observaciones: body.observaciones ?? null,
+      person_name: 'Equipo E2E',
+      person_role: 'equipo',
+      person_org: 'SRHDS',
+      firma: 'a'.repeat(64),
+      recorded_by: state.currentUserId,
       ...body,
     };
     state.transfers = [...state.transfers, created].sort(
@@ -233,36 +242,60 @@ test.describe('M7 — Muestras y custodia', () => {
     await expect(page.getByTestId('custody-step-2')).toContainText('Bloqueado');
     await expect(page.getByTestId('custody-step-3')).toContainText('Bloqueado');
 
-    await page.getByTestId('custody-name').fill('Ana Pérez');
-    await page.getByTestId('custody-role').fill('Jefa de planta');
-    await page.getByTestId('custody-org').fill('Empresa');
-    await page.getByTestId('custody-firma').fill('Ana Pérez');
+    await expect(page.getByTestId('custody-signer')).toBeVisible();
+    await expect(page.getByTestId('custody-form')).toContainText('Firma como');
     await page.getByTestId('custody-submit').click();
 
     await expect(page.getByTestId('custody-notice')).toContainText('Transferencia 1');
-    expect(state.transferCalls[0]).toMatchObject({ secuencia: 1 });
+    expect(state.transferCalls[0]).toMatchObject({
+      sample_id: SAMPLE,
+      secuencia: 1,
+      integridad_recipiente: true,
+    });
     expect(state.transferCalls[0]).not.toHaveProperty('etapa');
+    expect(state.transferCalls[0]).not.toHaveProperty('person_name');
+    expect(state.transferCalls[0]).not.toHaveProperty('person_role');
+    expect(state.transferCalls[0]).not.toHaveProperty('person_org');
+    expect(state.transferCalls[0]).not.toHaveProperty('firma');
     expect(state.transferCalls[0]).not.toHaveProperty('ts');
     await expect(page.getByTestId('custody-progress')).toHaveText('1/3 transferencias');
     await expect(page.getByTestId('custody-step-2')).toContainText('Pendiente');
     await expect(page.getByTestId('custody-step-2')).toHaveAttribute('aria-current', 'step');
+    await expect(page.getByTestId('custody-signed-current')).toBeVisible();
+    await expect(page.getByTestId('custody-already-signed')).toBeVisible();
+    await expect(page.getByTestId('custody-form')).toHaveCount(0);
   });
 
-  test('secuencia completa: 3/3, temperatura/integridad en recepción y read-only', async ({ page }) => {
-    const state = await mockSamples(page, { transfers: [transfer(1), transfer(2)] });
+  test('mismo usuario no puede firmar 2 etapas: badge y formulario bloqueado', async ({ page }) => {
+    await mockSamples(page, {
+      transfers: [transfer(1, { recorded_by: CLAIMS_EQUIPO.sub })],
+    });
+    await seedSession(page, CLAIMS_EQUIPO);
+    await page.goto(`/muestras/${SAMPLE}`);
+
+    await expect(page.getByTestId('custody-progress')).toHaveText('1/3 transferencias');
+    await expect(page.getByTestId('custody-signed-current')).toContainText('Ya firmaste');
+    await expect(page.getByTestId('custody-already-signed')).toContainText('otra persona');
+    await expect(page.getByTestId('custody-form')).toHaveCount(0);
+  });
+
+  test('secuencia completa: 3/3 con 3 usuarios distintos y read-only', async ({ page }) => {
+    const state = await mockSamples(page, {
+      transfers: [
+        transfer(1, { recorded_by: 'actor-1' }),
+        transfer(2, { recorded_by: 'actor-2' }),
+      ],
+    });
     await seedSession(page, CLAIMS_EQUIPO);
     await page.goto(`/muestras/${SAMPLE}`);
 
     await expect(page.getByTestId('custody-progress')).toHaveText('2/3 transferencias');
     await expect(page.getByTestId('custody-temp')).toBeVisible();
-    await page.getByTestId('custody-name').fill('Lab Central');
-    await page.getByTestId('custody-role').fill('Analista');
-    await page.getByTestId('custody-org').fill('Laboratorio');
-    await page.getByTestId('custody-firma').fill('Lab Central');
     await page.getByTestId('custody-temp').fill('21.5');
     await page.getByTestId('custody-submit').click();
 
     await expect(page.getByTestId('custody-complete')).toBeVisible();
+    await expect(page.getByTestId('custody-complete')).toContainText('3 usuarios distintos');
     expect(state.transferCalls[0]).toMatchObject({
       secuencia: 3,
       temperatura_recepcion: 21.5,
@@ -283,10 +316,6 @@ test.describe('M7 — Muestras y custodia', () => {
     await seedSession(page, CLAIMS_EQUIPO);
     await page.goto(`/muestras/${SAMPLE}`);
 
-    await page.getByTestId('custody-name').fill('Ana Pérez');
-    await page.getByTestId('custody-role').fill('Jefa');
-    await page.getByTestId('custody-org').fill('Empresa');
-    await page.getByTestId('custody-firma').fill('Ana Pérez');
     await page.getByTestId('custody-submit').click();
 
     await expect(page.getByTestId('custody-error')).toBeVisible();
@@ -294,7 +323,26 @@ test.describe('M7 — Muestras y custodia', () => {
     await expect(page.getByTestId('custody-form')).toBeVisible();
   });
 
-  test('error 42501: cadena inmutable/permiso denegado', async ({ page }) => {
+  test('error 42501 por usuario repetido: mensaje canónico', async ({ page }) => {
+    await mockSamples(page, {
+      transferError: {
+        status: 403,
+        body: {
+          code: '42501',
+          message: 'Custodia: el usuario ya firmó una etapa.',
+        },
+      },
+    });
+    await seedSession(page, CLAIMS_EQUIPO);
+    await page.goto(`/muestras/${SAMPLE}`);
+
+    await page.getByTestId('custody-submit').click();
+
+    await expect(page.getByTestId('custody-error')).toContainText('Ya firmaste una etapa');
+    await expect(page.getByTestId('custody-error')).toContainText('42501');
+  });
+
+  test('error 42501 genérico: cadena inmutable/permiso denegado', async ({ page }) => {
     await mockSamples(page, {
       transferError: {
         status: 403,
@@ -304,10 +352,6 @@ test.describe('M7 — Muestras y custodia', () => {
     await seedSession(page, CLAIMS_EQUIPO);
     await page.goto(`/muestras/${SAMPLE}`);
 
-    await page.getByTestId('custody-name').fill('Ana Pérez');
-    await page.getByTestId('custody-role').fill('Jefa');
-    await page.getByTestId('custody-org').fill('Empresa');
-    await page.getByTestId('custody-firma').fill('Ana Pérez');
     await page.getByTestId('custody-submit').click();
 
     await expect(page.getByTestId('custody-error')).toContainText('permiso');

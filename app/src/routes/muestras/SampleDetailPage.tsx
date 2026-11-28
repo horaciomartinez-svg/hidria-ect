@@ -15,6 +15,7 @@ import {
   formatDateTime,
   isComplete,
   nextSequence,
+  roleLabel,
   sanitizeText,
   validateTransferInput,
   type TransferInput,
@@ -23,13 +24,8 @@ import {
 const inputClass = 'mt-1 w-full rounded-md border border-line px-3 py-2 text-sm disabled:bg-slate-50';
 
 const emptyTransfer: TransferInput = {
-  person_name: '',
-  person_role: '',
-  person_org: '',
-  firma: '',
   temperatura_recepcion: null,
   integridad_recipiente: true,
-  observaciones: null,
 };
 
 export function SampleDetailPage() {
@@ -49,7 +45,13 @@ export function SampleDetailPage() {
   const transfers = data?.transfers ?? [];
   const sequence = nextSequence(transfers);
   const complete = isComplete(transfers);
-  const writable = canWrite(diagnostic?.diagnosticRole ?? null) && !complete;
+  const currentUserId = claims?.sub ?? null;
+  const signedByCurrent = Boolean(
+    currentUserId && transfers.some((transfer) => transfer.recorded_by === currentUserId),
+  );
+  const writable = canWrite(diagnostic?.diagnosticRole ?? null) && !complete && !signedByCurrent;
+  const signerName = data?.profileName ?? claims?.email ?? 'usuario actual';
+  const signerRole = roleLabel(diagnostic?.diagnosticRole ?? null);
 
   const submitTransfer = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -61,6 +63,10 @@ export function SampleDetailPage() {
       setFormError('Las firmas/transferencias requieren conexión; no se persiste offline.');
       return;
     }
+    if (signedByCurrent) {
+      setFormError('Ya firmaste una etapa de esta muestra; el siguiente paso debe firmarlo otra persona.');
+      return;
+    }
     const validation = validateTransferInput(sequence, form);
     if (validation) {
       setFormError(validation);
@@ -69,7 +75,9 @@ export function SampleDetailPage() {
     setBusy(true);
     try {
       await addCustodyTransfer(sample.id, sequence, form);
-      setNotice(`Transferencia ${sequence} (${ETAPA_LABEL[etapaForSequence(sequence)]}) registrada.`);
+      setNotice(
+        `Transferencia ${sequence} (${ETAPA_LABEL[etapaForSequence(sequence)]}) firmada. El servidor derivó el firmante y el hash.`,
+      );
       setForm(emptyTransfer);
       setReloadKey((value) => value + 1);
     } catch (failure: unknown) {
@@ -185,11 +193,16 @@ export function SampleDetailPage() {
             {transfers.length}/3 transferencias
           </span>
         </div>
+        <p className="mt-1 text-[11px] text-slate-500">
+          Cada etapa la firma el usuario autenticado actual; el servidor deriva nombre, rol, institución,
+          etapa y hash. Se requieren 3 usuarios distintos.
+        </p>
         <ol className="mt-3 grid gap-2 sm:grid-cols-3" aria-label="Transferencias de custodia">
           {ETAPAS.map((etapa, index) => {
             const sequenceNumber = index + 1;
             const transfer = transfers.find((item) => item.secuencia === sequenceNumber);
             const isNext = !transfer && sequence === sequenceNumber;
+            const signedByMe = Boolean(currentUserId && transfer?.recorded_by === currentUserId);
             return (
               <li
                 key={etapa}
@@ -208,14 +221,24 @@ export function SampleDetailPage() {
                 </p>
                 {transfer ? (
                   <>
-                    <p className="mt-1 text-slate-700">{sanitizeText(transfer.person_name)} · {sanitizeText(transfer.person_role)}</p>
-                    <p className="mt-1 text-[11px] text-slate-500">
-                      Firmado {formatDateTime(transfer.ts)} · firma: {sanitizeText(transfer.firma)}
+                    <p className="mt-1 text-slate-700">
+                      {sanitizeText(transfer.person_name)} · {sanitizeText(transfer.person_role)}
                     </p>
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      Firmado {formatDateTime(transfer.ts)} · firma SHA-256 registrada
+                    </p>
+                    {signedByMe && (
+                      <span
+                        className="mt-1 inline-block rounded bg-hidria-100 px-1.5 py-0.5 text-[10px] font-semibold text-hidria-800"
+                        data-testid="custody-signed-current"
+                      >
+                        Ya firmaste
+                      </span>
+                    )}
                   </>
                 ) : (
                   <p className="mt-1 text-[11px]">
-                    {isNext ? 'Pendiente: completa este paso.' : 'Bloqueado hasta completar el paso anterior.'}
+                    {isNext ? 'Pendiente: firma el usuario actual.' : 'Bloqueado hasta completar el paso anterior.'}
                   </p>
                 )}
               </li>
@@ -224,7 +247,8 @@ export function SampleDetailPage() {
         </ol>
         {transfers.length === 3 ? (
           <p className="mt-3 rounded-md border border-emerald-200 bg-emerald-50 p-2 text-xs text-semaforo-ok" data-testid="custody-complete">
-            Custodia completa 3/3. Cadena inmutable; las correcciones requieren una muestra nueva.
+            Custodia completa 3/3 con 3 usuarios distintos. Cadena inmutable; las correcciones requieren una
+            muestra nueva.
           </p>
         ) : (
           <p className="mt-3 text-[11px] text-slate-500">
@@ -248,32 +272,24 @@ export function SampleDetailPage() {
         </div>
       )}
 
+      {signedByCurrent && !complete && (
+        <p className="mt-4 rounded-md border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900" role="status" data-testid="custody-already-signed">
+          Ya firmaste una etapa de esta muestra. Para completar las 3 transferencias, otra persona debe
+          firmar la siguiente; el servidor rechaza que un mismo usuario firme dos etapas.
+        </p>
+      )}
+
       {writable && sequence && online && (
         <section className="mt-4 rounded-lg border border-line bg-panel p-4" aria-labelledby="custody-form-title" data-testid="custody-form">
           <h2 id="custody-form-title" className="text-sm font-semibold text-hidria-900">
-            Registrar transferencia {sequence} · {ETAPA_LABEL[etapaForSequence(sequence)]}
+            Firmar transferencia {sequence} · {ETAPA_LABEL[etapaForSequence(sequence)]}
           </h2>
           <p className="mt-1 text-[11px] text-slate-500">
-            La firma es el nombre escrito completo del firmante; el timestamp lo fija el servidor.
-            No se envía folio, organización, estado, etapa ni `ts`.
+            Firma como <strong data-testid="custody-signer">{sanitizeText(signerName)}</strong>{' '}
+            ({signerRole}). El servidor deriva el firmante/hash y sella la hora; no se envían nombre,
+            rol, organización, firma, etapa ni `ts` desde el cliente.
           </p>
           <form className="mt-3 grid gap-3 sm:grid-cols-2" onSubmit={(event) => void submitTransfer(event)}>
-            <div>
-              <label htmlFor="custody-name" className="block text-xs font-medium text-slate-700">Nombre del firmante</label>
-              <input id="custody-name" value={form.person_name} onChange={(event) => setForm({ ...form, person_name: event.target.value })} className={inputClass} data-testid="custody-name" />
-            </div>
-            <div>
-              <label htmlFor="custody-role" className="block text-xs font-medium text-slate-700">Cargo</label>
-              <input id="custody-role" value={form.person_role} onChange={(event) => setForm({ ...form, person_role: event.target.value })} className={inputClass} data-testid="custody-role" />
-            </div>
-            <div>
-              <label htmlFor="custody-org" className="block text-xs font-medium text-slate-700">Institución</label>
-              <input id="custody-org" value={form.person_org} onChange={(event) => setForm({ ...form, person_org: event.target.value })} className={inputClass} data-testid="custody-org" />
-            </div>
-            <div>
-              <label htmlFor="custody-firma" className="block text-xs font-medium text-slate-700">Firma (nombre escrito completo)</label>
-              <input id="custody-firma" value={form.firma} onChange={(event) => setForm({ ...form, firma: event.target.value })} className={inputClass} data-testid="custody-firma" />
-            </div>
             {sequence === 3 && (
               <>
                 <div>
@@ -287,12 +303,8 @@ export function SampleDetailPage() {
               </>
             )}
             <div className="sm:col-span-2">
-              <label htmlFor="custody-observaciones" className="block text-xs font-medium text-slate-700">Observaciones (opcional)</label>
-              <textarea id="custody-observaciones" rows={2} value={form.observaciones ?? ''} onChange={(event) => setForm({ ...form, observaciones: event.target.value || null })} className={inputClass} />
-            </div>
-            <div className="sm:col-span-2">
               <button type="submit" disabled={busy} className="rounded-md bg-hidria-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" data-testid="custody-submit">
-                {busy ? 'Registrando…' : `Registrar transferencia ${sequence}`}
+                {busy ? 'Firmando…' : `Firmar transferencia ${sequence}`}
               </button>
             </div>
           </form>
@@ -304,7 +316,7 @@ export function SampleDetailPage() {
         </section>
       )}
 
-      {!writable && !complete && (
+      {!writable && !complete && !signedByCurrent && (
         <p className="mt-3 text-xs text-slate-500">
           Sólo coordinación/equipo pueden registrar transferencias; tu rol es de lectura.
         </p>
@@ -318,7 +330,7 @@ export function SampleDetailPage() {
               <li key={transfer.secuencia} className="border-t border-line py-1">
                 <span className="font-mono">{transfer.secuencia}</span> · {ETAPA_LABEL[transfer.etapa]} ·{' '}
                 {sanitizeText(transfer.person_name)} ({sanitizeText(transfer.person_role)}, {sanitizeText(transfer.person_org)}) ·{' '}
-                {formatDateTime(transfer.ts)} · firma: {sanitizeText(transfer.firma)}
+                {formatDateTime(transfer.ts)} · firma SHA-256 registrada
                 {transfer.secuencia === 3 && transfer.temperatura_recepcion !== null && (
                   <span> · temp. {transfer.temperatura_recepcion} °C · integridad {transfer.integridad_recipiente ? 'sí' : 'no'}</span>
                 )}

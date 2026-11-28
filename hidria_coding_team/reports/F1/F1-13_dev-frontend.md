@@ -5,9 +5,9 @@
 | **Tarea** | `task-204` — F1-13a (UI M7, muestras + 3 transferencias) |
 | **Agente** | `dev-frontend-pwa` (04) |
 | **Rama** | `feature/F1-13a-muestras-ui` |
-| **Base** | `main` = `7729fea`; ADR-018 `417834a` |
+| **Base** | `main` = `901141a` (#87 DB/RLS); ADR-018 `417834a` |
 | **Alcance** | `/muestras` + `/muestras/:sampleId`: alta mínima, stepper 1→2→3, firmas, recepción, read-only 3/3, roles, errores, offline en memoria, a11y, E2E |
-| **Conclusión** | **VERDE local** — `lint` 0 · `typecheck` 0 · `build` 0 · E2E **94 passed + 6 skipped** (8 casos M7); CI 7/7 en el PR |
+| **Conclusión** | **VERDE local** — `lint` 0 · `typecheck` 0 · `build` 0 · E2E **96 passed + 6 skipped** (10 casos M7); CI 7/7 en el PR |
 
 ---
 

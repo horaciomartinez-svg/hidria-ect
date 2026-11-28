@@ -83,6 +83,7 @@ export interface CustodyTransfer {
   temperatura_recepcion: string | null;
   integridad_recipiente: boolean | null;
   observaciones: string | null;
+  recorded_by: string | null;
 }
 
 export interface SampleDiagnostic {
@@ -110,17 +111,21 @@ export interface SampleCreateInput {
 }
 
 export interface TransferInput {
-  person_name: string;
-  person_role: string;
-  person_org: string;
-  firma: string;
   temperatura_recepcion: string | null;
   integridad_recipiente: boolean;
-  observaciones: string | null;
 }
 
 export function canWrite(role: SampleDiagnostic['diagnosticRole']): boolean {
   return role === 'coordinador' || role === 'equipo';
+}
+
+export function roleLabel(role: SampleDiagnostic['diagnosticRole']): string {
+  if (role === 'coordinador') return 'Coordinación SRHDS';
+  if (role === 'equipo') return 'Equipo técnico';
+  if (role === 'empresa') return 'Empresa';
+  if (role === 'organismo_operador') return 'Organismo operador';
+  if (role === 'observador') return 'Observador';
+  return 'Sin membresía';
 }
 
 export function progress(transfers: CustodyTransfer[]): number {
@@ -161,10 +166,6 @@ export function validateSampleInput(input: SampleCreateInput): string | null {
 }
 
 export function validateTransferInput(sequence: 1 | 2 | 3, input: TransferInput): string | null {
-  if (!input.person_name.trim()) return 'El nombre del firmante es obligatorio.';
-  if (!input.person_role.trim()) return 'El cargo del firmante es obligatorio.';
-  if (!input.person_org.trim()) return 'La institución del firmante es obligatoria.';
-  if (!input.firma.trim()) return 'La firma (nombre escrito completo) es obligatoria.';
   if (sequence === 3) {
     if (input.temperatura_recepcion === null || input.temperatura_recepcion.trim() === '') {
       return 'La temperatura de recepción es obligatoria.';
