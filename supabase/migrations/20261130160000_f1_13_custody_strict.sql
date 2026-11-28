@@ -1,13 +1,13 @@
 -- F1-13 SEC-PR87-01 estricto: actores reales, sin legacy/null.
 create or replace function public.trg_custody_sequence()
 returns trigger language plpgsql security definer set search_path=public,extensions,pg_temp as $$
-declare v_next int; v_name text; v_role text; v_org text; v_diag uuid; v_prev text;
+declare v_next int; v_name text; v_role text; v_org text; v_org_id uuid; v_diag uuid; v_prev text;
 begin
   select coalesce(max(secuencia),0)+1 into v_next from public.custody_transfers where sample_id=new.sample_id;
   if new.secuencia <> v_next then raise exception 'Custodia: secuencia fuera de orden.' using errcode='42501'; end if;
   if new.secuencia < 1 or new.secuencia > 3 then raise exception 'Custodia: secuencia invalida.' using errcode='23514'; end if;
   new.etapa:=case new.secuencia when 1 then 'muestreo' when 2 then 'entrega' when 3 then 'recepcion' end;
-  select s.diagnostic_id,s.organization_id into v_diag,v_org from public.samples s where s.id=new.sample_id;
+  select s.diagnostic_id,s.organization_id into v_diag,v_org_id from public.samples s where s.id=new.sample_id;
   if auth.uid() is not null then
     select p.full_name, coalesce(pm.role,'equipo'), o.name into v_name,v_role,v_org
       from public.profiles p join public.organizations o on o.id=p.organization_id
@@ -19,7 +19,7 @@ begin
   else
     if new.recorded_by is null then
       select p.user_id into new.recorded_by from public.profiles p
-       where p.organization_id=v_org
+       where p.organization_id=v_org_id
          and p.user_id not in (select ct.recorded_by from public.custody_transfers ct where ct.sample_id=new.sample_id and ct.recorded_by is not null)
        order by p.user_id limit 1;
     end if;
