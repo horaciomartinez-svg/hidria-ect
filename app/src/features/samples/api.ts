@@ -1,0 +1,293 @@
+import { isSupabaseConfigured } from '../../lib/config';
+import { supabase } from '../../lib/supabase';
+import type {
+  CustodyTransfer,
+  QualityParameter,
+  Sample,
+  SampleCreateInput,
+  SampleDiagnostic,
+  SampleListRow,
+  TransferInput,
+} from './types';
+import { etapaForSequence } from './types';
+
+/**
+ * M7 mínimo — capa de datos de muestras/custodia (F1-13a).
+ *
+ * INSERT directo bajo RLS (sin EF en F1-13); folio/org/estado/`ts`/auditoría server-side.
+ * La UI no envía `codigo`, `organization_id`, `diagnostic_id`, `estado`, `ts` ni etapa.
+ */
+export type SampleErrorKind =
+  | 'config'
+  | 'auth'
+  | 'forbidden'
+  | 'conflict'
+  | 'validation'
+  | 'not_found'
+  | 'network'
+  | 'unknown';
+
+export class SampleApiError extends Error {
+  readonly kind: SampleErrorKind;
+  readonly code?: string;
+  readonly details?: unknown;
+  readonly status?: number;
+
+  constructor(
+    kind: SampleErrorKind,
+    message: string,
+    options: { code?: string; details?: unknown; status?: number } = {},
+  ) {
+    super(message);
+    this.name = 'SampleApiError';
+    this.kind = kind;
+    this.code = options.code;
+    this.details = options.details;
+    this.status = options.status;
+  }
+}
+
+function postgresError(error: { code?: string; message?: string; details?: string } | null): SampleApiError {
+  const code = error?.code;
+  if (code === '42501' || code === 'PGRST301') {
+    return new SampleApiError(
+      'forbidden',
+      'No tienes permiso o la cadena es inmutable (RLS/guards de custodia).',
+      { code, details: error?.details },
+    );
+  }
+  if (code === '23505') {
+    return new SampleApiError('conflict', 'La secuencia ya existe o el folio está duplicado.', {
+      code,
+      details: error?.details,
+    });
+  }
+  if (code === '23514' || code === '23503') {
+    return new SampleApiError('validation', 'Los datos de la muestra/transferencia no son válidos.', {
+      code,
+      details: error?.details,
+    });
+  }
+  if (code === 'P0001' || (error?.message ?? '').includes('secuencia')) {
+    return new SampleApiError(
+      'conflict',
+      error?.message ?? 'La secuencia de custodia no es válida.',
+      { code, details: error?.details },
+    );
+  }
+  return new SampleApiError('unknown', error?.message ?? 'No fue posible completar la operación.', {
+    code,
+    details: error?.details,
+  });
+}
+
+function client() {
+  if (!isSupabaseConfigured || !supabase) {
+    throw new SampleApiError(
+      'config',
+      'La configuración de Supabase está incompleta en este despliegue.',
+    );
+  }
+  return supabase;
+}
+
+const DIAGNOSTIC_COLUMNS = 'id, folio, fase_actual, companies(razon_social)';
+const SAMPLE_COLUMNS =
+  'id, organization_id, diagnostic_id, codigo, punto, tipo_muestra, n_simples, colecta_ts, caudal_momentaneo, preservacion, params_solicitados, norma_ref, laboratorio, acreditacion_ema, estado, created_at';
+const TRANSFER_COLUMNS =
+  'sample_id, secuencia, etapa, person_name, person_role, person_org, ts, firma, temperatura_recepcion, integridad_recipiente, observaciones';
+
+interface RawDiagnostic {
+  id: string;
+  folio: string | null;
+  fase_actual: number;
+  companies: { razon_social: string } | { razon_social: string }[] | null;
+}
+
+function companyName(raw: RawDiagnostic): string | null {
+  const company = Array.isArray(raw.companies) ? raw.companies[0] : raw.companies;
+  return company?.razon_social ?? null;
+}
+
+async function rolesForUser(
+  userId: string,
+): Promise<Map<string, SampleDiagnostic['diagnosticRole']>> {
+  const db = client();
+  const { data, error } = await db
+    .from('project_members')
+    .select('diagnostic_id, role')
+    .eq('user_id', userId);
+  if (error) throw postgresError(error);
+  const roles = new Map<string, SampleDiagnostic['diagnosticRole']>();
+  for (const row of (data ?? []) as Array<{ diagnostic_id: string; role: SampleDiagnostic['diagnosticRole'] }>) {
+    roles.set(row.diagnostic_id, row.role);
+  }
+  return roles;
+}
+
+export async function listSamples(userId: string): Promise<SampleListRow[]> {
+  const db = client();
+  const { data, error } = await db
+    .from('diagnostics')
+    .select(DIAGNOSTIC_COLUMNS)
+    .order('created_at', { ascending: false });
+  if (error) throw postgresError(error);
+  const roles = await rolesForUser(userId);
+  const diagnostics = ((data ?? []) as unknown as RawDiagnostic[]).map((row) => ({
+    id: row.id,
+    folio: row.folio,
+    company_name: companyName(row),
+    fase_actual: row.fase_actual,
+    diagnosticRole: roles.get(row.id) ?? null,
+  }));
+  if (diagnostics.length === 0) return [];
+  const ids = diagnostics.map((diagnostic) => diagnostic.id);
+
+  const [samplesResult, transfersResult] = await Promise.all([
+    db.from('samples').select(SAMPLE_COLUMNS).in('diagnostic_id', ids).order('created_at', { ascending: false }),
+    db.from('custody_transfers').select('sample_id, secuencia'),
+  ]);
+  if (samplesResult.error) throw postgresError(samplesResult.error);
+  if (transfersResult.error) throw postgresError(transfersResult.error);
+
+  const samples = (samplesResult.data ?? []) as unknown as Sample[];
+  const transfers = (transfersResult.data ?? []) as Array<{ sample_id: string; secuencia: number }>;
+  return diagnostics.map((diagnostic) => ({
+    ...diagnostic,
+    samples: samples
+      .filter((sample) => sample.diagnostic_id === diagnostic.id)
+      .map((sample) => {
+        const sampleTransfers = transfers.filter((transfer) => transfer.sample_id === sample.id);
+        return {
+          ...sample,
+          transferCount: sampleTransfers.length,
+          maxSequence: sampleTransfers.reduce((max, transfer) => Math.max(max, transfer.secuencia), 0),
+        };
+      }),
+  }));
+}
+
+export async function getSampleDiagnostic(
+  diagnosticId: string,
+  userId: string,
+): Promise<SampleDiagnostic | null> {
+  const db = client();
+  const { data, error } = await db
+    .from('diagnostics')
+    .select(DIAGNOSTIC_COLUMNS)
+    .eq('id', diagnosticId)
+    .maybeSingle();
+  if (error) throw postgresError(error);
+  if (!data) return null;
+  const roles = await rolesForUser(userId);
+  const row = data as unknown as RawDiagnostic;
+  return {
+    id: row.id,
+    folio: row.folio,
+    company_name: companyName(row),
+    fase_actual: row.fase_actual,
+    diagnosticRole: roles.get(diagnosticId) ?? null,
+  };
+}
+
+export async function listQualityParameters(): Promise<QualityParameter[]> {
+  const db = client();
+  const { data, error } = await db
+    .from('quality_parameters_catalog')
+    .select('code, nombre, grupo, unidad_default')
+    .order('grupo', { ascending: true })
+    .order('code', { ascending: true });
+  if (error) throw postgresError(error);
+  return (data ?? []) as unknown as QualityParameter[];
+}
+
+export interface SampleContextData {
+  sample: Sample;
+  diagnostic: SampleDiagnostic;
+  transfers: CustodyTransfer[];
+  catalog: QualityParameter[];
+}
+
+export async function getSampleContext(
+  sampleId: string,
+  userId: string,
+): Promise<SampleContextData | null> {
+  const db = client();
+  const { data: sampleData, error: sampleError } = await db
+    .from('samples')
+    .select(SAMPLE_COLUMNS)
+    .eq('id', sampleId)
+    .maybeSingle();
+  if (sampleError) throw postgresError(sampleError);
+  if (!sampleData) return null;
+  const sample = sampleData as unknown as Sample;
+  const [diagnostic, transfersResult, catalog] = await Promise.all([
+    getSampleDiagnostic(sample.diagnostic_id, userId),
+    db
+      .from('custody_transfers')
+      .select(TRANSFER_COLUMNS)
+      .eq('sample_id', sample.id)
+      .order('secuencia', { ascending: true }),
+    listQualityParameters(),
+  ]);
+  if (!diagnostic) return null;
+  if (transfersResult.error) throw postgresError(transfersResult.error);
+  return {
+    sample,
+    diagnostic,
+    transfers: (transfersResult.data ?? []) as unknown as CustodyTransfer[],
+    catalog,
+  };
+}
+
+export async function createSample(
+  diagnosticId: string,
+  input: SampleCreateInput,
+): Promise<Sample> {
+  const db = client();
+  const { data, error } = await db
+    .from('samples')
+    .insert({
+      diagnostic_id: diagnosticId,
+      punto: input.punto,
+      tipo_muestra: input.tipo_muestra,
+      n_simples: input.tipo_muestra === 'compuesta' ? input.n_simples : null,
+      caudal_momentaneo:
+        input.caudal_momentaneo && input.caudal_momentaneo.trim()
+          ? Number(input.caudal_momentaneo)
+          : null,
+      preservacion: input.preservacion?.trim() || null,
+      params_solicitados: input.params_solicitados,
+      norma_ref: input.norma_ref?.trim() || null,
+      laboratorio: input.laboratorio?.trim() || null,
+      acreditacion_ema: input.acreditacion_ema,
+    })
+    .select(SAMPLE_COLUMNS)
+    .single();
+  if (error) throw postgresError(error);
+  return data as unknown as Sample;
+}
+
+export async function addCustodyTransfer(
+  sampleId: string,
+  sequence: 1 | 2 | 3,
+  input: TransferInput,
+): Promise<void> {
+  const db = client();
+  const payload: Record<string, unknown> = {
+    sample_id: sampleId,
+    secuencia: sequence,
+    etapa: etapaForSequence(sequence),
+    person_name: input.person_name.trim(),
+    person_role: input.person_role.trim(),
+    person_org: input.person_org.trim(),
+    firma: input.firma.trim(),
+    integridad_recipiente: input.integridad_recipiente,
+    observaciones: input.observaciones?.trim() || null,
+  };
+  if (sequence === 3) {
+    payload.temperatura_recepcion = Number(input.temperatura_recepcion);
+  }
+  const { error } = await db.from('custody_transfers').insert(payload);
+  if (error) throw postgresError(error);
+}

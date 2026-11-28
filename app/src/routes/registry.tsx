@@ -140,7 +140,7 @@ export const MODULES: readonly ModuleDef[] = [
   },
   {
     id: 'M7',
-    path: '/muestreo',
+    path: '/muestras',
     title: 'Muestreo y cadena de custodia',
     short: 'Muestreo',
     summary: 'Muestras, tres transferencias firmadas y dictamen de laboratorio.',
