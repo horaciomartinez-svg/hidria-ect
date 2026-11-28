@@ -807,3 +807,118 @@ export async function downloadObject(
     contentType: contentType === null ? null : contentType.split(";")[0].trim(),
   };
 }
+// ---------------------------------------------------------------------------
+// F1-12 / EF-07 — bucket de reportes, PUT server-side y GET prefirmada 900 s
+// ---------------------------------------------------------------------------
+
+export const REPORT_GET_TTL_SECONDS = 900;
+export const MAX_REPORT_BYTES = 25 * 1024 * 1024;
+
+/** Configuración R2 del bucket de reportes (`R2_BUCKET_REPORTS`). */
+export function buildReportsR2Config(
+  env: Record<string, string | undefined>,
+): R2Config {
+  const accountId = env.R2_ACCOUNT_ID ?? env.CLOUDFLARE_ACCOUNT_ID ?? "";
+  const accessKeyId = env.R2_ACCESS_KEY_ID ?? "";
+  const secretAccessKey = env.R2_SECRET_ACCESS_KEY ?? env.R2_SECRET ?? "";
+  const bucket = env.R2_BUCKET_REPORTS ?? "hidria-reports";
+  if (
+    accountId.length === 0 || accessKeyId.length === 0 ||
+    secretAccessKey.length === 0
+  ) {
+    throw new ApiError(
+      "INTERNAL_ERROR",
+      "Almacenamiento de reportes no configurado.",
+    );
+  }
+  return { accountId, accessKeyId, secretAccessKey, bucket };
+}
+
+function assertReportKey(key: string): string {
+  const clean = key.replace(/^\/+/, "");
+  if (clean.length === 0 || clean.includes("..")) {
+    throw new ApiError("INTERNAL_ERROR", "Clave de reporte no válida.");
+  }
+  return clean;
+}
+
+/** Sube bytes a R2 con SigV4 (server-side, sin exponer credenciales al cliente). */
+export async function putObject(
+  config: R2Config,
+  key: string,
+  bytes: Uint8Array,
+  contentType: string,
+  fetchImpl: typeof fetch = fetch,
+  now: () => Date = () => new Date(),
+): Promise<void> {
+  if (bytes.byteLength === 0 || bytes.byteLength > MAX_REPORT_BYTES) {
+    throw new ApiError("INTERNAL_ERROR", "Tamaño de reporte no válido.");
+  }
+  const cleanKey = assertReportKey(key);
+  const { host, baseUrl } = resolveEndpoint(config);
+  const canonicalUri = canonicalUriFor(config, cleanKey);
+  const payloadHash = await sha256HexBytes(bytes);
+  const signed = await signAwsV4Headers({
+    method: "PUT",
+    host,
+    canonicalUri,
+    region: config.region ?? "auto",
+    accessKeyId: config.accessKeyId,
+    secretAccessKey: config.secretAccessKey,
+    amzDate: toAmzDate(now()),
+    payloadHash,
+  });
+  let response: Response;
+  try {
+    response = await fetchImpl(`${baseUrl}${canonicalUri}`, {
+      method: "PUT",
+      headers: {
+        ...signed.headers,
+        "content-type": contentType,
+        "content-length": String(bytes.byteLength),
+      },
+      body: bytes as unknown as BodyInit,
+    });
+  } catch {
+    throw new ApiError(
+      "INTERNAL_ERROR",
+      "No se pudo subir el reporte al almacenamiento.",
+    );
+  }
+  if (!response.ok) {
+    throw new ApiError(
+      "INTERNAL_ERROR",
+      "No se pudo subir el reporte al almacenamiento.",
+    );
+  }
+}
+
+/**
+ * URL GET prefirmada para descargar el reporte (TTL 900 s, sin exponer credenciales;
+ * la URL contiene host/clave como cualquier URL prefirmada, no se devuelve `r2_key` aparte).
+ */
+export async function presignGetObject(
+  config: R2Config,
+  key: string,
+  expiresInSeconds: number = REPORT_GET_TTL_SECONDS,
+  now: () => Date = () => new Date(),
+): Promise<string> {
+  const cleanKey = assertReportKey(key);
+  const ttl = Math.max(
+    1,
+    Math.min(Math.trunc(expiresInSeconds), REPORT_GET_TTL_SECONDS),
+  );
+  const { host, baseUrl } = resolveEndpoint(config);
+  const canonicalUri = canonicalUriFor(config, cleanKey);
+  const signed = await signAwsV4Query({
+    method: "GET",
+    host,
+    canonicalUri,
+    region: config.region ?? "auto",
+    accessKeyId: config.accessKeyId,
+    secretAccessKey: config.secretAccessKey,
+    amzDate: toAmzDate(now()),
+    expiresInSeconds: ttl,
+  });
+  return `${baseUrl}${canonicalUri}?${signed.queryString}&X-Amz-Signature=${signed.signature}`;
+}
