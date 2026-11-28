@@ -65,5 +65,15 @@
 - **FK/estado:** `documents.folio` unique; `diagnostics.reporte_document_id` FK a `documents` (si no existe, añadir); `estado='reportado'` y `reporte_document_id` solo por RPC; UPDATE autenticado 42501; audit `sign`+idempotencia atómicos.
 - **Respuesta EF-07:** `{diagnostic_id, reporte:{document_id,folio,url_prefirmada_15min,emitido_en}, matriz:[{orden,nombre,verificado_en,ok}], faltantes?}`; en gate fallido `details.faltantes` con nombres.
 
+### D10 — Contrato EF/R2/PDF y p10
+- **Catálogo auth:** añadir `EF-07.emit-report` con ruta `/diagnostics/{id}/emit-report` (alias permitido); la ruta `ef-07-report/diagnostics/{id}/emit-report` es la implementación. Catálogo y guard deben coincidir.
+- **R2 helpers:** añadir `putObject` (PUT firmado con `signAwsV4Headers`, `Content-Type`, Content-Length; rechaza >25 MB) y `presignGetObject` (SigV4 query GET, TTL 900 s) en `_shared/r2.ts`. Bucket `R2_BUCKET_REPORTS` (default `hidria-reports`); key `org/{org}/diag/{diag}/{document_id}.pdf`; nunca se devuelve bucket/key.
+- **PDF mínimo:** `%PDF-1.4`, una página A4, fuente Helvetica/WinAnsi (acentos con escape), secciones: portada (folio, diagnóstico, empresa, periodo), matriz 10/10 (orden/nombre/ok), resumen (CAT, IIH, BHE+brecha, custodia/lab, IVOH/semáforo, bitácoras, alternativas), leyenda «referencia NOM-151 en proceso», fecha de emisión. Texto envuelto a 90 columnas; si excede una página, segunda página de continuación. Hash SHA-256 de los bytes.
+- **Fase/estado:** EF-07 exige `fase_actual=6` y `estado='activo'` (RPT-01 en fase 6); si ya `reportado`, modo lectura/idempotente.
+- **Precedencia de errores:** 401 → 403 (rol/tenant) → `CONFLICT_STATE` (estado/fase) → `GATE_REPORTE_INCOMPLETO` (faltantes) → `GATE_FICHA` (R5) → `VALIDATION_*`/500.
+- **Notificaciones:** post-commit `report_emitted` al topic del diagnóstico y notificación best-effort a miembros de la organización (contraparte); un fallo no revierte la emisión.
+- **p10:** la captura mínima de `photo_log` forma parte de F1-12 (UI y guard DB); la tarea DB incluye RLS/guard de documento↔diagnóstico/tenant/`registered`, y la UI permite subir/asociar 8 fotos a fichas V1/V2/V3. Sin esto, `reporte_emitible` sigue siendo exigible y los tests usan fixtures completos.
+- **R5:** al menos una `logbook_entries` `clave='R5'` cerrada; `p7_bitacoras`/`fn_reporte_emitible` cubren las 8 claves.
+
 ## Evidencia
 `docs/01` §4.2/§4.9, `docs/04` EF-07/TD-4, `docs/05` RPT-01…04, `docs/02` tablas/vistas, `main@bf6fe6f`.
