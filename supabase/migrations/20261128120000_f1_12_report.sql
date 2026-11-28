@@ -126,10 +126,12 @@ begin
     if v_doc.id is null then
       return jsonb_build_object('ok',false,'code','CONFLICT_STATE','message','Reporte existente inconsistente.');
     end if;
+    select coalesce(jsonb_agg(jsonb_build_object('orden',orden,'nombre',nombre,'verificado_en',verificado_en,'ok',ok) order by orden),'[]'::jsonb)
+      into v_matrix from public.fn_completeness(p_diagnostic_id);
     v_resp:=jsonb_build_object('ok',true,'replayed',true,'data',jsonb_build_object(
       'diagnostic_id',p_diagnostic_id,
       'reporte',jsonb_build_object('document_id',v_doc.id,'folio',v_doc.folio,'emitido_en',v_doc.created_at,'mime',v_doc.mime,'size_bytes',v_doc.size_bytes,'sha256',v_doc.sha256),
-      'matriz','[]'::jsonb,'replayed',true));
+      'matriz',v_matrix,'replayed',true));
     return v_resp;
   end if;
 
