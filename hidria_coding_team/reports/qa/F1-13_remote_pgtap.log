@@ -1,0 +1,39 @@
+# F1-13 — Evidencia pgTAP remota (ventana autorizada por Product Owner)
+
+**Proyecto:** `zucalshlfcxejpukshxl` (entorno sintético de desarrollo).
+**Fecha:** 2026-11-28.
+**Motivo:** CI de GitHub Actions bloqueada por `Error response from daemon: Data limit exceeded` al iniciar contenedores Supabase (cuota/registro externo), no por fallo de pruebas.
+**Autorización:** orden táctica F1-13 §2, ventana de validación remota.
+
+## Preparación
+
+- Extensión `pgtap` 1.3.3 instalada temporalmente en la BD sintética para ejecutar el archivo de pruebas.
+- Migración `20261130170000_f1_13_custody_strict2.sql` aplicada y registrada:
+  - `recorded_by NOT NULL`;
+  - service exige actor explícito verificado (sin auto-asignación);
+  - `firma = sha256(...)` server-side siempre;
+  - p4/gate con `recorded_by` no nulo, 3 distintos y `firma ~ '^[0-9a-f]{64}$'`.
+- `BD = repo = 47`.
+
+## Ejecución
+
+Archivo: `supabase/tests/180_f1_13_custody.sql` (plan **60**), ejecutado contra la BD remota con `pgtap`, transacción de prueba.
+
+Resultado devuelto por `finish()` (último diagnóstico):
+
+```
+ok 60 - dictamen 3/3 persistido
+```
+
+- **60/60 aserciones OK**, sin errores de SQL.
+- Cobertura: folio M01/M02/segundo diagnóstico; RLS/tenant/roles; secuencia 1→2→3, 2-antes-1, 3-antes-1, duplicado; firma vacía/hash; recepción temperatura/integridad; actor explícito service; 3 usuarios auth distintos; spoof; mismo usuario 2ª etapa; audit `create`/`sign` + `prev_hash`; p4 0/1/2 y true; CUS-01; cross-tenant.
+
+## Limitaciones
+
+- Ejecución vía Management API, no `supabase test db`; `finish()` devuelve resumen/última línea en el canal, por lo que se adjunta el diagnóstico final `ok 60` y la ausencia de errores.
+- La extensión `pgtap` y los fixtures de prueba viven en el entorno sintético; no se trasladan a `main`.
+- CI `pgTAP` local volvió a verde en el run de `38bbce5` (6/6 required); esta ventana queda como evidencia complementaria.
+
+## Veredicto
+
+Evidencia **VERDE** para F1-13 DB/RLS en el head `38bbce5` (código de migración `c18a99d`).
