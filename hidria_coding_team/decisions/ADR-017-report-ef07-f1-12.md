@@ -53,5 +53,17 @@
 ### D8 — Follow-ups
 `photo_log`/M10 ampliado, sanitize inputs, notificación solo reuniones, `created_by` UPDATE, endurecimientos y `api_rate_limit` **no bloquean F1-12**; se atienden después del cierre.
 
+## Adenda 2026-11-28 — cierres B1–B8
+
+### D9 — Reutilización, autoridad y foto_log
+- **Reusar** `fn_completeness(uuid)` / `fn_reporte_emitible(uuid)` de F1-00; **no** duplicar la matriz ni añadir columnas a la vista. `details.faltantes` se construye desde `fn_completeness` (`orden`, `nombre`, `verificado_en`, `ok`).
+- **Autoridad de campos:** el cliente nunca envía folio, `r2_key`, `sha256`, `size_bytes`, estado ni `document_id` final. EF-07 (servidor) genera PDF/hash/tamaño/document_id/r2_key y llama la RPC `service_role`; la RPC **deriva/valida**: folio `= diagnostics.folio||'-R1'`, `r2_key` con prefijo `org/{org}/diag/{diag}/`, SHA-256 hexadecimal 64 y tamaño >0; rechaza discrepancias (`VALIDATION_*`/`CONFLICT_STATE`).
+- **R5 cerrada:** exigir **al menos una** `logbook_entries` de clave `R5` con `estado='cerrada'`; `p7_bitacoras`/`fn_reporte_emitible` cubren las 8 claves. Faltante ⇒ `GATE_FICHA`.
+- **photo_log (p10):** F1-12 incluye **captura mínima de fotos**: UI permite a coord/equipo subir 8 fotos (documento vía EF-08) asociadas a fichas V1/V2/V3, `photo_log.document_id` obligatorio; folio server-side (`trg_photo_folio`); guard de documento↔diagnóstico/tenant/`registered`; RLS insert/select por rol coord/equipo. Sin esto el 10/10 es inalcanzable. `asset_folio`/geo son opcionales.
+- **Emisión única/idempotente:** si `diagnostics.estado='reportado'` y `reporte_document_id` existe, EF-07 **no genera otro PDF**: devuelve el documento/folio existente y una **nueva URL GET 900 s** (prefirmada); si el cliente pide un payload distinto ⇒ `CONFLICT_STATE`. Re-emisión/versionado queda fuera de F1-12.
+- **Huérfanos R2:** si la RPC falla tras subir el PDF, el objeto queda huérfano; se registra en logs y se reconcilia con job de limpieza (follow-up). Nunca se inserta `documents` sin objeto.
+- **FK/estado:** `documents.folio` unique; `diagnostics.reporte_document_id` FK a `documents` (si no existe, añadir); `estado='reportado'` y `reporte_document_id` solo por RPC; UPDATE autenticado 42501; audit `sign`+idempotencia atómicos.
+- **Respuesta EF-07:** `{diagnostic_id, reporte:{document_id,folio,url_prefirmada_15min,emitido_en}, matriz:[{orden,nombre,verificado_en,ok}], faltantes?}`; en gate fallido `details.faltantes` con nombres.
+
 ## Evidencia
 `docs/01` §4.2/§4.9, `docs/04` EF-07/TD-4, `docs/05` RPT-01…04, `docs/02` tablas/vistas, `main@bf6fe6f`.
