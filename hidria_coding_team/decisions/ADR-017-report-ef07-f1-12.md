@@ -75,5 +75,11 @@
 - **p10:** la captura mínima de `photo_log` forma parte de F1-12 (UI y guard DB); la tarea DB incluye RLS/guard de documento↔diagnóstico/tenant/`registered`, y la UI permite subir/asociar 8 fotos a fichas V1/V2/V3. Sin esto, `reporte_emitible` sigue siendo exigible y los tests usan fixtures completos.
 - **R5:** al menos una `logbook_entries` `clave='R5'` cerrada; `p7_bitacoras`/`fn_reporte_emitible` cubren las 8 claves.
 
+### D11 — Respuesta y re-prefirmado
+- Respuesta de emisión: `{diagnostic_id, reporte:{document_id,folio,url_prefirmada_15min,emitido_en}, matriz:[{orden,nombre,verificado_en,ok}], faltantes?}` (compatible docs/04). `url_prefirmada_15min` es GET 900 s.
+- `GET /functions/v1/ef-07-report/diagnostics/{diagnostic_id}/report`: solo coordinador, tenant/anti-enumeración; si `estado='reportado'` devuelve metadatos (`documents` folio/sha/size/created_at) + **URL GET fresca 900 s**; si no, `CONFLICT_STATE`. No genera PDF ni reemite.
+- `details.faltantes` = array de strings con `nombre` de `fn_completeness` fallidos; se incluye también `GATE_FICHA` si falta R5.
+- Catálogo auth: `EF-07.emit-report` y `EF-07.report` (GET) con coordinador; el guard reconoce ambas rutas. NOM-151 sigue fuera (leyenda/501).
+
 ## Evidencia
 `docs/01` §4.2/§4.9, `docs/04` EF-07/TD-4, `docs/05` RPT-01…04, `docs/02` tablas/vistas, `main@bf6fe6f`.
