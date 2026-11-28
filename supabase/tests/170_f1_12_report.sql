@@ -1,6 +1,6 @@
--- F1-12 task-187 — pgTAP Reporte/EF-07: matriz, folio, RPC, photo_log y RLS.
+-- F1-12 task-187 â€” pgTAP Reporte/EF-07: matriz, folio, RPC, photo_log y RLS.
 begin;
-select plan(17);
+select plan(18);
 
 insert into public.organizations (id,name,org_type) values
   ('af000000-0000-4000-8000-0000000000a1','Org RPT A','srhds'),
@@ -38,6 +38,8 @@ insert into public.logbook_entries (id,organization_id,diagnostic_id,clave,folio
 insert into public.documents (id,organization_id,diagnostic_id,doc_type,title,r2_key,sha256,mime,size_bytes,uploaded_by) values
   ('ff000000-0000-4000-8000-000000000009','af000000-0000-4000-8000-0000000000a1','df000000-0000-4000-8000-000000000001','otro','foto.pdf','rpt/foto.pdf',repeat('a',64),'application/pdf',10,'cf000000-0000-4000-8000-000000000001'),
   ('ff000000-0000-4000-8000-00000000000a','af000000-0000-4000-8000-0000000000b1','df000000-0000-4000-8000-000000000002','otro','ajena.pdf','rpt/ajena.pdf',repeat('b',64),'application/pdf',10,'cf000000-0000-4000-8000-000000000001');
+insert into public.documents (id,organization_id,diagnostic_id,doc_type,title,r2_key,sha256,mime,size_bytes,upload_status,uploaded_by) values
+  ('ff000000-0000-4000-8000-00000000000e','af000000-0000-4000-8000-0000000000a1','df000000-0000-4000-8000-000000000001','otro','pending.pdf','rpt/pending.pdf',repeat('c',64),'application/pdf',10,'pendiente','cf000000-0000-4000-8000-000000000001');
 insert into public.photo_log (entry_id,folio,document_id) values
   ('ff000000-0000-4000-8000-000000000001','RPT-P01','ff000000-0000-4000-8000-000000000009'),
   ('ff000000-0000-4000-8000-000000000001','RPT-P02','ff000000-0000-4000-8000-000000000009'),
@@ -62,6 +64,7 @@ select is((select reporte_emitible from public.fn_completeness('df000000-0000-40
 select is((select count(*) from public.photo_log),8::bigint,'8 fotos seed');
 select throws_ok($sql$ insert into public.photo_log(entry_id,document_id) values ('ff000000-0000-4000-8000-000000000001','ff000000-0000-4000-8000-00000000000a') $sql$,'42501',NULL,'foto documento ajeno 42501');
 select throws_ok($sql$ update public.photo_log set document_id='ff000000-0000-4000-8000-00000000000a' where entry_id='ff000000-0000-4000-8000-000000000001' $sql$,'42501',NULL,'foto update ajeno 42501');
+select throws_ok($sql$ insert into public.photo_log(entry_id,folio,document_id) values ('ff000000-0000-4000-8000-000000000001','RPT-P09','ff000000-0000-4000-8000-00000000000e') $sql$,'42501',NULL,'foto documento no registered 42501');
 
 set local role service_role;
 set local request.jwt.claims='{}';
@@ -71,13 +74,13 @@ select is((public.fn_emit_report('cf000000-0000-4000-8000-000000000001','df00000
   (select folio||'-R1' from public.diagnostics where id='df000000-0000-4000-8000-000000000002')))->>'code','GATE_REPORTE_INCOMPLETO','RPT-01 matriz incompleta');
 select is((public.fn_emit_report('cf000000-0000-4000-8000-000000000001','df000000-0000-4000-8000-000000000001','ff000000-0000-4000-8000-00000000000c',
   'org/af000000-0000-4000-8000-0000000000a1/diag/df000000-0000-4000-8000-000000000001/r.pdf',repeat('a',64),10,
-  (select folio||'-R1' from public.diagnostics where id='df000000-0000-4000-8000-000000000001'),'r-1','rh-1'))->>'ok','true','RPT-02 emisión OK');
+  (select folio||'-R1' from public.diagnostics where id='df000000-0000-4000-8000-000000000001'),'r-1','rh-1'))->>'ok','true','RPT-02 emisiÃ³n OK');
 select is((select estado from public.diagnostics where id='df000000-0000-4000-8000-000000000001'),'reportado','estado reportado');
 select ok((select reporte_document_id='ff000000-0000-4000-8000-00000000000c' from public.diagnostics where id='df000000-0000-4000-8000-000000000001'),'reporte_document_id ligado');
 select is((select folio from public.documents where id='ff000000-0000-4000-8000-00000000000c'),(select folio||'-R1' from public.diagnostics where id='df000000-0000-4000-8000-000000000001'),'documents.folio -R1');
 select is((public.fn_emit_report('cf000000-0000-4000-8000-000000000001','df000000-0000-4000-8000-000000000001','ff000000-0000-4000-8000-00000000000d',
   'org/af000000-0000-4000-8000-0000000000a1/diag/df000000-0000-4000-8000-000000000001/r2.pdf',repeat('b',64),10,
-  (select folio||'-R1' from public.diagnostics where id='df000000-0000-4000-8000-000000000001')))->>'replayed','true','emisión replayed');
+  (select folio||'-R1' from public.diagnostics where id='df000000-0000-4000-8000-000000000001')))->>'replayed','true','emisiÃ³n replayed');
 select is((public.fn_emit_report('cf000000-0000-4000-8000-000000000002','df000000-0000-4000-8000-000000000001','ff000000-0000-4000-8000-00000000000d','x',repeat('a',64),10,'x'))->>'code','FORBIDDEN_ROLE','RPT-03 equipo 403');
 select is((public.fn_emit_report('cf000000-0000-4000-8000-000000000001','df000000-0000-4000-8000-000000000002','ff000000-0000-4000-8000-00000000000d','x',repeat('a',64),10,'X-R1'))->>'code','GATE_REPORTE_INCOMPLETO','matriz precedencia');
 reset role;
