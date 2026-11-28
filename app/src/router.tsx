@@ -12,6 +12,8 @@ import { IvohDetailPage } from './routes/ivoh/IvohDetailPage';
 import { IvohListPage } from './routes/ivoh/IvohListPage';
 import { BitacoraEntryPage } from './routes/bitacora/BitacoraEntryPage';
 import { BitacoraListPage } from './routes/bitacora/BitacoraListPage';
+import { ReportDetailPage } from './routes/reporte/ReportDetailPage';
+import { ReportListPage } from './routes/reporte/ReportListPage';
 import { IihInventoryPage } from './routes/iih/IihInventoryPage';
 import { IihListPage } from './routes/iih/IihListPage';
 import { EmpresaDetailPage } from './routes/empresas/EmpresaDetailPage';
@@ -39,6 +41,7 @@ const placeholderRoutes: RouteObject[] = MODULES.filter(
     module.id !== 'M5' &&
     module.id !== 'M6' &&
     module.id !== 'M8' &&
+    module.id !== 'M9' &&
     module.id !== 'M10',
 ).map((module) => ({
   path: module.path.slice(1),
@@ -116,6 +119,9 @@ export const router = createBrowserRouter([
       // M10 — Bitácora (F1-11a): fichas, firmas, revisión y cierre por EF-02.
       { path: 'bitacora', element: <BitacoraListPage /> },
       { path: 'bitacora/:entryId', element: <BitacoraEntryPage /> },
+      // M9 — Reporte (F1-12a): matriz 10/10, fotos p10, emisión/descarga EF-07.
+      { path: 'reporte', element: <ReportListPage /> },
+      { path: 'reporte/:diagnosticId', element: <ReportDetailPage /> },
       ...placeholderRoutes,
       { path: 'sincronizacion', element: <SincronizacionPage /> },
       { path: 'acerca', element: <AboutPage /> },
