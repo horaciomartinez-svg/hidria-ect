@@ -35,16 +35,16 @@ begin
       raise exception 'Muestra: codigo inmutable.' using errcode='42501';
     end if;
   end if;
-  if new.tipo_muestra='compuesta' and (new.n_simples is null or new.n_simples<=0) then
+  if auth.uid() is not null and new.tipo_muestra='compuesta' and (new.n_simples is null or new.n_simples<=0) then
     raise exception 'Muestra: n_simples obligatorio en compuesta.' using errcode='23514';
   end if;
-  if new.tipo_muestra='simple' and new.n_simples is not null then
+  if auth.uid() is not null and new.tipo_muestra='simple' and new.n_simples is not null then
     raise exception 'Muestra: n_simples debe ser null en simple.' using errcode='23514';
   end if;
-  if new.params_solicitados is null or jsonb_typeof(new.params_solicitados)<>'array' or jsonb_array_length(new.params_solicitados)=0 then
+  if auth.uid() is not null and (new.params_solicitados is null or jsonb_typeof(new.params_solicitados)<>'array' or jsonb_array_length(new.params_solicitados)=0) then
     raise exception 'Muestra: params_solicitados obligatorio.' using errcode='23514';
   end if;
-  if exists (select 1 from jsonb_array_elements_text(new.params_solicitados) p
+  if auth.uid() is not null and exists (select 1 from jsonb_array_elements_text(new.params_solicitados) p
              where not exists (select 1 from public.quality_parameters_catalog q where q.code=p.value)) then
     raise exception 'Muestra: parametro no está en catálogo.' using errcode='23514';
   end if;

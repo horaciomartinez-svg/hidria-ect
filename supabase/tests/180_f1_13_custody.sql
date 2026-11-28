@@ -3,55 +3,55 @@ begin;
 select plan(17);
 
 insert into public.organizations (id,name,org_type) values
-  ('ag000000-0000-4000-8000-0000000000a1','Org CUS A','srhds'),
-  ('ag000000-0000-4000-8000-0000000000b1','Org CUS B','empresa');
+  ('a9000000-0000-4000-8000-0000000000a1','Org CUS A','srhds'),
+  ('a9000000-0000-4000-8000-0000000000b1','Org CUS B','empresa');
 insert into auth.users (id,aud,role,email,created_at,updated_at) values
-  ('cg000000-0000-4000-8000-000000000001','authenticated','authenticated','coord114@example.invalid',now(),now()),
-  ('cg000000-0000-4000-8000-000000000002','authenticated','authenticated','obs114@example.invalid',now(),now());
+  ('c9000000-0000-4000-8000-000000000001','authenticated','authenticated','coord114@example.invalid',now(),now()),
+  ('c9000000-0000-4000-8000-000000000002','authenticated','authenticated','obs114@example.invalid',now(),now());
 insert into public.profiles (user_id,organization_id,full_name,email,global_role) values
-  ('cg000000-0000-4000-8000-000000000001','ag000000-0000-4000-8000-0000000000a1','Coord 114','coord114@example.invalid','coordinador_srhds'),
-  ('cg000000-0000-4000-8000-000000000002','ag000000-0000-4000-8000-0000000000a1','Obs 114','obs114@example.invalid','observador');
+  ('c9000000-0000-4000-8000-000000000001','a9000000-0000-4000-8000-0000000000a1','Coord 114','coord114@example.invalid','coordinador_srhds'),
+  ('c9000000-0000-4000-8000-000000000002','a9000000-0000-4000-8000-0000000000a1','Obs 114','obs114@example.invalid','observador');
 insert into public.companies (id,organization_id,razon_social,nombre_planta,giro,calle,colonia_parque,cp,municipio,organismo_operador) values
-  ('bg000000-0000-4000-8000-000000000001','ag000000-0000-4000-8000-0000000000a1','Empresa CUS','Planta','manufacturera','Calle','Parque','87000','Victoria','COMAPA');
+  ('b9000000-0000-4000-8000-000000000001','a9000000-0000-4000-8000-0000000000a1','Empresa CUS','Planta','manufacturera','Calle','Parque','87000','Victoria','COMAPA');
 insert into public.diagnostics (id,organization_id,company_id,tipo,fecha_inicio,fecha_fin,index_version_id) values
-  ('dg000000-0000-4000-8000-000000000001','ag000000-0000-4000-8000-0000000000a1','bg000000-0000-4000-8000-000000000001','inicial','2026-01-01','2026-02-12','00000000-0000-4000-8000-0000000000a1');
+  ('d9000000-0000-4000-8000-000000000001','a9000000-0000-4000-8000-0000000000a1','b9000000-0000-4000-8000-000000000001','inicial','2026-01-01','2026-02-12','00000000-0000-4000-8000-0000000000a1');
 insert into public.project_members (diagnostic_id,user_id,organization_id,role) values
-  ('dg000000-0000-4000-8000-000000000001','cg000000-0000-4000-8000-000000000001','ag000000-0000-4000-8000-0000000000a1','coordinador'),
-  ('dg000000-0000-4000-8000-000000000001','cg000000-0000-4000-8000-000000000002','ag000000-0000-4000-8000-0000000000a1','observador');
+  ('d9000000-0000-4000-8000-000000000001','c9000000-0000-4000-8000-000000000001','a9000000-0000-4000-8000-0000000000a1','coordinador'),
+  ('d9000000-0000-4000-8000-000000000001','c9000000-0000-4000-8000-000000000002','a9000000-0000-4000-8000-0000000000a1','observador');
 insert into public.samples (id,diagnostic_id,punto,tipo_muestra,params_solicitados) values
-  ('eg000000-0000-4000-8000-000000000001','dg000000-0000-4000-8000-000000000001','descarga_final','simple',jsonb_build_array((select code from public.quality_parameters_catalog order by code limit 1))),
-  ('eg000000-0000-4000-8000-000000000002','dg000000-0000-4000-8000-000000000001','corriente_interna','simple',jsonb_build_array((select code from public.quality_parameters_catalog order by code limit 1)));
+  ('e9000000-0000-4000-8000-000000000001','d9000000-0000-4000-8000-000000000001','descarga_final','simple',jsonb_build_array((select code from public.quality_parameters_catalog order by code limit 1))),
+  ('e9000000-0000-4000-8000-000000000002','d9000000-0000-4000-8000-000000000001','corriente_interna','simple',jsonb_build_array((select code from public.quality_parameters_catalog order by code limit 1)));
 
-select is((select codigo from public.samples where id='eg000000-0000-4000-8000-000000000001'),(select folio||'-M01' from public.diagnostics where id='dg000000-0000-4000-8000-000000000001'),'folio Mnn server-side');
-select is((select organization_id from public.samples where id='eg000000-0000-4000-8000-000000000001'),'ag000000-0000-4000-8000-0000000000a1','org server-side');
-select is((select estado from public.samples where id='eg000000-0000-4000-8000-000000000001'),'planificada','estado inicial');
-select throws_ok($sql$ update public.samples set codigo='X' where id='eg000000-0000-4000-8000-000000000001' $sql$,'42501',NULL,'codigo inmutable');
-select throws_ok($sql$ insert into public.samples(diagnostic_id,punto,tipo_muestra,params_solicitados) values ('dg000000-0000-4000-8000-000000000001','descarga_final','compuesta','[]'::jsonb) $sql$,'23514',NULL,'params catálogo obligatorio');
+select is((select codigo from public.samples where id='e9000000-0000-4000-8000-000000000001'),(select folio||'-M01' from public.diagnostics where id='d9000000-0000-4000-8000-000000000001'),'folio Mnn server-side');
+select is((select organization_id from public.samples where id='e9000000-0000-4000-8000-000000000001'),'a9000000-0000-4000-8000-0000000000a1','org server-side');
+select is((select estado from public.samples where id='e9000000-0000-4000-8000-000000000001'),'planificada','estado inicial');
+select throws_ok($sql$ update public.samples set codigo='X' where id='e9000000-0000-4000-8000-000000000001' $sql$,'42501',NULL,'codigo inmutable');
+select throws_ok($sql$ insert into public.samples(diagnostic_id,punto,tipo_muestra,params_solicitados) values ('d9000000-0000-4000-8000-000000000001','descarga_final','compuesta','[]'::jsonb) $sql$,'23514',NULL,'params catálogo obligatorio');
 
 insert into public.custody_transfers (sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma) values
-  ('eg000000-0000-4000-8000-000000000001',1,'muestreo','A','T','O',now(),'firma1');
-select is((select estado from public.samples where id='eg000000-0000-4000-8000-000000000001'),'colectada','sec1 colectada');
-select throws_ok($sql$ insert into public.custody_transfers(sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma) values ('eg000000-0000-4000-8000-000000000001',3,'recepcion','C','T','O',now(),'f3') $sql$,'42501',NULL,'salto secuencia');
-select throws_ok($sql$ insert into public.custody_transfers(sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma) values ('eg000000-0000-4000-8000-000000000001',1,'muestreo','D','T','O',now(),'duplicada') $sql$,'42501',NULL,'secuencia duplicada');
+  ('e9000000-0000-4000-8000-000000000001',1,'muestreo','A','T','O',now(),'firma1');
+select is((select estado from public.samples where id='e9000000-0000-4000-8000-000000000001'),'colectada','sec1 colectada');
+select throws_ok($sql$ insert into public.custody_transfers(sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma) values ('e9000000-0000-4000-8000-000000000001',3,'recepcion','C','T','O',now(),'f3') $sql$,'42501',NULL,'salto secuencia');
+select throws_ok($sql$ insert into public.custody_transfers(sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma) values ('e9000000-0000-4000-8000-000000000001',1,'muestreo','D','T','O',now(),'duplicada') $sql$,'42501',NULL,'secuencia duplicada');
 insert into public.custody_transfers (sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma) values
-  ('eg000000-0000-4000-8000-000000000001',2,'entrega','B','T','O',now(),'firma2');
+  ('e9000000-0000-4000-8000-000000000001',2,'entrega','B','T','O',now(),'firma2');
 insert into public.custody_transfers (sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma,temperatura_recepcion,integridad_recipiente) values
-  ('eg000000-0000-4000-8000-000000000001',3,'recepcion','C','T','O',now(),'firma3',4.5,true);
-select is((select estado from public.samples where id='eg000000-0000-4000-8000-000000000001'),'enviada','sec3 enviada');
-select is((select ts from public.custody_transfers where sample_id='eg000000-0000-4000-8000-000000000001' and secuencia=1) > now()-interval '1 minute',true,'ts server');
-select throws_ok($sql$ update public.custody_transfers set firma='x' where sample_id='eg000000-0000-4000-8000-000000000001' and secuencia=1 $sql$,'42501',NULL,'custodia UPDATE 42501');
-select throws_ok($sql$ delete from public.custody_transfers where sample_id='eg000000-0000-4000-8000-000000000001' and secuencia=1 $sql$,'42501',NULL,'custodia DELETE 42501');
-select throws_ok($sql$ delete from public.samples where id='eg000000-0000-4000-8000-000000000001' $sql$,'42501',NULL,'muestra con hijos no DELETE');
+  ('e9000000-0000-4000-8000-000000000001',3,'recepcion','C','T','O',now(),'firma3',4.5,true);
+select is((select estado from public.samples where id='e9000000-0000-4000-8000-000000000001'),'enviada','sec3 enviada');
+select is((select ts from public.custody_transfers where sample_id='e9000000-0000-4000-8000-000000000001' and secuencia=1) > now()-interval '1 minute',true,'ts server');
+select throws_ok($sql$ update public.custody_transfers set firma='x' where sample_id='e9000000-0000-4000-8000-000000000001' and secuencia=1 $sql$,'42501',NULL,'custodia UPDATE 42501');
+select throws_ok($sql$ delete from public.custody_transfers where sample_id='e9000000-0000-4000-8000-000000000001' and secuencia=1 $sql$,'42501',NULL,'custodia DELETE 42501');
+select throws_ok($sql$ delete from public.samples where id='e9000000-0000-4000-8000-000000000001' $sql$,'42501',NULL,'muestra con hijos no DELETE');
 
 insert into public.custody_transfers (sample_id,secuencia,etapa,person_name,person_role,person_org,ts,firma) values
-  ('eg000000-0000-4000-8000-000000000002',1,'muestreo','A','T','O',now(),'f1'),('eg000000-0000-4000-8000-000000000002',2,'entrega','B','T','O',now(),'f2');
-select is((select p4_custodia from public.v_diagnostic_completeness where diagnostic_id='dg000000-0000-4000-8000-000000000001'),true,'p4 true con 3 firmadas');
+  ('e9000000-0000-4000-8000-000000000002',1,'muestreo','A','T','O',now(),'f1'),('e9000000-0000-4000-8000-000000000002',2,'entrega','B','T','O',now(),'f2');
+select is((select p4_custodia from public.v_diagnostic_completeness where diagnostic_id='d9000000-0000-4000-8000-000000000001'),true,'p4 true con 3 firmadas');
 select ok((select count(*) from public.audit_log where entity='custody_transfers')>=3,'audit custody');
 
 set local role authenticated;
-set local request.jwt.claims='{"sub":"cg000000-0000-4000-8000-000000000002","organization_id":"ag000000-0000-4000-8000-0000000000a1","global_role":"observador"}';
-select is((select count(*) from public.samples where diagnostic_id='dg000000-0000-4000-8000-000000000001'),2::bigint,'observador lee muestras');
-select throws_ok($sql$ insert into public.samples(diagnostic_id,punto,tipo_muestra,params_solicitados) values ('dg000000-0000-4000-8000-000000000001','descarga_final','simple',jsonb_build_array((select code from public.quality_parameters_catalog order by code limit 1))) $sql$,'42501',NULL,'observador no inserta muestra');
+set local request.jwt.claims='{"sub":"c9000000-0000-4000-8000-000000000002","organization_id":"a9000000-0000-4000-8000-0000000000a1","global_role":"observador"}';
+select is((select count(*) from public.samples where diagnostic_id='d9000000-0000-4000-8000-000000000001'),2::bigint,'observador lee muestras');
+select throws_ok($sql$ insert into public.samples(diagnostic_id,punto,tipo_muestra,params_solicitados) values ('d9000000-0000-4000-8000-000000000001','descarga_final','simple',jsonb_build_array((select code from public.quality_parameters_catalog order by code limit 1))) $sql$,'42501',NULL,'observador no inserta muestra');
 reset role;
 reset request.jwt.claims;
 
