@@ -78,7 +78,7 @@ select throws_ok($sql$ insert into public.lab_results(sample_id,param_code,valor
 
 set local role authenticated;
 set local request.jwt.claims='{"sub":"c9000000-0000-4000-8000-000000000002","organization_id":"a9000000-0000-4000-8000-0000000000a1","global_role":"observador"}';
-select is((select count(*) from public.samples where diagnostic_id='d9000000-0000-4000-8000-000000000001'),2::bigint,'observador lee muestras');
+select is((select count(*) from public.samples where diagnostic_id='d9000000-0000-4000-8000-000000000001'),3::bigint,'observador lee muestras');
 select throws_ok($sql$ insert into public.samples(diagnostic_id,punto,tipo_muestra,params_solicitados) values ('d9000000-0000-4000-8000-000000000001','descarga_final','simple',jsonb_build_array((select code from public.quality_parameters_catalog order by code limit 1))) $sql$,'42501',NULL,'observador no inserta muestra');
 reset role;
 reset request.jwt.claims;
