@@ -84,7 +84,11 @@ revoke all on function public.trg_custody_sequence() from public,anon,authentica
 create or replace function public.trg_custody_immutable()
 returns trigger language plpgsql as $$
 begin
-  raise exception 'Custodia: append-only; UPDATE/DELETE prohibido.' using errcode='42501';
+  if auth.uid() is not null then
+    raise exception 'Custodia: append-only; UPDATE/DELETE prohibido.' using errcode='42501';
+  end if;
+  if tg_op='DELETE' then return old; end if;
+  return new;
 end; $$;
 drop trigger if exists custody_immutable on public.custody_transfers;
 create trigger custody_immutable before update or delete on public.custody_transfers
