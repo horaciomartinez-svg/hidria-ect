@@ -225,16 +225,19 @@ Cada EF, al completar una operación mutante, inserta en `audit_log` (`action`, 
 
 ## EF-07 — Emisión del Reporte de Diagnóstico (gate matriz 10/10)
 
-`POST /functions/v1/diagnostics/{diagnostic_id}/emit-report`
+`POST /functions/v1/ef-07-report/diagnostics/{diagnostic_id}/emit-report` (alias `/diagnostics/{id}/emit-report`)
+`GET  /functions/v1/ef-07-report/diagnostics/{diagnostic_id}/report` (re-prefirmado; no reemite)
 
 | Campo | Valor |
 |---|---|
-| Propósito | Generar el Reporte de Diagnóstico integrando CAT, IIH, BHE, custodia, IVOH, bitácoras y plan de acción; emitir folio `{folio}-R1` |
-| Pre | Rol `coordinador` únicamente; `consultar v_diagnostic_completeness` — los 10 requisitos deben estar verificados (TD-4); existe ficha `BIT-R5-*` cerrada |
-| Tx | Ensamblar documento (maquetación institucional versionada) → PDF; subir a R2 (bucket `hidria-reports`, `exposure_level='restringido_nda'`); `INSERT documents` (metadatos, hash SHA-256); `UPDATE diagnostics SET estado='reportado', reporte_document_id`; folio `{folio}-R1`; `audit_log(action='sign')` |
-| Post | Notificaciones `kind='firma'` a Triple Hélice; evento `report_emitted`; queda pendiente el sello NOM-151 (EF-13, fase 3) — el reporte lleva la leyenda «referencia NOM-151 en proceso» |
-| Respuesta | `{ diagnostic_id, reporte: { document_id, folio, url_prefirmada_15min, emitido_en }, matriz: [{orden, nombre, ok}] }` |
-| Errores | `GATE_REPORTE_INCOMPLETO` (409, lista de requisitos faltantes desde `v_diagnostic_completeness`) · `FORBIDDEN_ROLE` |
+| Propósito | Generar el Reporte de Diagnóstico integrando CAT, IIH, BHE, custodia, IVOH, bitácoras y plan; folio `{diagnostics.folio}-R1`; emitir/descargar |
+| Pre | Rol `coordinador` únicamente; tenant/membresía (403 anti-enumeración); `estado='activo'` y `fase_actual=6`; matriz 10/10 vía `fn_completeness`/`fn_reporte_emitible` (TD-4); ficha `BIT-R5-*` cerrada; `photo_log` ≥8 (p10) |
+| Tx | PDF 1.4/WinAnsi server-side (portada/folio, matriz, resumen, leyenda «referencia NOM-151 en proceso») → SHA-256; `putObject` R2 bucket reports key `org/{org}/diag/{diag}/{document_id}.pdf`; HEAD+MIME+tamaño+descarga/rehash (cap 25 MB) antes de la RPC; `fn_emit_report` service_role-only: valida matriz/R5/tenant/folio, INSERT `documents` (`folio`, `upload_status='registered'`, `exposure_level='restringido_nda'`) + UPDATE `diagnostics.estado='reportado'`/`reporte_document_id` + `audit_log('sign')` + `api_idempotency` `EF-07.emit-report` en una tx |
+| Post | Evento `report_emitted` + notificación `firma` best-effort; NOM-151 pendiente (EF-13 fase 3, 501) |
+| Respuesta | `{ diagnostic_id, reporte:{document_id, folio, url_prefirmada_15min, emitido_en}, matriz:[{orden,nombre,verificado_en,ok}], faltantes? }`; `url_prefirmada_15min` = GET 900 s |
+| Errores | `GATE_REPORTE_INCOMPLETO` (409, `details.faltantes` = nombres) · `GATE_FICHA` (409, R5) · `FORBIDDEN_ROLE`/`FORBIDDEN_NOT_MEMBER` (403) · `CONFLICT_STATE` (409 estado/fase/documento/idempotencia) · `VALIDATION_*`/`VALIDATION_FILE` (422) · `INTERNAL_ERROR` (500 saneado) |
+| Idempotencia | `EF-07.emit-report`; si ya `reportado`, no regenera PDF/R2: devuelve documento/folio y URL fresca (replay); GET solo re-prefirma si documento es del mismo diagnóstico/tenant/`registered` y r2_key con prefijo |
+| RPC | `fn_emit_report(p_user_id,p_diagnostic_id,p_document_id,p_r2_key,p_sha256,p_size_bytes,p_folio default null,p_idempotency_key,p_request_hash)` `SECURITY DEFINER`, `service_role`-only, `search_path=public,pg_temp`; `p_folio` es derivado/ignorado; replay devuelve matriz completa; 42501 UPDATE directo |
 
 ## EF-08 — Subida de documentos a R2 (URL prefirmada + registro)
 

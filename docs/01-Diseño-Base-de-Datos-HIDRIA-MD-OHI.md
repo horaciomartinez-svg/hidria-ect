@@ -98,6 +98,8 @@ Función auxiliar (security definer): `my_diagnostic_role(uuid) → text`: devue
 | exposure_level | text CHECK | S | `publico · anonimizado · sintetico · restringido_nda` (default `restringido_nda` para datos de planta) |
 | dek_id | text | N | sobre de cifrado (envelope encryption) |
 | folio_nom151 | text | N | constancia de conservación |
+| folio | text UNIQUE | N | folio institucional; reporte: `{diagnostics.folio}-R1` (EF-07) |
+| upload_status | text CHECK | S | `pendiente · registered · cancelado`; evidencia/reporte exigen `registered` |
 | version / parent_document_id | int / uuid | S/N | versionado: Toda modificación = fila nueva |
 | uploaded_by | uuid FK → profiles | S | |
 | created_at | timestamptz | S | |
