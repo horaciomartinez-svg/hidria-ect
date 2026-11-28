@@ -375,9 +375,13 @@ export function createReportHandler(
         );
       }
       const data = (result.data ?? {}) as Record<string, unknown>;
-      const documento = typeof data.documento === "object" &&
-          data.documento !== null
-        ? data.documento as Record<string, unknown>
+      // La RPC final (#82) devuelve `data.reporte`; se acepta `documento` por compatibilidad.
+      const rawDocument =
+        typeof data.reporte === "object" && data.reporte !== null
+          ? data.reporte
+          : data.documento;
+      const documento = typeof rawDocument === "object" && rawDocument !== null
+        ? rawDocument as Record<string, unknown>
         : {};
       const url = await presign(
         config.r2Reports,

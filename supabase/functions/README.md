@@ -235,11 +235,13 @@ Reglas obligatorias (detalle en
   sube a R2 (`R2_BUCKET_REPORTS`, `hidria-reports`) con SigV4; RPC
   `fn_emit_report` (audit `sign`+idempotencia); devuelve
   `{diagnostic_id, reporte:{document_id,folio,url_prefirmada_15min,emitido_en},
-  matriz:[{orden,nombre,verificado_en,ok}]}`. Si ya está `reportado`, **no
-  regenera** PDF/R2 y devuelve el documento + URL fresca; `GET report` re-prefirma
-  (TTL **900 s**). Post-commit notificación `firma` + `report_emitted` best-effort.
+  matriz:[{orden,nombre,verificado_en,ok}]}`.
+  Si ya está `reportado`, **no regenera** PDF/R2 y devuelve el documento + URL
+  fresca; `GET report` re-prefirma (TTL **900 s**). Post-commit notificación
+  `firma` + `report_emitted` best-effort.
 - Errores: 401 · 403 · 409 `CONFLICT_STATE`/`GATE_REPORTE_INCOMPLETO`/
-  `GATE_FICHA` · 422 · 500 saneado; `details.faltantes` con nombres de requisitos.
+  `GATE_FICHA` · 422 · 500 saneado; `details.faltantes` con nombres de
+  requisitos.
 
 ## Variables de entorno de las EF
 
@@ -265,6 +267,7 @@ supabase/functions --ignore=supabase/functions/README.md`,
 `deno lint`, `deno check supabase/functions/_shared` + cada
 `supabase/functions/*/index.ts`, y `deno test supabase/functions/_shared` (**258
 pruebas**: 101 base + 50 F1-04 + 15 F1-05 + 16 F1-06b + 12 F1-07b + 17 F1-08b
-+ 7 F1-09 EF-05 + 6 F1-09 BHE + 8 F1-10 EF-06 + 10 F1-11 EF-02
-+ 16 F1-12 EF-07). Sin red ni permisos: DB/RPC, R2 (PUT/GET) y broadcast se
-inyectan.
+
+- 7 F1-09 EF-05 + 6 F1-09 BHE + 8 F1-10 EF-06 + 10 F1-11 EF-02
+- 16 F1-12 EF-07). Sin red ni permisos: DB/RPC, R2 (PUT/GET) y broadcast se
+  inyectan.

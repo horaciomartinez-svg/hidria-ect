@@ -239,7 +239,7 @@ Deno.test("EF-07 emit 200: PDF, PUT R2, RPC, URL 900 s, matriz y post-commit", a
     rpc: {
       ok: true,
       data: {
-        documento: {
+        reporte: {
           document_id: DOC_ID,
           folio: "MDOHI-2026-001-R1",
           emitido_en: "2026-11-28T18:00:00Z",
