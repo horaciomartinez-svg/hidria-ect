@@ -50,5 +50,25 @@
 - E2E M7: alta + 3 transferencias + estados bloqueados/read-only.
 - Sin EF Deno (no aplica); CI 7/7.
 
+## Adenda 2026-11-28 — cierres B1–B8
+
+### D9 — Contrato DB/RLS final
+- **B1 folio/tenant:** `trg_sample_folio` BEFORE INSERT; si `codigo` null/trim vacío o enviado por cliente, **sobrescribe** `M-{diagnostics.folio}-{nn}` con `pg_advisory_xact_lock(diag)` y consecutivo `count+1`; `organization_id`/`diagnostic_id` se fuerzan desde `diagnostics`; `colecta_ts := now()` y `estado='planificada'`; `codigo` inmutable en UPDATE. Los fixtures `postgres` pueden conservar código explícito (auth.uid null) para tests.
+- **B2 RLS:** DROP `samples_write`/`*_for all`; `samples_ins`/`samples_upd` solo `coordinador|equipo` con membresía; `samples_del` sin policy (42501) y trigger bloquea DELETE con transferencias/resultados. `custody_transfers_ins` solo coord/equipo + membresía; DROP `custody_transfers_upd`; DELETE sin policy; trigger append-only ⇒ UPDATE/DELETE 42501.
+- **B3 secuencia:** `trg_custody_sequence` BEFORE INSERT: `secuencia` debe ser `max+1` (1 inicial); etapa fija 1=`muestreo`,2=`entrega`,3=`recepcion`; firma no vacía; `ts := now()`; recepción exige `temperatura_recepcion` no nula e `integridad_recipiente` default true; secuencia 4 rechazada. Hueco/duplicado/etapa incorrecta ⇒ 42501/`CONFLICT_STATE`. `samples.estado` pasa a `colectada` (sec1) y `enviada` (sec3); sin saltos.
+- **B4 p4:** `v_diagnostic_completeness.p4_custodia` = existe muestra del diagnóstico con exactamente 3 filas, `array_agg(secuencia)={1,2,3}`, etapas exactas y `firma` no vacía por fila. “Al menos una muestra completa” (no todas).
+- **B5/B6 muestra:** validar `punto`/`tipo_muestra` (CHECK existente), `n_simples` obligatorio si `compuesta` y null/0 si simple, `params_solicitados` array de `quality_parameters_catalog.code` (trigger o CHECK función), `caudal` ≥0; UPDATE solo coord/equipo y no `codigo`/org/diag/colecta_ts.
+- **B7 audit:** triggers `trg_custody_audit` y `trg_sample_audit` (SECURITY DEFINER) escriben `audit_log` `action='custody'`/`'insert'` con sample_id, secuencia, etapa, firmante, rol y hash encadenado; sin exponer secretos; `trg_custody_gate` se conserva.
+- **B8 precedencia:** 401 → 403 rol/membresía → 42501 inmutabilidad/append-only → 409 secuencia/estado → 422 validación (firma, params, temperatura, n_simples) → 500. Tests `180` cubren folio, tenant/roles, secuencias/huecos/duplicados, firma vacía, ts server, UPDATE/DELETE 42501, p4 2/3 vs 3/3, audit/hash y `trg_custody_gate`.
+
+### D10 — Aclaraciones UI/spec
+- **Folio:** formato de `docs/01` §4.7: **`{diagnostics.folio}-Mnn`** (p. ej. `MDOHI-2026-001-M01`), server-side, read-only. Sustituye el ejemplo `M-{folio}-{nn}` de D1 (mismo espíritu; manda docs/01).
+- **Alta mínima UI:** `punto`, `tipo_muestra`, `n_simples` (solo compuesta), `caudal_momentaneo` opcional, `preservacion` opcional, `params_solicitados` (obligatorio, ≥1, ⊆ catálogo, lectura), `norma_ref`/`laboratorio`/`acreditacion_ema`. **No** se captura fecha ni `responsable` (no existen en `samples`); `colecta_ts`/`estado`/folio los fija el servidor y se muestran read-only.
+- **Firma:** `custody_transfers.firma` es **nombre escrito completo** del firmante (no firma electrónica; NOM-151 fuera). Obligatorios por paso: `person_name`, `person_role`, `person_org`, `firma`; paso 3 además `temperatura_recepcion` e `integridad_recipiente`. `ts` server, read-only.
+- **Offline:** F1 no tiene Dexie/cola durable; la UI solo conserva **borrador en memoria** del alta y deshabilita firmas/transferencias sin conexión («requiere conexión»). No prometer persistencia offline.
+- **Secuencia/errores:** el paso N+1 se habilita solo si existen 1..N; DB devuelve 409 `CONFLICT_STATE` para orden/hueco, 42501 para UPDATE/DELETE, 403 rol/membresía, 422 `VALIDATION_*` para firma vacía/temperatura/params; la UI mapea esos códigos y refresca.
+- **Roles:** coord/equipo alta/firmas; empresa/observador solo lectura (membresía); invitado sin membresía 0 filas.
+- **p4:** se resuelve en DB/vista; la UI muestra progreso N/3 y estado, sin calcular elegibilidad.
+
 ## Evidencia
 `docs/01` §4.3/§4.4, `docs/02` tablas/vista, `docs/04` EF-10/TD-5, `docs/05` CUS-01…04, `main@7729fea`.
