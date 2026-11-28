@@ -54,7 +54,7 @@ insert into public.samples (id, organization_id, diagnostic_id, codigo, punto,
   tipo_muestra, params_solicitados, acreditacion_ema, estado)
 values ('23232323-2323-4232-8232-232323232323','11111111-1111-4111-8111-111111111111',
   'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','MDOHI-T-M1','descarga_final','simple',
-  '[]'::jsonb,false,'resultados_recibidos');
+  '["DQO"]'::jsonb,false,'resultados_recibidos');
 insert into public.custody_transfers (sample_id, secuencia, etapa, person_name,
   person_role, person_org, ts, firma)
 values

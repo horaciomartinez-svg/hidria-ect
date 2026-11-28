@@ -7,6 +7,9 @@ create or replace function public.trg_sample_guard()
 returns trigger language plpgsql security definer set search_path=public,pg_temp as $$
 declare v_org uuid; v_folio text; v_n int; v_item jsonb;
 begin
+  if auth.uid() is not null and (not public.is_diagnostic_member(new.diagnostic_id) or public.my_diagnostic_role(new.diagnostic_id) not in ('coordinador','equipo')) then
+    raise exception 'Muestra: rol/membresia insuficiente.' using errcode='42501';
+  end if;
   if tg_op='INSERT' then
     select d.organization_id,d.folio into v_org,v_folio from public.diagnostics d where d.id=new.diagnostic_id;
     if v_org is null then raise exception 'Muestra: diagnóstico inexistente.' using errcode='42501'; end if;

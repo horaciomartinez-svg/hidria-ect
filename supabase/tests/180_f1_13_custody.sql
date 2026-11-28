@@ -44,8 +44,11 @@ select is((select estado from public.samples where id='e9000000-0000-4000-8000-0
 select is((select ts from public.custody_transfers where sample_id='e9000000-0000-4000-8000-000000000001' and secuencia=1) > now()-interval '1 minute',true,'ts server');
 set local role authenticated;
 set local request.jwt.claims='{"sub":"c9000000-0000-4000-8000-000000000001","organization_id":"a9000000-0000-4000-8000-0000000000a1","global_role":"coordinador_srhds"}';
+set local role authenticated;
+set local request.jwt.claims='{"sub":"c9000000-0000-4000-8000-000000000001","organization_id":"a9000000-0000-4000-8000-0000000000a1","global_role":"coordinador_srhds"}';
 select throws_ok($sql$ update public.custody_transfers set firma='x' where sample_id='e9000000-0000-4000-8000-000000000001' and secuencia=1 $sql$,'42501',NULL,'custodia UPDATE 42501');
 select throws_ok($sql$ delete from public.custody_transfers where sample_id='e9000000-0000-4000-8000-000000000001' and secuencia=1 $sql$,'42501',NULL,'custodia DELETE 42501');
+reset role; reset request.jwt.claims;
 reset role; reset request.jwt.claims;
 select throws_ok($sql$ delete from public.samples where id='e9000000-0000-4000-8000-000000000001' $sql$,'42501',NULL,'muestra con hijos no DELETE');
 
