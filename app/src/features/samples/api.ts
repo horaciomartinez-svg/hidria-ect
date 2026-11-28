@@ -9,7 +9,6 @@ import type {
   SampleListRow,
   TransferInput,
 } from './types';
-import { etapaForSequence } from './types';
 
 /**
  * M7 mínimo — capa de datos de muestras/custodia (F1-13a).
@@ -143,15 +142,24 @@ export async function listSamples(userId: string): Promise<SampleListRow[]> {
   if (diagnostics.length === 0) return [];
   const ids = diagnostics.map((diagnostic) => diagnostic.id);
 
-  const [samplesResult, transfersResult] = await Promise.all([
-    db.from('samples').select(SAMPLE_COLUMNS).in('diagnostic_id', ids).order('created_at', { ascending: false }),
-    db.from('custody_transfers').select('sample_id, secuencia'),
-  ]);
+  const samplesResult = await db
+    .from('samples')
+    .select(SAMPLE_COLUMNS)
+    .in('diagnostic_id', ids)
+    .order('created_at', { ascending: false });
   if (samplesResult.error) throw postgresError(samplesResult.error);
-  if (transfersResult.error) throw postgresError(transfersResult.error);
-
   const samples = (samplesResult.data ?? []) as unknown as Sample[];
-  const transfers = (transfersResult.data ?? []) as Array<{ sample_id: string; secuencia: number }>;
+  const sampleIds = samples.map((sample) => sample.id);
+
+  let transfers: Array<{ sample_id: string; secuencia: number }> = [];
+  if (sampleIds.length > 0) {
+    const transfersResult = await db
+      .from('custody_transfers')
+      .select('sample_id, secuencia')
+      .in('sample_id', sampleIds);
+    if (transfersResult.error) throw postgresError(transfersResult.error);
+    transfers = (transfersResult.data ?? []) as Array<{ sample_id: string; secuencia: number }>;
+  }
   return diagnostics.map((diagnostic) => ({
     ...diagnostic,
     samples: samples
@@ -277,7 +285,6 @@ export async function addCustodyTransfer(
   const payload: Record<string, unknown> = {
     sample_id: sampleId,
     secuencia: sequence,
-    etapa: etapaForSequence(sequence),
     person_name: input.person_name.trim(),
     person_role: input.person_role.trim(),
     person_org: input.person_org.trim(),

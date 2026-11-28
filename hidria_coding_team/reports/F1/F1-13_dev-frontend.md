@@ -21,7 +21,7 @@
   `norma_ref`, `laboratorio`, `acreditacion_ema`. **No** se envían `codigo`, fecha, `estado`,
   `organization_id`, `diagnostic_id` de organización ni `ts`: el folio `{folio}-Mnn`, org, estado
   `planificada`, `colecta_ts` y auditoría los fija el servidor (task-201/203).
-- **Stepper 3/3:** tres pasos fijos (1 muestreo, 2 entrega, 3 recepción) con bloqueo secuencial:
+- **Stepper 3/3:** tres pasos fijos (1 muestreo, 2 entrega, 3 recepción) con bloqueo secuencial; la UI **no envía etapa** (la deriva el servidor por secuencia, ADR-018 D9/D10):
   el formulario del paso N+1 sólo se muestra cuando existen 1..N; la DB es la autoridad (409/42501).
   Formulario de firmante (`person_name/person_role/person_org/firma`), `ts` server-side; el paso 3
   exige `temperatura_recepcion` e `integridad_recipiente`. Firma = nombre escrito (sin NOM-151).

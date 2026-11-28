@@ -140,7 +140,10 @@ export function etapaForSequence(sequence: 1 | 2 | 3): Etapa {
 }
 
 export function isComplete(transfers: CustodyTransfer[]): boolean {
-  return [1, 2, 3].every((sequence) => transfers.some((transfer) => transfer.secuencia === sequence));
+  return (
+    transfers.length === 3 &&
+    [1, 2, 3].every((sequence) => transfers.some((transfer) => transfer.secuencia === sequence))
+  );
 }
 
 export function validateSampleInput(input: SampleCreateInput): string | null {

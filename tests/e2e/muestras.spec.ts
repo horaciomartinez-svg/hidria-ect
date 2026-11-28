@@ -240,7 +240,8 @@ test.describe('M7 — Muestras y custodia', () => {
     await page.getByTestId('custody-submit').click();
 
     await expect(page.getByTestId('custody-notice')).toContainText('Transferencia 1');
-    expect(state.transferCalls[0]).toMatchObject({ secuencia: 1, etapa: 'muestreo' });
+    expect(state.transferCalls[0]).toMatchObject({ secuencia: 1 });
+    expect(state.transferCalls[0]).not.toHaveProperty('etapa');
     expect(state.transferCalls[0]).not.toHaveProperty('ts');
     await expect(page.getByTestId('custody-progress')).toHaveText('1/3 transferencias');
     await expect(page.getByTestId('custody-step-2')).toContainText('Pendiente');
@@ -264,10 +265,10 @@ test.describe('M7 — Muestras y custodia', () => {
     await expect(page.getByTestId('custody-complete')).toBeVisible();
     expect(state.transferCalls[0]).toMatchObject({
       secuencia: 3,
-      etapa: 'recepcion',
       temperatura_recepcion: 21.5,
       integridad_recipiente: true,
     });
+    expect(state.transferCalls[0]).not.toHaveProperty('etapa');
     await expect(page.getByTestId('custody-form')).toHaveCount(0);
     await expect(page.getByTestId('custody-progress')).toHaveText('3/3 transferencias');
   });
