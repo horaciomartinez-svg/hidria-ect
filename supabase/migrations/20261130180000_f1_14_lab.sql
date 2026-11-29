@@ -73,12 +73,6 @@ begin
   if not exists (select 1 from public.profiles p where p.user_id=p_user_id and p.organization_id=v_diag.organization_id) then
     return jsonb_build_object('ok',false,'code','FORBIDDEN_NOT_MEMBER','message','Usuario fuera del tenant.');
   end if;
-  if v_sample.dictamen_manual is not null or v_sample.estado='resultados_recibidos' then
-    return jsonb_build_object('ok',false,'code','CONFLICT_STATE','message','La muestra ya tiene dictamen.');
-  end if;
-  if v_sample.estado not in ('colectada','enviada','en_analisis') then
-    return jsonb_build_object('ok',false,'code','CONFLICT_STATE','message','Estado de muestra no permite dictamen.');
-  end if;
   if (select count(distinct ct.recorded_by) from public.custody_transfers ct
       where ct.sample_id=p_sample_id and ct.recorded_by is not null
         and ct.firma ~ '^[0-9a-f]{64}$' and ct.secuencia between 1 and 3
@@ -106,6 +100,12 @@ begin
   end if;
   if coalesce(v_sample.norma_ref,'') in ('NOM-001','NOM-002','NOM-003') and not v_sample.acreditacion_ema then
     return jsonb_build_object('ok',false,'code','VALIDATION_LAB_NO_ACREDITADO','message','Laboratorio sin acreditación EMA para norma oficial.');
+  end if;
+  if v_sample.dictamen_manual is not null or v_sample.estado='resultados_recibidos' then
+    return jsonb_build_object('ok',false,'code','CONFLICT_STATE','message','La muestra ya tiene dictamen.');
+  end if;
+  if v_sample.estado not in ('colectada','enviada','en_analisis') then
+    return jsonb_build_object('ok',false,'code','CONFLICT_STATE','message','Estado de muestra no permite dictamen.');
   end if;
   for v_item in select * from jsonb_array_elements(p_resultados) loop
     insert into public.lab_results(sample_id,param_code,valor,unidad,metodo,informe_document_id,dictamen,created_by)
