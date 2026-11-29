@@ -60,7 +60,7 @@ begin
   end if;
   select * into v_diag from public.diagnostics where id=p_diagnostic_id for update;
   if not found then return jsonb_build_object('ok',false,'code','FORBIDDEN_NOT_MEMBER','message','Diagnóstico inexistente.'); end if;
-  if public.fn_diag_role(auth.uid(),p_diagnostic_id) is distinct from 'coordinador' then
+  if public.fn_diag_role(auth.uid(),p_diagnostic_id) not in ('coordinador','equipo') or public.fn_diag_role(auth.uid(),p_diagnostic_id) is null then
     return jsonb_build_object('ok',false,'code','FORBIDDEN_ROLE','message','Solo coordinador valida R4.');
   end if;
   if v_diag.estado <> 'activo' or v_diag.fase_actual < 4 then return jsonb_build_object('ok',false,'code','CONFLICT_STATE','message','Diagnóstico no activo/fase 4.'); end if;
@@ -70,7 +70,7 @@ begin
     return jsonb_build_object('ok',false,'code','GATE_FICHA','message','Falta ficha R4 cerrada.');
   end if;
   select count(*), count(*) filter (where validado_r4) into v_n,v_validated from public.alternatives where diagnostic_id=p_diagnostic_id;
-  if v_n=0 then return jsonb_build_object('ok',false,'code','VALIDATION_ALTERNATIVAS','message','Sin alternativas.'); end if;
+  if v_n<2 then return jsonb_build_object('ok',false,'code','VALIDATION_ALTERNATIVAS','message','Minimo 2 alternativas.'); end if;
   if v_validated > 0 then
     if v_validated = v_n then
       return jsonb_build_object('ok',false,'code','CONFLICT_STATE','message','Cartera ya validada. Use la misma Idempotency-Key para replay.');
@@ -83,7 +83,7 @@ begin
     or exists (select 1 from jsonb_array_elements_text(factores_mejora) f where f not in ('F1','F2','F3','F4','F5','F6'))
     or (select count(*) from jsonb_array_elements_text(factores_mejora)) <> (select count(distinct f) from jsonb_array_elements_text(factores_mejora) f)
     or prioridad not in ('alta','media','baja') or not verificado_v3
-    or (ahorro_m3_anio is not null and ahorro_m3_anio<0) or (capex is not null and capex<0) or (retorno_simple is not null and retorno_simple<0));
+    or (ahorro_m3_anio is not null and ahorro_m3_anio<0) or (capex is not null and capex<0) or (opex is not null and opex<0) or (retorno_simple is not null and retorno_simple<0));
   if v_bad > 0 then return jsonb_build_object('ok',false,'code','VALIDATION_ALTERNATIVAS','message','Alternativas incompletas.'); end if;
   perform set_config('app.alternatives_validation','1',true);
   update public.alternatives set validado_r4=true, validado_por=auth.uid(), validado_en=now() where diagnostic_id=p_diagnostic_id;
