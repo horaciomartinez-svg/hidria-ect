@@ -1,6 +1,6 @@
 -- F1-14 task-214 — pgTAP laboratorio/dictamen.
 begin;
-select plan(34);
+select plan(35);
 
 insert into public.organizations (id,name,org_type) values
   ('a7000000-0000-4000-8000-0000000000a1','Org LAB A','srhds'),
@@ -113,6 +113,7 @@ reset request.jwt.claims;
 set local role authenticated;
 set local request.jwt.claims='{"sub":"c7000000-0000-4000-8000-000000000001","organization_id":"a7000000-0000-4000-8000-0000000000a1","global_role":"coordinador_srhds"}';
 select throws_ok($sql$ delete from public.lab_results where sample_id='e7000000-0000-4000-8000-000000000001' $sql$,'42501',NULL,'append-only DELETE auth');
+select throws_ok($sql$ update public.samples set dictamen_manual='no_cumple' where id='e7000000-0000-4000-8000-000000000001' $sql$,'42501',NULL,'samples.dictamen guard auth 42501');
 reset role;
 reset request.jwt.claims;
 
