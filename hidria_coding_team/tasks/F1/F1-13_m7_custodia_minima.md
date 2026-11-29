@@ -3,7 +3,7 @@ id: F1-13
 fase: F1
 titulo: M7 mínimo — muestras y 3 transferencias de custodia (captura)
 owner: dev-frontend-pwa
-estado: pendiente
+estado: hecha
 prioridad: P0
 deps: [F1-04]
 write_scope: ["app/**", "reports/F1/F1-13_*"]

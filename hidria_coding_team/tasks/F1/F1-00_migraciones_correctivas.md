@@ -3,7 +3,7 @@ id: F1-00
 fase: F1
 titulo: Migraciones correctivas y grants DML de PostgREST
 owner: arquitecto-bd
-estado: pendiente
+estado: hecha
 prioridad: P0
 deps: [F0-12]
 write_scope: ["supabase/migrations/**", "supabase/tests/**", "reports/F1/F1-00_*"]

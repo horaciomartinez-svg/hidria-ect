@@ -3,7 +3,7 @@ id: F1-18
 fase: F1
 titulo: Sincronización documental (docs/07 §3, docs/01, docs/02, docs/04 §2.3/TD-4, docs/05 API-04/BHE-05)
 owner: lead (creador) + arquitecto-bd (revisor y supervisor como aprobadores)
-estado: pendiente
+estado: hecha
 prioridad: P1
 deps: [F1-00]
 write_scope: ["docs/**", "supabase/tests/**", "reports/F1/F1-18_*"]

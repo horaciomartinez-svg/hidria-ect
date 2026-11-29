@@ -298,7 +298,7 @@ Vista `v_ivoh_score`: IVOH = Σ peso×puntaje (1 decimal), semáforo (`<5 rojo �
 ## 4.9 Cartera y Plan de Acción (M9)
 `alternatives`: `jerarquia` smallint CHECK 1–5 (Reducir…Repensar), `descripcion`, `factores_mejora` jsonb (F1–F6, sin duplicados), `ahorro_m3_anio`, `ahorro_financiero`, `capex`, `opex`, `retorno_simple`, `prioridad` CHECK (`alta · media · baja`), `verificado_v3` bool, `validado_r4` bool, `validado_por` FK profiles, `validado_en` timestamptz. **Reglas:** CRUD solo `coordinador|equipo` y solo en borrador; validación R4 **solo coordinador** vía `fn_validate_alternatives_r4`; cartera validada inmutable (42501); DELETE solo borrador; `p9_alternativas` = ≥1 alternativa y **todas** `validado_r4`.
 `action_plans` + `action_plan_items`: objetivo; acción, responsable, `fecha_inicio/fin` (vista Gantt), `indicador_verificacion`, `estado`; `firmado` bool + `signature_flow_id`.
-`completeness_items` (config, 10 renglones sembrados) y vista `v_diagnostic_completeness`: un booleano por prerrequisito; `reporte_emitible = AND de todos` — el gate del generador del reporte (M9).
+`completeness_items` (config, 10 renglones sembrados) y vista `v_diagnostic_completeness`: un booleano por prerrequisito (`p1…p10`); **`reporte_emitible` no se expone en la vista**, se calcula en `fn_completeness(diagnostic_id)`/`fn_reporte_emitible` como AND de los 10 — gate del generador del reporte (M9).
 
 ## 4.10 Bitácora (M10)
 `logbook_templates`: clave (V1..R5), semana, tipo, titulo, duración, `objetivo`, `asistentes_requeridos`, `agenda_items` jsonb, `evidence_items` jsonb — la semilla trae las 8 fichas con sus agendas y checklists oficiales.
@@ -312,8 +312,8 @@ Vista `v_ivoh_score`: IVOH = Σ peso×puntaje (1 decimal), semáforo (`<5 rojo �
 | fecha / horario_inicio / horario_fin | | cierre ≤ fecha+24 h (validado en app y job) |
 | modalidad | CHECK `presencial · virtual · mixta` | |
 | lugar | text | |
-| estado | CHECK `abierta · cerrada` | cerrada = inmutable |
-| cerrada_en / cerrada_razon | timestamptz / text | si >24 h exige razón |
+| estado | CHECK `abierta · en_revision · cerrada` | cerrada = inmutable; `en_revision` permite correcciones |
+| cerrada_en / cerrada_razon | timestamptz / text | si >24 h exige razón (`cierre_tardio=true`) |
 | version | int | default 1 |
 Hijas 1:1 o 1:N: `logbook_participants` (nombre, cargo, institución, contacto, firma_ts), `logbook_agenda` (no, actividad — precargada del template —, responsable, resultado, estado `realizado/modificado/no_realizado`), `logbook_findings` (texto, tema, links jsonb a activos/CAT/flujos/factores), `logbook_agreements` (compromiso, responsable, fecha, seguimiento, cerrado), `logbook_evidence` (item del template, document_id/folio obligatorio), `logbook_change_log` (versión, descripción, responsable, prev jsonb).
 `photo_log`: folio auto `{clave}-{nn}` (+ `· USO-01` cuando documenta un activo), document_id, geo, descripción.
@@ -330,11 +330,18 @@ Hijas 1:1 o 1:N: `logbook_participants` (nombre, cargo, institución, contacto, 
 | companies, diagnostics | `my_diagnostic_role(diag)` not null, o agregado SRHDS (admin/coord); **invitado sin membresía: 0** | coordinador/equipo/empresa según módulo |
 | cat_responses, document_checklist_items | miembros del diagnóstico | `empresa` y `equipo`/`coordinador` (empresa solo sus aportaciones) |
 | iih_assets, balance_flows, logbook_* | miembros del diagnóstico | `equipo`/`coordinador` (empresa solo valida en R3/R4/R5 por flujo de firma) |
-| samples, custody_transfers, lab_results, ivoh_evaluations, alternatives | miembros del diagnóstico | `equipo`/`coordinador` |
+| samples, custody_transfers, ivoh_evaluations, alternatives | miembros del diagnóstico | `equipo`/`coordinador` (alternativas solo en borrador) |
+| lab_results | miembros del diagnóstico | **solo SELECT**; escritura exclusiva por RPC `fn_register_lab_results` (service_role/EF-10); append-only |
 | ivoh_index_versions, catálogos, templates | autenticados | admin institucional |
 | quiz_attempts | propio usuario + SRHDS (agregado) | propio usuario |
 | audit_log | append-only vía trigger; SELECT admin/SRHDS | sin UPDATE/DELETE (revocado) |
 | documents (metadatos) | según exposure_level y membresía; **invitado solo con membresía** | miembros del diagnóstico; bytes solo vía R2 prefirmado |
+
+`api_idempotency`: `(user_id, endpoint, key)` PK; `request_hash`, `status_code`, `response_body`, `response_ref`, `completed_at` — replay idempotente de EF/RPC; hash distinto ⇒ `CONFLICT_STATE`.
+`report_emissions`: documento/folio emitido por `fn_emit_report` (diagnóstico, `reporte_document_id`, folio `-R1`, matriz 10/10, emisor, `emitido_en`) — historial de emisiones.
+
+### Realtime (M-05)
+`supabase_realtime` publica `notifications`, `diagnostics`, `document_checklist_items`, `samples`, `logbook_entries`. `realtime.messages` tiene RLS y policies SELECT a `authenticated`: `hidria_rt_diagnostic_read` (`is_diagnostic_member`), `hidria_rt_org_read` (`is_tenant_member`) y `hidria_rt_user_read` (`auth.uid()`), solo `broadcast` privado. El cliente usa canales privados `diagnostic:{id}`, `org:{id}`, `user:{id}` con `private:true` y `setAuth`; Postgres sigue siendo la única verdad.
 
 > **Nota F1-18 / task-59+66 (restricción por columna en `diagnostics`):** el INSERT se
 > limita a `coordinador_srhds`/`equipo` (empresa retirada hasta M2 por ownership); el

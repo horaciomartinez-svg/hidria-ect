@@ -3,7 +3,7 @@ id: F1-01
 fase: F1
 titulo: Auth con custom claims, roles y perfiles
 owner: arquitecto-bd + dev-edge-functions
-estado: pendiente
+estado: hecha
 prioridad: P0
 deps: [F0-12]
 write_scope: ["supabase/migrations/**", "supabase/functions/_shared/**", "app/src/lib/auth/**", "reports/F1/F1-01_*"]

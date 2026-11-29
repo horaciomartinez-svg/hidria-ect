@@ -3,7 +3,7 @@ id: F1-17
 fase: F1
 titulo: Realtime — canales diagnostic/org/user (RT-01/02)
 owner: dev-frontend-pwa + arquitecto-bd
-estado: pendiente
+estado: hecha
 prioridad: P0
 deps: [F1-04]
 write_scope: ["app/**", "supabase/migrations/**", "reports/F1/F1-17_*"]

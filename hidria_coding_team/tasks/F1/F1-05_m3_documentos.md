@@ -3,7 +3,7 @@ id: F1-05
 fase: F1
 titulo: M3 — Documentos y EF-08 (URL prefirmada + registro)
 owner: dev-edge-functions + dev-frontend-pwa
-estado: pendiente
+estado: hecha
 prioridad: P0
 deps: [F1-04]
 write_scope: ["supabase/functions/ef-08-*/**", "app/**", "reports/F1/F1-05_*"]

@@ -68,13 +68,16 @@ Herramientas: **pgTAP** (SQL), **Vitest + React Testing Library** (unidad), **Pl
 | Envío/validación CAT completo (EF-04) | CAT-01…CAT-03 |
 | Cadena de custodia 3/3 antes del dictamen (TD-5, trigger `trg_custody_gate`) | CUS-01…CUS-04 |
 | IVOH requiere BHE validado; pesos inmutables (triggers, TD-6) | IVOH-02, IVOH-05 |
-| Matriz 10/10 del Reporte (TD-4, `v_diagnostic_completeness`) | RPT-01…RPT-03 |
+| Matriz 10/10 del Reporte (TD-4, `fn_completeness`/`fn_reporte_emitible`) | RPT-01…RPT-03 |
+| Custodia 3/3 y laboratorio (F1-13/F1-14) | CUS-01…CUS-09, LAB-01…LAB-04 |
+| Cartera de alternativas validada R4 (F1-15) | ALT-01…ALT-04 |
+| Documentos R2 presign/register (EF-08) | DOC-01…DOC-06, API-03 |
 | Cierre de bitácora: firmas, agenda, evidencia, regla 24 h (TD-8, EF-02) | LB-01…LB-05 |
 | Folios BIT/USO/foto; bitácora cerrada inmutable; auditoría encadenada | LB-06…LB-08, SEC-06 |
 | RLS multi-tenant y por rol de diagnóstico | SEC-01…SEC-05 |
 | Idempotencia (`Idempotency-Key`) | API-00 |
 | Sincronización offline (cola Dexie, LWW por campos, gates no offline) | OFF-01…OFF-04 |
-| Realtime (canales y payloads) | RT-01, RT-02 |
+| Realtime (canales privados y payloads) | RT-01, RT-02, RT-03 |
 | Importador XLSX (estructura oficial) | XLS-01, XLS-02 (BHE), XLS-03, XLS-04 (IIH) |
 | Examen del aula: calificación server-side, ≥ 80 %, badge OB3 (TD-7) | AUL-01…AUL-03 |
 | Reprogramación de hito con semáforo (EF-12, TD-1 nota) | PG-12 |
@@ -231,6 +234,7 @@ Una suite automatizada por EF con la matriz: **(rol válido, happy path) · (rol
 | RT-01 | Dos clientes suscritos a `diagnostic:{id}` | EF-01 en otro cliente | Cliente suscripto recibe `phase_changed` con el payload del §7 del doc 04 y refresca el Kanban |
 | RT-02 | Cliente sin membresía en el diagnóstico | Intentar suscripción | Rechazada (RLS de Realtime); sin fuga de eventos |
 | RT-03 | Broadcast HTTP de EF a canal privado | Enviar sin `private:true` vs con `private:true` | Sin el flag: 202 sin entrega; con flag: cliente suscripto recibe el evento. Verificado en staging F1-17 |
+| RT-04 | Observador/invitado en `org`/`diagnostic` | Suscripción a canal de su tenant diagnóstico | Observador miembro recibe; invitado sin membresía no recibe (fail-closed). Alcance documentado en docs/04 §7 |
 
 ## 4.6 Importador XLSX (XLS)
 
@@ -334,3 +338,17 @@ Reglas de datos: nada de datos reales del Programa en `local`/`staging`; en `pil
 ---
 
 *Fin del plan. Toda referencia de reglas apunta a `04-Contratos-API-y-Tablas-de-Decision-HIDRIA-MD-OHI.md` y al DDL; ante discrepancia manda el DDL y este plan se actualiza.*
+
+---
+
+## 10. Estado de ejecución F1-18 (Gate G1)
+
+| Suite | Evidencia |
+|---|---|
+| pgTAP | 25 archivos `010`–`210`, **818** aserciones (pgTAP en CI 7/7) |
+| Deno (`_shared` + EFs) | **285** tests |
+| Vitest UI | **9** tests (`npm run test:unit`) |
+| Playwright E2E | **117 passed + 6 skipped** |
+| Staging | F1-16 JWKS/EF-08/R2/EF-07 10/10; F1-17 RT-01/02/03 — `reports/qa/F1-16_e2e_real.md`, `reports/qa/F1-17_realtime_staging.md` |
+
+Los IDs sin fila individual en la matriz R-01…R-31 se mapean en `qa/trazabilidad.md` §F1-18.

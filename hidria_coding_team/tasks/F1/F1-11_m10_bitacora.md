@@ -3,7 +3,7 @@ id: F1-11
 fase: F1
 titulo: M10 — Bitácora y EF-02 (cierre ≤ 24 h)
 owner: dev-edge-functions + dev-frontend-pwa
-estado: pendiente
+estado: hecha
 prioridad: P0
 deps: [F1-04]
 write_scope: ["supabase/functions/ef-02-*/**", "app/**", "reports/F1/F1-11_*"]

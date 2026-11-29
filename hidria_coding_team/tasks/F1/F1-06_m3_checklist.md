@@ -3,7 +3,7 @@ id: F1-06
 fase: F1
 titulo: M3 — Checklist documental y EF-03
 owner: dev-edge-functions + dev-frontend-pwa
-estado: pendiente
+estado: hecha
 prioridad: P0
 deps: [F1-05]
 write_scope: ["supabase/functions/ef-03-*/**", "app/**", "reports/F1/F1-06_*"]

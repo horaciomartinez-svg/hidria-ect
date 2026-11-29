@@ -3,7 +3,7 @@ id: F1-02
 fase: F1
 titulo: Shell PWA — router, layout, sesión, tema
 owner: dev-frontend-pwa
-estado: pendiente
+estado: hecha
 prioridad: P0
 deps: [F1-01]
 write_scope: ["app/**", "reports/F1/F1-02_*"]

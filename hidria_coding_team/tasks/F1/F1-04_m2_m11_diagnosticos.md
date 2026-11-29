@@ -3,7 +3,7 @@ id: F1-04
 fase: F1
 titulo: M2/M11 — Diagnósticos, gates de fase y Kanban (EF-01)
 owner: dev-edge-functions + dev-frontend-pwa
-estado: pendiente
+estado: hecha
 prioridad: P0
 deps: [F1-03]
 write_scope: ["supabase/functions/ef-01-*/**", "app/**", "reports/F1/F1-04_*"]

@@ -3,7 +3,7 @@ id: F1-16
 fase: F1
 titulo: Deploy a staging (Pages + Supabase + R2) y verificación
 owner: devops-github-cloudflare + qa-tester
-estado: pendiente
+estado: hecha
 prioridad: P1
 deps: [F1-12]
 write_scope: [".github/workflows/**", "infra/**", "reports/deploy/**", "reports/qa/F1-16_*"]
