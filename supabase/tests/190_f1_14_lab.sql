@@ -41,7 +41,7 @@ set local request.jwt.claims='{}';
 select is((public.fn_register_lab_results('c7000000-0000-4000-8000-000000000001','e7000000-0000-4000-8000-000000000002','[{"param_code":"DQO","valor":10,"unidad":"mg/L","dictamen":true}]'))->>'code','GATE_CUSTODIA','gate 2/3');
 select is((public.fn_register_lab_results('c7000000-0000-4000-8000-000000000001','e7000000-0000-4000-8000-000000000001','[{"param_code":"SST","valor":10,"unidad":"mg/L","dictamen":true}]'))->>'code','VALIDATION_RESULTADOS','params no solicitados');
 select is((public.fn_register_lab_results('c7000000-0000-4000-8000-000000000001','e7000000-0000-4000-8000-000000000001','[{"param_code":"DQO","valor":10,"unidad":"","dictamen":true}]'))->>'code','VALIDATION_RESULTADOS','unidad vacía');
-select is((public.fn_register_lab_results('c7000000-0000-4000-8000-000000000001','e7000000-0000-4000-8000-000000000001','[{"param_code":"DQO","valor":10,"unidad":"mg/L","dictamen":true}]',null,null,'h1'))->>'ok','true','dictamen OK');
+select is((public.fn_register_lab_results('c7000000-0000-4000-8000-000000000001','e7000000-0000-4000-8000-000000000001','[{"param_code":"DQO","valor":10,"unidad":"mg/L","dictamen":true}]',null,'h1','h1'))->>'ok','true','dictamen OK');
 select is((select estado from public.samples where id='e7000000-0000-4000-8000-000000000001'),'resultados_recibidos','estado resultados');
 select is((select dictamen_manual from public.samples where id='e7000000-0000-4000-8000-000000000001'),'cumple','dictamen cumple');
 select is((select count(*) from public.lab_results where sample_id='e7000000-0000-4000-8000-000000000001'),1::bigint,'lab row');

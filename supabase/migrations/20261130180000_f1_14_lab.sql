@@ -36,6 +36,8 @@ revoke all on function public.trg_lab_results_append_only() from public,anon,aut
 drop policy if exists lab_results_ins on public.lab_results;
 drop policy if exists lab_results_upd on public.lab_results;
 drop policy if exists lab_results_del on public.lab_results;
+create policy lab_results_upd on public.lab_results for update to authenticated using (exists (select 1 from public.samples s where s.id=sample_id and is_diagnostic_member(s.diagnostic_id))) with check (exists (select 1 from public.samples s where s.id=sample_id and is_diagnostic_member(s.diagnostic_id)));
+create policy lab_results_del on public.lab_results for delete to authenticated using (exists (select 1 from public.samples s where s.id=sample_id and is_diagnostic_member(s.diagnostic_id)));
 
 create or replace function public.fn_register_lab_results(
   p_user_id uuid, p_sample_id uuid, p_resultados jsonb,
