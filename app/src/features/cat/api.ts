@@ -224,13 +224,14 @@ export async function saveCatAnswer(input: {
   diagnosticId: string;
   itemId: string;
   answer: AnswerState;
-  exists?: boolean;
+  /** UUID idempotente de la cola offline; viaja como Idempotency-Key. */
+  clientOpId?: string;
 }): Promise<CatResponse> {
   const db = client();
   const payload = answerPayload(input.answer);
   // Upsert idempotente por PK (diagnostic_id,item_id): un replay no duplica
-  // aunque `exists` esté desactualizado (P2-03/B1/B6).
-  const { data, error } = await db
+  // aunque el estado local esté desactualizado (P2-03/B1/B6).
+  let query = db
     .from('cat_responses')
     .upsert(
       {
@@ -239,11 +240,31 @@ export async function saveCatAnswer(input: {
         ...payload,
       },
       { onConflict: 'diagnostic_id,item_id' },
-    )
+    );
+  if (input.clientOpId) {
+    query = query.setHeader('Idempotency-Key', input.clientOpId);
+  }
+  const { data, error } = await query
     .select('item_id, valor, no_se, na, document_id, updated_at')
     .single();
   if (error) throw postgresError(error);
   return data as unknown as CatResponse;
+}
+
+/** Lectura puntual para LWW al sincronizar una respuesta en cola. */
+export async function fetchCatResponse(
+  diagnosticId: string,
+  itemId: string,
+): Promise<CatResponse | null> {
+  const db = client();
+  const { data, error } = await db
+    .from('cat_responses')
+    .select('item_id, valor, no_se, na, document_id, updated_at')
+    .eq('diagnostic_id', diagnosticId)
+    .eq('item_id', itemId)
+    .maybeSingle();
+  if (error) throw postgresError(error);
+  return (data as unknown as CatResponse | null) ?? null;
 }
 
 /* ------------------------------------------------------------------------- */

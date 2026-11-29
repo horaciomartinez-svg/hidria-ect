@@ -1,6 +1,5 @@
 import { useOnline } from '../lib/online';
 import { useOfflineSync } from '../lib/offline/useOfflineSync';
-import { clearOfflineData } from '../lib/offline/db';
 
 /**
  * Estado de sincronización offline (F1-02).
@@ -11,7 +10,7 @@ import { clearOfflineData } from '../lib/offline/db';
  */
 export function SincronizacionPage() {
   const online = useOnline();
-  const { counts, syncing, flush } = useOfflineSync(online);
+  const { counts, conflicts, syncing, flush, retryDead, clearLocal } = useOfflineSync(online);
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -68,12 +67,23 @@ export function SincronizacionPage() {
             className="mt-1 text-sm font-semibold text-slate-800"
             data-testid="offline-lww-status"
           >
-            LWW por campo activo
+            {conflicts > 0 ? `LWW por campo · ${conflicts} conflicto(s)` : 'LWW por campo activo'}
           </dd>
           <dd className="mt-1 text-[11px] text-slate-500">
             Cada campo conserva su marca de tiempo; gana el mayor y un empate se marca como
-            conflicto visible. Nunca se pisa en silencio.
+            conflicto visible. Nunca se pisa en silencio. Los conflictos quedan como dead-letter
+            y requieren reintento manual.
           </dd>
+          {counts.error > 0 && (
+            <button
+              type="button"
+              className="mt-2 block text-[11px] underline"
+              onClick={() => void retryDead()}
+              data-testid="offline-retry-dead"
+            >
+              Reintentar operaciones con error
+            </button>
+          )}
         </div>
       </dl>
 
@@ -81,7 +91,9 @@ export function SincronizacionPage() {
         type="button"
         className="mt-4 rounded-md border border-line px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
         onClick={() => {
-          void clearOfflineData().then(() => window.location.reload());
+          if (window.confirm('¿Borrar todos los borradores y la cola de este dispositivo?')) {
+            void clearLocal();
+          }
         }}
         data-testid="offline-clear"
       >

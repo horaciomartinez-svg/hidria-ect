@@ -25,7 +25,7 @@
 
 ## 3. LWW y gates
 
-- `app/src/lib/offline/lww.ts`: merge **por campo** con `FieldStamp{value,updatedAt}`; gana el
+- `app/src/lib/offline/lww.ts`: merge **por campo** integrado en el executor CAT: si el servidor es más nuevo y difiere, la op va a dead-letter `lww_conflict` (no se pisa). con `FieldStamp{value,updatedAt}`; gana el
   timestamp mayor; empate local determinista marcado como conflicto; nunca pisa en silencio.
 - `app/src/lib/offline/gates.ts`: lista dura EF-01…EF-07, EF-10, EF-12, R1–R4 y custodia;
   `gateBlockedOffline`/`canEnqueueOffline` impiden encolar/ejecutar gates sin conexión.
@@ -35,9 +35,17 @@
 
 | Suite | Resultado |
 |---|---|
-| Vitest | **19/19** (9 Realtime + 5 queue + 5 LWW/gates) |
+| Vitest | **25/25** (9 Realtime + 8 queue + 5 LWW/gates + 3 cat-queue con fake-indexeddb) |
 | Playwright | `p2-03-offline.spec.ts` **1 passed** (estado offline, cola, gates, sync disabled) |
 | `npm run typecheck` / `lint` / `build` | verdes |
+
+## 4.b Correcciones de revisión
+
+- IndexedDB **aislada por org/user**, purge al logout y botón “Borrar datos locales”; TTL 7 d (dead 14 d).
+- `saveCatAnswer` upsert por PK + `Idempotency-Key: client_op_id` cuando existe.
+- Coalesce por (diagnóstico, item) y **dead-letter** (`dead`, reintento manual UI; no se procesa en flush).
+- `useOfflineSync` sin bucle; lock multi-pestaña `navigator.locks` cuando está disponible.
+- `enqueue` valida gates (`operation`), executor integra LWW.
 
 ## 5. Limitaciones / follow-ups
 

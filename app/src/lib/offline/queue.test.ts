@@ -94,6 +94,57 @@ describe('OfflineQueue (P2-03)', () => {
     expect(store.ops.get('z')?.status).toBe('dead');
   });
 
+  it('dead-letter no se reejecuta en flush posteriores; reintento manual', async () => {
+    let now = 1_000;
+    let calls = 0;
+    const { queue, store } = setup(async () => {
+      calls += 1;
+      throw new Error('down');
+    }, () => now);
+    await queue.enqueue({ clientOpId: 'dead-1', entity: 'cat_answer', payload: {} });
+    for (let i = 0; i < 3; i += 1) {
+      now += 60_000;
+      await queue.flush();
+    }
+    expect(store.ops.get('dead-1')?.status).toBe('dead');
+    const callsAfterDead = calls;
+    await queue.flush();
+    expect(calls).toBe(callsAfterDead);
+    expect(await queue.retryDead()).toBe(1);
+    expect(store.ops.get('dead-1')?.status).toBe('pending');
+    now += 1;
+    await queue.flush();
+    expect(calls).toBeGreaterThan(callsAfterDead);
+  });
+
+  it('coalesce respuestas CAT por (diagnosticId,itemId) conservando la última', async () => {
+    const { queue, store } = setup(async () => {});
+    const first = await queue.enqueue({
+      clientOpId: 'first',
+      entity: 'cat_answer',
+      payload: { diagnosticId: 'd1', itemId: 'i1', answer: { valor: 'A' } },
+    });
+    const second = await queue.enqueue({
+      clientOpId: 'second',
+      entity: 'cat_answer',
+      payload: { diagnosticId: 'd1', itemId: 'i1', answer: { valor: 'B' } },
+    });
+    expect(second.clientOpId).toBe(first.clientOpId);
+    expect(store.ops.size).toBe(1);
+    expect(store.ops.get('first')?.payload.answer).toEqual({ valor: 'B' });
+  });
+
+  it('rechaza gate no encolable', async () => {
+    const { queue } = setup(async () => {});
+    await expect(
+      queue.enqueue({
+        clientOpId: 'gate-1',
+        entity: 'cat_answer',
+        payload: { operation: 'EF-04 cat/submit' },
+      }),
+    ).rejects.toThrow('gate_no_encolable');
+  });
+
   it('rechaza client_op_id vacío', async () => {
     const { queue } = setup(async () => {});
     await expect(

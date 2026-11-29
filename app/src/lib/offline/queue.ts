@@ -71,13 +71,16 @@ export class OfflineQueue {
         op.status !== 'dead'
       );
       if (sameItem !== undefined) {
-        await this.store.put({
+        const updated: QueuedOp = {
           ...sameItem,
           payload: input.payload,
           status: 'pending',
+          attempts: 0,
+          lastError: undefined,
           nextAttemptAt: this.now(),
-        });
-        return sameItem;
+        };
+        await this.store.put(updated);
+        return updated;
       }
     }
     const now = this.now();
@@ -102,7 +105,7 @@ export class OfflineQueue {
     try {
       const now = this.now();
       const ready = (await this.store.list())
-        .filter((op) => op.nextAttemptAt <= now)
+        .filter((op) => op.status !== 'dead' && op.nextAttemptAt <= now)
         .sort((a, b) => a.createdAt - b.createdAt);
       for (const op of ready) {
         try {
@@ -110,7 +113,19 @@ export class OfflineQueue {
           await this.store.delete(op.clientOpId);
           synced += 1;
         } catch (error) {
+          const message = error instanceof Error ? error.message : 'sync_error';
           const attempts = op.attempts + 1;
+          // Conflicto LWW: no reintentar contra un servidor más nuevo; dead-letter visible.
+          if (message.includes('lww_conflict')) {
+            await this.store.put({
+              ...op,
+              attempts,
+              nextAttemptAt: 0,
+              status: 'dead',
+              lastError: 'lww_conflict',
+            });
+            continue;
+          }
           const delay = Math.min(
             this.baseDelayMs * Math.pow(2, attempts - 1),
             this.maxDelayMs,
@@ -131,7 +146,7 @@ export class OfflineQueue {
             attempts,
             nextAttemptAt: this.now() + delay,
             status: 'error',
-            lastError: error instanceof Error ? error.message : 'sync_error',
+            lastError: message,
           });
         }
       }
@@ -139,6 +154,22 @@ export class OfflineQueue {
     } finally {
       this.flushing = false;
     }
+  }
+
+  /** Devuelve las dead-letter a pendiente para reintento manual (no automático). */
+  async retryDead(): Promise<number> {
+    const ops = await this.store.list();
+    const dead = ops.filter((op) => op.status === 'dead');
+    for (const op of dead) {
+      await this.store.put({
+        ...op,
+        attempts: 0,
+        nextAttemptAt: this.now(),
+        status: 'pending',
+        lastError: undefined,
+      });
+    }
+    return dead.length;
   }
 
   async counts(): Promise<QueueCounts> {
