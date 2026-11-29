@@ -20,7 +20,7 @@ insert into public.companies (id,organization_id,razon_social,nombre_planta,giro
 insert into public.diagnostics (id,organization_id,company_id,tipo,fecha_inicio,fecha_fin,fase_actual,index_version_id) values
   ('d0000000-0000-4000-8000-000000000001','a0000000-0000-4000-8000-0000000000a1','b0000000-0000-4000-8000-000000000001','inicial','2026-01-01','2026-02-12',4,'00000000-0000-4000-8000-0000000000a1'),
   ('d0000000-0000-4000-8000-000000000002','a0000000-0000-4000-8000-0000000000a1','b0000000-0000-4000-8000-000000000001','inicial','2026-01-01','2026-02-12',4,'00000000-0000-4000-8000-0000000000a1'),
-  ('d0000000-0000-4000-8000-000000000003','a0000000-0000-4000-8000-0000000000a1','b0000000-0000-4000-8000-000000000001','inicial','2026-01-01','2026-02-12',4,'00000000-0000-4000-8000-0000000000a1'),
+  ('d0000000-0000-4000-8000-000000000009','a0000000-0000-4000-8000-0000000000a1','b0000000-0000-4000-8000-000000000001','inicial','2026-01-01','2026-02-12',4,'00000000-0000-4000-8000-0000000000a1'),
   ('d0000000-0000-4000-8000-000000000004','a0000000-0000-4000-8000-0000000000a1','b0000000-0000-4000-8000-000000000001','inicial','2026-01-01','2026-02-12',4,'00000000-0000-4000-8000-0000000000a1');
 insert into public.project_members (diagnostic_id,user_id,organization_id,role) values
   ('d0000000-0000-4000-8000-000000000001','c0000000-0000-4000-8000-000000000001','a0000000-0000-4000-8000-0000000000a1','coordinador'),
@@ -45,7 +45,7 @@ insert into public.alternatives (id,diagnostic_id,jerarquia,descripcion,factores
 select is((select p9_alternativas from public.v_diagnostic_completeness where diagnostic_id='d0000000-0000-4000-8000-000000000001'),false,'p9 false borrador');
 select is((select p9_alternativas from public.v_diagnostic_completeness where diagnostic_id='d0000000-0000-4000-8000-000000000002'),false,'p9 false sin BHE');
 update public.alternatives set validado_r4=true, validado_en=now() where id='e0000000-0000-4000-8000-000000000006';
-select is((select p9_alternativas from public.v_diagnostic_completeness where diagnostic_id='d0000000-0000-4000-8000-000000000003'),false,'p9 parcial false');
+select is((select p9_alternativas from public.v_diagnostic_completeness where diagnostic_id='d0000000-0000-4000-8000-000000000009'),false,'p9 parcial false');
 insert into public.water_balances (id,organization_id,diagnostic_id,periodo_anio,mes_inicio,estado,version) values ('e0000000-0000-4000-8000-000000000011','a0000000-0000-4000-8000-0000000000a1','d0000000-0000-4000-8000-000000000004',2026,1,'validado_r3',1);
 
 set local role authenticated;
@@ -54,7 +54,7 @@ select is((public.fn_validate_alternatives_r4('d0000000-0000-4000-8000-000000000
 select is((select count(*) from public.alternatives where diagnostic_id='d0000000-0000-4000-8000-000000000001' and validado_r4),2::bigint,'todas validadas');
 select is((select p9_alternativas from public.v_diagnostic_completeness where diagnostic_id='d0000000-0000-4000-8000-000000000001'),true,'p9 true');
 select ok((select validado_por='c0000000-0000-4000-8000-000000000001' and validado_en is not null from public.alternatives where id='e0000000-0000-4000-8000-000000000003'),'validado_por/en');
-select is((public.fn_validate_alternatives_r4('d0000000-0000-4000-8000-000000000003'))->>'code','GATE_BHE_R3','gate BHE R3');
+select is((public.fn_validate_alternatives_r4('d0000000-0000-4000-8000-000000000009'))->>'code','GATE_BHE_R3','gate BHE R3');
 select is((public.fn_validate_alternatives_r4('d0000000-0000-4000-8000-000000000004'))->>'code','GATE_FICHA','gate ficha R4');
 select is((public.fn_validate_alternatives_r4('d0000000-0000-4000-8000-000000000001'))->>'code','CONFLICT_STATE','replay sin key 409');
 select throws_ok($sql$ update public.alternatives set descripcion='X' where id='e0000000-0000-4000-8000-000000000003' $sql$,'42501',NULL,'validada UPDATE 42501');
@@ -101,19 +101,19 @@ reset request.jwt.claims;
 
 -- QA: DELETE borrador, roles, p9 parcial, gates, replay.
 insert into public.diagnostics (id,organization_id,company_id,tipo,fecha_inicio,fecha_fin,fase_actual,index_version_id) values
-  ('d0000000-0000-4000-8000-000000000003','a0000000-0000-4000-8000-0000000000a1','b0000000-0000-4000-8000-000000000001','inicial','2026-01-01','2026-02-12',4,'00000000-0000-4000-8000-0000000000a1');
+  ('d0000000-0000-4000-8000-000000000009','a0000000-0000-4000-8000-0000000000a1','b0000000-0000-4000-8000-000000000001','inicial','2026-01-01','2026-02-12',4,'00000000-0000-4000-8000-0000000000a1');
 insert into public.project_members (diagnostic_id,user_id,organization_id,role) values
-  ('d0000000-0000-4000-8000-000000000003','c0000000-0000-4000-8000-000000000001','a0000000-0000-4000-8000-0000000000a1','coordinador'),
+  ('d0000000-0000-4000-8000-000000000009','c0000000-0000-4000-8000-000000000001','a0000000-0000-4000-8000-0000000000a1','coordinador'),
   ('d0000000-0000-4000-8000-000000000001','c0000000-0000-4000-8000-000000000003','a0000000-0000-4000-8000-0000000000a1','observador');
 insert into public.alternatives (id,diagnostic_id,jerarquia,descripcion,factores_mejora,prioridad,verificado_v3) values
-  ('e0000000-0000-4000-8000-000000000020','d0000000-0000-4000-8000-000000000003',1,'Borrador','["F1"]'::jsonb,'baja',true);
+  ('e0000000-0000-4000-8000-000000000020','d0000000-0000-4000-8000-000000000009',1,'Borrador','["F1"]'::jsonb,'baja',true);
 update public.alternatives set validado_r4=true where id='e0000000-0000-4000-8000-000000000005';
 select is((select p9_alternativas from public.v_diagnostic_completeness where diagnostic_id='d0000000-0000-4000-8000-000000000002'),false,'p9 parcial false');
 
 set local role authenticated;
 set local request.jwt.claims='{"sub":"c0000000-0000-4000-8000-000000000001","organization_id":"a0000000-0000-4000-8000-0000000000a1","global_role":"coordinador_srhds"}';
 select lives_ok($sql$ delete from public.alternatives where id='e0000000-0000-4000-8000-000000000020' $sql$,'DELETE borrador positivo');
-select is((public.fn_validate_alternatives_r4('d0000000-0000-4000-8000-000000000003'))->>'code','GATE_BHE_R3','gate BHE R3');
+select is((public.fn_validate_alternatives_r4('d0000000-0000-4000-8000-000000000009'))->>'code','GATE_BHE_R3','gate BHE R3');
 select is((public.fn_validate_alternatives_r4('d0000000-0000-4000-8000-000000000001','k1','h1'))->>'replayed','true','replay misma key');
 select is((public.fn_validate_alternatives_r4('d0000000-0000-4000-8000-000000000001','k1','otro'))->>'code','CONFLICT_STATE','replay hash distinto 409');
 select is((public.fn_validate_alternatives_r4('d0000000-0000-4000-8000-000000000001'))->>'code','CONFLICT_STATE','validada sin key 409');
