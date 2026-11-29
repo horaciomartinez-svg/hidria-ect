@@ -528,6 +528,8 @@ Canales por tenant y por diagnóstico (suscripción solo si `is_diagnostic_membe
 
 El cliente suscribe el Kanban a `org:{organization_id}` y cada expediente abierto a su `diagnostic:{id}`. El estado persistente siempre es Postgres; Realtime solo dispara relectura de las vistas.
 
+**Canales privados (F1-17):** el cliente usa `channel(topic, { config: { private: true } })` y `setAuth(access_token)` de la sesión. El broadcast HTTP de las EF (`/realtime/v1/api/broadcast`) debe enviar cada mensaje con `private: true`; sin ese campo el evento se acepta (202) pero **no se entrega** a canales privados. `user:{uid}` combina broadcast `notification` y `postgres_changes` INSERT filtrado por `user_id=eq.{uid}`, deduplicando por `notifications.id`. El cliente solo invalida/relee por PostgREST; nunca usa el payload como verdad ni escribe Dexie por un evento.
+
 ---
 
 # 8. Catálogo de códigos de error
