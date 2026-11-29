@@ -26,16 +26,51 @@ export function parseAllowedOrigins(value: string | undefined): string[] {
     .filter((origin) => origin.length > 0);
 }
 
-/** Cabeceras CORS para la petición (vacías si el origen no está permitido). */
+/**
+ * Cabeceras de seguridad comunes a **todas** las respuestas EF (P2-01/A5).
+ * No incluye CORS; `buildCorsHeaders` las combina sin sobrescribir `Access-Control-*`.
+ */
+export function buildSecurityHeaders(request: Request): Headers {
+  const headers = new Headers();
+  headers.set("cache-control", "no-store");
+  headers.set("x-content-type-options", "nosniff");
+  headers.set("referrer-policy", "no-referrer");
+  headers.set(
+    "permissions-policy",
+    "geolocation=(), camera=(), microphone=(), payment=()",
+  );
+  headers.set("cross-origin-resource-policy", "same-origin");
+  headers.set(
+    "content-security-policy",
+    "default-src 'none'; frame-ancestors 'none'",
+  );
+  headers.set("x-frame-options", "DENY");
+  let https = false;
+  try {
+    https = new URL(request.url).protocol === "https:";
+  } catch {
+    https = false;
+  }
+  if (https) {
+    headers.set(
+      "strict-transport-security",
+      "max-age=31536000; includeSubDomains",
+    );
+  }
+  return headers;
+}
+
+/** Cabeceras CORS para la petición (sin CORS si el origen no está permitido). */
 export function buildCorsHeaders(
   request: Request,
   config: CorsConfig,
 ): Headers {
-  const headers = new Headers();
+  const headers = buildSecurityHeaders(request);
+  // `Vary: Origin` también en denegados: la respuesta depende del origen.
+  headers.set("vary", "Origin");
   const origin = request.headers.get("origin");
   if (origin !== null && config.allowedOrigins.includes(origin)) {
     headers.set("access-control-allow-origin", origin);
-    headers.set("vary", "Origin");
     headers.set("access-control-allow-methods", ALLOWED_METHODS);
     headers.set("access-control-allow-headers", ALLOWED_REQUEST_HEADERS);
     headers.set("access-control-max-age", MAX_AGE_SECONDS);

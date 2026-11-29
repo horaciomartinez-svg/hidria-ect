@@ -196,6 +196,20 @@ Parametrizado por entorno (`ENV=staging|piloto`); **sin `CLOUDFLARE_ZONE` no se 
 - WAF per-IP **no sustituye** el límite por usuario y no cubre el tráfico directo a `<ref>.supabase.co`; solo es refuerzo del host proxied.
 - Rate limit per-IP solo confía en header de proxy si el peer está en `TRUSTED_PROXIES`; nunca `X-Forwarded-For`/`CF-Connecting-IP` crudo; retención/redacción de IP.
 
+## 5.8 Reconciliación de objetos R2 huérfanos (P2-01/B3)
+
+Job **dry-run** (no borra) y runbook operativo; nunca toca objetos `registered`/referenciados.
+
+1. Listar objetos del bucket (R2/S3 API, credenciales solo server-side):
+   `aws s3api list-objects-v2 --bucket hidria-reports --prefix "org/" --output json` (y `hidria-docs`).
+2. Exportar referencias vivas: `documents.r2_key`, `report_emissions.document_id`, `logbook_evidence.document_id`, `photo_log.document_id`, `diagnostics.reporte_document_id` (service_role).
+3. Transformar a `{objects:[{key,lastModified,sizeBytes}],referencedKeys:[...]}` y ejecutar:
+   `deno run --allow-env supabase/functions/scripts/r2_reconcile.ts < input.json`
+4. Revisar `candidates` (solo layout `org/{org}/diag/{diag}/{uuid}.ext`, >24 h y sin referencias). El job **no borra**.
+5. Borrado operativo **solo** tras revisión humana y auditoría `r2_delete` con hash de key; nunca de objetos referenciados. Repetir dry-run tras la limpieza.
+6. EF-08/evidencias: mismo criterio; si una operación falla tras el `PUT`, no se compensa automáticamente (B7) y el objeto queda como candidato para este job.
+
+
 # 6. Respaldo, recuperación y continuidad
 
 | Elemento | Estrategia | RPO | RTO |

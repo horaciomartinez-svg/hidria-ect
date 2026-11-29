@@ -893,6 +893,88 @@ export async function putObject(
   }
 }
 
+function isUuidLike(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+    .test(value);
+}
+
+/**
+ * Borra un objeto con SigV4 (solo server-side, P2-01/B1). Idempotente: 2xx/404 = OK.
+ * No loguea key/credenciales; error saneado; timeout corto y sin reintentos.
+ */
+export async function deleteObject(
+  config: R2Config,
+  key: string,
+  scope: { readonly organizationId: string; readonly diagnosticId: string },
+  fetchImpl: typeof fetch = fetch,
+  now: () => Date = () => new Date(),
+): Promise<"deleted" | "not_found"> {
+  const cleanKey = key.replace(/^\/+/, "");
+  if (
+    cleanKey.length === 0 || cleanKey.includes("..") ||
+    cleanKey.includes("//") || cleanKey.includes("\\") ||
+    // deno-lint-ignore no-control-regex
+    /[\u0000-\u001f\u007f]/.test(cleanKey)
+  ) {
+    throw new ApiError("INTERNAL_ERROR", "Clave de objeto no válida.");
+  }
+  // SEC-P2-01-10: la key debe pertenecer al layout org/{org}/diag/{diag}/{uuid}.ext
+  // y el bucket debe estar en la allowlist; nunca se borra una key arbitraria.
+  const keyMatch =
+    /^org\/([0-9a-f-]{36})\/diag\/([0-9a-f-]{36})\/([0-9a-f-]{36})\.[a-z0-9]{1,10}$/i
+      .exec(cleanKey);
+  const allowedBuckets = new Set(["hidria-docs", "hidria-reports"]);
+  if (
+    keyMatch === null || !allowedBuckets.has(config.bucket) ||
+    !isUuidLike(keyMatch[1]) || !isUuidLike(keyMatch[2]) ||
+    !isUuidLike(keyMatch[3])
+  ) {
+    throw new ApiError("INTERNAL_ERROR", "Clave de objeto no válida.");
+  }
+  if (
+    keyMatch[1].toLowerCase() !== scope.organizationId.toLowerCase() ||
+    keyMatch[2].toLowerCase() !== scope.diagnosticId.toLowerCase()
+  ) {
+    throw new ApiError("INTERNAL_ERROR", "Clave de objeto no válida.");
+  }
+  const { host, baseUrl } = resolveEndpoint(config);
+  const canonicalUri = canonicalUriFor(config, cleanKey);
+  const signed = await signAwsV4Headers({
+    method: "DELETE",
+    host,
+    canonicalUri,
+    region: config.region ?? "auto",
+    accessKeyId: config.accessKeyId,
+    secretAccessKey: config.secretAccessKey,
+    amzDate: toAmzDate(now()),
+  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5_000);
+  let response: Response;
+  try {
+    response = await fetchImpl(`${baseUrl}${canonicalUri}`, {
+      method: "DELETE",
+      headers: signed.headers,
+      signal: controller.signal,
+    });
+  } catch {
+    throw new ApiError(
+      "INTERNAL_ERROR",
+      "No se pudo compensar el objeto del reporte.",
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+  if (response.status === 404) return "not_found";
+  if (!response.ok) {
+    throw new ApiError(
+      "INTERNAL_ERROR",
+      "No se pudo compensar el objeto del reporte.",
+    );
+  }
+  return "deleted";
+}
+
 /**
  * URL GET prefirmada para descargar el reporte (TTL 900 s, sin exponer credenciales;
  * la URL contiene host/clave como cualquier URL prefirmada, no se devuelve `r2_key` aparte).

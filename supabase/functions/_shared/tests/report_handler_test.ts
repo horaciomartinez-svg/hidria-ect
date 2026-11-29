@@ -87,6 +87,7 @@ interface Recorded {
   notifications: Array<{ userId: string; kind: string }>;
   uploads: Array<{ key: string; bytes: Uint8Array; contentType: string }>;
   presigns: Array<{ key: string; ttl: number }>;
+  deletes: string[];
   broadcast: ReadonlyArray<RealtimeMessage>;
 }
 
@@ -99,6 +100,8 @@ interface FakeOptions {
   document?: Partial<ReportDocumentRow> | null;
   rpc?: RpcResult;
   verify?: "ok" | "missing" | "mismatch";
+  referenced?: boolean;
+  referencedSequence?: boolean[];
 }
 
 function makeDeps(options: FakeOptions = {}): {
@@ -110,6 +113,7 @@ function makeDeps(options: FakeOptions = {}): {
     notifications: [],
     uploads: [],
     presigns: [],
+    deletes: [],
     broadcast: [],
   };
   const state: ReportStateRow | null = options.state === null ? null : {
@@ -171,6 +175,18 @@ function makeDeps(options: FakeOptions = {}): {
     fetchReportState: () => Promise.resolve(state),
     fetchReportDocument: () => Promise.resolve(document),
     fetchReportSummary: () => Promise.resolve(SUMMARY),
+    isDocumentReferenced: (() => {
+      let calls = 0;
+      return () => {
+        const sequence = options.referencedSequence;
+        if (sequence !== undefined && sequence.length > 0) {
+          const value = sequence[Math.min(calls, sequence.length - 1)];
+          calls += 1;
+          return Promise.resolve(value);
+        }
+        return Promise.resolve(options.referenced ?? false);
+      };
+    })(),
     listMemberUserIds: () => Promise.resolve([USER_EQUIPO]),
     insertNotifications: (rows) => {
       recorded.notifications = rows.map((row) => ({
@@ -420,6 +436,41 @@ Deno.test("EF-07 emit 409: reporteEmitible AND exige todos los ok (m1)", async (
   assertEquals(response.status, 409);
   assertEquals(errorOf(payload).code, "GATE_REPORTE_INCOMPLETO");
   assertEquals(recorded.uploads.length, 0);
+});
+
+Deno.test("EF-07 P2-01: no compensa automáticamente tras HEAD/RPC fallidos (reconciliación B3)", async () => {
+  const missing = await call("emit-report", {}, { verify: "missing" });
+  assertEquals(missing.response.status, 422);
+  assertEquals(missing.recorded.deletes.length, 0);
+
+  const rpcFail = await call("emit-report", {}, {
+    rpc: { ok: false, code: "CONFLICT_STATE" },
+  });
+  assertEquals(rpcFail.response.status, 409);
+  assertEquals(rpcFail.recorded.deletes.length, 0);
+
+  const success = await call("emit-report", {}, {});
+  assertEquals(success.response.status, 200);
+  assertEquals(success.recorded.deletes.length, 0);
+});
+
+Deno.test("EF-07 P2-01: register concurrente gana entre check y delete ⇒ no borra", async () => {
+  const { response, recorded } = await call("emit-report", {}, {
+    verify: "missing",
+    // Primera relectura false; la segunda (justo antes del DELETE) ya ve la fila.
+    referencedSequence: [false, true],
+  });
+  assertEquals(response.status, 422);
+  assertEquals(recorded.deletes.length, 0);
+});
+
+Deno.test("EF-07 P2-01: no borra si documents/reporte_emissions ya referencia", async () => {
+  const { response, recorded } = await call("emit-report", {}, {
+    verify: "missing",
+    referenced: true,
+  });
+  assertEquals(response.status, 422);
+  assertEquals(recorded.deletes.length, 0);
 });
 
 Deno.test("EF-07: CORS preflight y ruta desconocida", async () => {

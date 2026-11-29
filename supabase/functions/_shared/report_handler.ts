@@ -82,6 +82,11 @@ export interface ReportClient {
     functionName: string,
     args: Record<string, unknown>,
   ) => Promise<T>;
+  /** P2-01/B2: true si ya existe documents/reporte_emissions para no borrar un objeto registrado. */
+  readonly isDocumentReferenced?: (
+    documentId: string,
+    r2Key: string,
+  ) => Promise<boolean>;
 }
 
 export interface ReportConfig {
@@ -380,68 +385,84 @@ export function createReportHandler(
       const pdf = (deps.buildPdf ?? buildReportPdf)(pdfInput);
       const checksum = await sha256HexBytes(pdf);
       const upload = deps.putObject ?? putObject;
-      await upload(
-        config.r2Reports,
-        r2Key,
-        pdf,
-        "application/pdf",
-      );
-      // SEC-PR83-02: verifica el objeto remoto (HEAD tamaño/MIME) y rehashea el contenido
-      // descargado antes de registrar el documento; si no coincide ⇒ 422, sin RPC/documents.
-      const head = await (deps.headObject ?? headObject)(
-        config.r2Reports,
-        r2Key,
-      );
-      if (
-        !head.exists || head.sizeBytes !== pdf.byteLength ||
-        (head.contentType !== null && head.contentType !== "application/pdf")
-      ) {
-        throw new ApiError(
-          "VALIDATION_FILE",
-          "El reporte no se verificó en el almacenamiento.",
-          { reason: "objeto_no_verificado" },
+      let uploaded = false;
+      let result: RpcResult;
+      try {
+        await upload(
+          config.r2Reports,
+          r2Key,
+          pdf,
+          "application/pdf",
         );
-      }
-      const downloaded = await (deps.download ?? downloadObject)(
-        config.r2Reports,
-        r2Key,
-        MAX_REPORT_BYTES,
-      );
-      if (
-        downloaded === null ||
-        downloaded.bytes.byteLength !== pdf.byteLength ||
-        await sha256HexBytes(downloaded.bytes) !== checksum
-      ) {
-        throw new ApiError(
-          "VALIDATION_FILE",
-          "El reporte no se verificó en el almacenamiento.",
-          { reason: "checksum_no_coincide" },
+        uploaded = true;
+        // SEC-PR83-02: verifica el objeto remoto (HEAD tamaño/MIME) y rehashea el contenido
+        // descargado antes de registrar el documento; si no coincide ⇒ 422, sin RPC/documents.
+        const head = await (deps.headObject ?? headObject)(
+          config.r2Reports,
+          r2Key,
         );
-      }
-      const requestHash = await sha256Hex(JSON.stringify({
-        endpoint,
-        diagnostic_id: diagnosticId,
-        document_id: documentId,
-        sha256: checksum,
-        folio,
-      }));
-      const result = await deps.client.callRpc<RpcResult>("fn_emit_report", {
-        p_user_id: context.userId,
-        p_diagnostic_id: diagnosticId,
-        p_document_id: documentId,
-        p_r2_key: r2Key,
-        p_sha256: checksum,
-        p_size_bytes: pdf.byteLength,
-        p_folio: folio,
-        p_idempotency_key: idempotencyKey,
-        p_request_hash: requestHash,
-      });
-      if (result.ok !== true) {
-        throw new ApiError(
-          typeof result.code === "string" ? result.code : "INTERNAL_ERROR",
-          typeof result.message === "string" ? result.message : undefined,
-          result.details ?? {},
+        if (
+          !head.exists || head.sizeBytes !== pdf.byteLength ||
+          (head.contentType !== null && head.contentType !== "application/pdf")
+        ) {
+          throw new ApiError(
+            "VALIDATION_FILE",
+            "El reporte no se verificó en el almacenamiento.",
+            { reason: "objeto_no_verificado" },
+          );
+        }
+        const downloaded = await (deps.download ?? downloadObject)(
+          config.r2Reports,
+          r2Key,
+          MAX_REPORT_BYTES,
         );
+        if (
+          downloaded === null ||
+          downloaded.bytes.byteLength !== pdf.byteLength ||
+          await sha256HexBytes(downloaded.bytes) !== checksum
+        ) {
+          throw new ApiError(
+            "VALIDATION_FILE",
+            "El reporte no se verificó en el almacenamiento.",
+            { reason: "checksum_no_coincide" },
+          );
+        }
+        const requestHash = await sha256Hex(JSON.stringify({
+          endpoint,
+          diagnostic_id: diagnosticId,
+          document_id: documentId,
+          sha256: checksum,
+          folio,
+        }));
+        result = await deps.client.callRpc<RpcResult>("fn_emit_report", {
+          p_user_id: context.userId,
+          p_diagnostic_id: diagnosticId,
+          p_document_id: documentId,
+          p_r2_key: r2Key,
+          p_sha256: checksum,
+          p_size_bytes: pdf.byteLength,
+          p_folio: folio,
+          p_idempotency_key: idempotencyKey,
+          p_request_hash: requestHash,
+        });
+        if (result.ok !== true) {
+          throw new ApiError(
+            typeof result.code === "string" ? result.code : "INTERNAL_ERROR",
+            typeof result.message === "string" ? result.message : undefined,
+            result.details ?? {},
+          );
+        }
+      } catch (error) {
+        // SEC-P2-01-11/12: sin condición atómica no se borra automáticamente.
+        // El huérfano queda para reconciliación dry-run (B3) y revisión humana.
+        if (uploaded) {
+          const keyHash = await sha256Hex(r2Key);
+          console.error(JSON.stringify({
+            event: "report_orphan",
+            r2_key_hash: keyHash,
+          }));
+        }
+        throw error;
       }
       const data = (result.data ?? {}) as Record<string, unknown>;
       // La RPC final (#82) devuelve `data.reporte`; se acepta `documento` por compatibilidad.
