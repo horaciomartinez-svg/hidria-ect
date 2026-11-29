@@ -50,6 +50,7 @@
 ## 5. Limitaciones / follow-ups
 
 - Los gates siguen validándose solo online (por diseño); no hay reintento de gates.
+- **Recorte B4 documentado:** el CAT no captura con el banco sin red; P2-03 cubre la cola de fallos de red al guardar y el banco offline completo queda para Fase 2/piloto.
 - El E2E no simula WebSocket ni un endpoint real de sincronización de CAT (se usan mocks);
   la cola/LWW se cubren con Vitest y la UI offline con Playwright.
 - Integración de captura offline en bitácora/evidencia y LWW contra servidor real quedan para
