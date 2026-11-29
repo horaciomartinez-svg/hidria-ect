@@ -16,7 +16,7 @@ import {
   guardEndpoint,
 } from "./auth.ts";
 import type { CorsConfig } from "./cors.ts";
-import { handlePreflight } from "./cors.ts";
+import { buildCorsHeaders, handlePreflight } from "./cors.ts";
 import type { RpcResult, ServiceClient } from "./db.ts";
 import { ApiError, errorResponse } from "./errors.ts";
 import { readJsonObject } from "./http.ts";
@@ -67,18 +67,7 @@ export interface ReprogramBody {
 }
 
 function buildCors(request: Request, config: ReprogramConfig): Headers {
-  const headers = new Headers();
-  const origin = request.headers.get("origin");
-  if (origin !== null && config.cors.allowedOrigins.includes(origin)) {
-    headers.set("access-control-allow-origin", origin);
-    headers.set("vary", "Origin");
-    headers.set("access-control-allow-methods", "POST, OPTIONS");
-    headers.set(
-      "access-control-allow-headers",
-      "authorization, content-type, idempotency-key",
-    );
-  }
-  return headers;
+  return buildCorsHeaders(request, config.cors);
 }
 
 function json(

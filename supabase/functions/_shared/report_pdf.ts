@@ -92,7 +92,8 @@ function ymd(iso: string): string {
   return iso.slice(0, 10);
 }
 
-function buildLines(input: ReportPdfInput): string[] {
+/** Líneas de texto del PDF (expuestas para pruebas de contadores/formato). */
+export function buildReportLines(input: ReportPdfInput): string[] {
   const summary = input.summary;
   const lines: string[] = [];
   const push = (text: string) => lines.push(text);
@@ -144,7 +145,7 @@ function buildLines(input: ReportPdfInput): string[] {
 
 /** Genera los bytes de un PDF 1.4 válido (Helvetica/WinAnsi, multipágina). */
 export function buildReportPdf(input: ReportPdfInput): Uint8Array {
-  const lines = buildLines(input);
+  const lines = buildReportLines(input);
   const pages: string[][] = [];
   for (let index = 0; index < lines.length; index += MAX_LINES_PER_PAGE) {
     pages.push(lines.slice(index, index + MAX_LINES_PER_PAGE));

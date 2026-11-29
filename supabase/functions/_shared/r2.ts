@@ -894,6 +894,63 @@ export async function putObject(
 }
 
 /**
+ * Borra un objeto con SigV4 (solo server-side, P2-01/B1). Idempotente: 2xx/404 = OK.
+ * No loguea key/credenciales; error saneado; timeout corto y sin reintentos.
+ */
+export async function deleteObject(
+  config: R2Config,
+  key: string,
+  fetchImpl: typeof fetch = fetch,
+  now: () => Date = () => new Date(),
+): Promise<"deleted" | "not_found"> {
+  const cleanKey = key.replace(/^\/+/, "");
+  if (
+    cleanKey.length === 0 || cleanKey.includes("..") ||
+    cleanKey.includes("//") || cleanKey.includes("\\") ||
+    // deno-lint-ignore no-control-regex
+    /[\u0000-\u001f\u007f]/.test(cleanKey)
+  ) {
+    throw new ApiError("INTERNAL_ERROR", "Clave de objeto no válida.");
+  }
+  const { host, baseUrl } = resolveEndpoint(config);
+  const canonicalUri = canonicalUriFor(config, cleanKey);
+  const signed = await signAwsV4Headers({
+    method: "DELETE",
+    host,
+    canonicalUri,
+    region: config.region ?? "auto",
+    accessKeyId: config.accessKeyId,
+    secretAccessKey: config.secretAccessKey,
+    amzDate: toAmzDate(now()),
+  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5_000);
+  let response: Response;
+  try {
+    response = await fetchImpl(`${baseUrl}${canonicalUri}`, {
+      method: "DELETE",
+      headers: signed.headers,
+      signal: controller.signal,
+    });
+  } catch {
+    throw new ApiError(
+      "INTERNAL_ERROR",
+      "No se pudo compensar el objeto del reporte.",
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+  if (response.status === 404) return "not_found";
+  if (!response.ok) {
+    throw new ApiError(
+      "INTERNAL_ERROR",
+      "No se pudo compensar el objeto del reporte.",
+    );
+  }
+  return "deleted";
+}
+
+/**
  * URL GET prefirmada para descargar el reporte (TTL 900 s, sin exponer credenciales;
  * la URL contiene host/clave como cualquier URL prefirmada, no se devuelve `r2_key` aparte).
  */

@@ -252,6 +252,11 @@ export interface ServiceClient {
   ): Promise<ReportDocumentRow | null>;
   /** F1-12: resumen de datos para el PDF del reporte. */
   fetchReportSummary?(diagnosticId: string): Promise<ReportSummaryData>;
+  /** P2-01: true si documents/report_emissions ya referencian el objeto (no compensar). */
+  isDocumentReferenced?(
+    documentId: string,
+    r2Key: string,
+  ): Promise<boolean>;
   /** F1-06b: usuarios de un rol del diagnóstico (notificación a empresa). */
   listRoleUserIds?(diagnosticId: string, role: string): Promise<string[]>;
   /** F1-07b: ítems del banco CAT A1-v1. */
@@ -829,6 +834,23 @@ export function createServiceClient(
     };
   };
 
+  const isDocumentReferenced = async (
+    documentId: string,
+    r2Key: string,
+  ): Promise<boolean> => {
+    const documents = await select<Record<string, unknown>>(
+      `/rest/v1/documents?or=(id.eq.${encodeURIComponent(documentId)},` +
+        `r2_key.eq.${encodeURIComponent(r2Key)})&select=id&limit=1`,
+    );
+    if (documents.length > 0) return true;
+    const emissions = await select<Record<string, unknown>>(
+      `/rest/v1/report_emissions?document_id=eq.${
+        encodeURIComponent(documentId)
+      }&select=id&limit=1`,
+    );
+    return emissions.length > 0;
+  };
+
   const fetchReportSummary = async (
     diagnosticId: string,
   ): Promise<ReportSummaryData> => {
@@ -1172,6 +1194,7 @@ export function createServiceClient(
     fetchReportState,
     fetchReportDocument,
     fetchReportSummary,
+    isDocumentReferenced,
     fetchLogbookEntryForEf02,
     listRoleUserIds,
     fetchCatItems,

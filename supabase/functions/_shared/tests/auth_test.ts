@@ -1167,7 +1167,13 @@ Deno.test("JWKS: ES256 válido devuelve claims", async () => {
   const claims = await verifyJwtWithJwks(
     token,
     "https://example.test/jwks.json",
-    () => Promise.resolve(new Response(JSON.stringify(jwks), { status: 200 })),
+    () =>
+      Promise.resolve(
+        new Response(JSON.stringify(jwks), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      ),
   );
   assertEquals(claims.sub, buildClaims().sub);
 });
@@ -1201,7 +1207,10 @@ Deno.test("JWKS: kid desconocido y firma inválida fallan cerrado", async () => 
       "https://example.test/jwks.json",
       () =>
         Promise.resolve(
-          new Response(JSON.stringify(wrongKid), { status: 200 }),
+          new Response(JSON.stringify(wrongKid), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          }),
         ),
     )
   );
@@ -1210,7 +1219,12 @@ Deno.test("JWKS: kid desconocido y firma inválida fallan cerrado", async () => 
       otherToken,
       "https://example.test/jwks2.json",
       () =>
-        Promise.resolve(new Response(JSON.stringify(jwks), { status: 200 })),
+        Promise.resolve(
+          new Response(JSON.stringify(jwks), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          }),
+        ),
     )
   );
 });

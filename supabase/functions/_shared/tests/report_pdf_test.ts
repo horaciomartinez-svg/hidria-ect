@@ -3,7 +3,11 @@
  */
 
 import { assert, assertEquals } from "./asserts.ts";
-import { buildReportPdf, type ReportPdfInput } from "../report_pdf.ts";
+import {
+  buildReportLines,
+  buildReportPdf,
+  type ReportPdfInput,
+} from "../report_pdf.ts";
 
 const MATRIX = Array.from({ length: 10 }, (_, index) => ({
   orden: index + 1,
@@ -95,4 +99,44 @@ Deno.test("PDF: hash reproducible (mismo input ⇒ mismos bytes)", () => {
       throw new Error("PDF no determinista");
     }
   }
+});
+
+Deno.test("PDF: resumen usa los contadores reales del diagnóstico", () => {
+  const lines = buildReportLines(input());
+  assert(
+    lines.includes(
+      "Muestras/custodia: 3 muestras · 1 con 3 firmas · 4 resultados de laboratorio",
+    ),
+  );
+  assert(lines.includes("IIH: 10/10 activos verificados"));
+  assert(lines.includes("Bitácoras cerradas: 8/8 · Alternativas validadas: 3"));
+  assert(lines.includes("BHE: validado_r3 · brecha anual: 7.2%"));
+});
+
+Deno.test("PDF: resumen sin datos no inventa cifras", () => {
+  const base = input();
+  const lines = buildReportLines({
+    ...base,
+    summary: {
+      ...base.summary,
+      iihTotal: 0,
+      iihVerificados: 0,
+      muestras: 0,
+      custodiaCompleta: 0,
+      resultadosLab: 0,
+      bitacorasCerradas: 0,
+      alternativasValidadas: 0,
+      brechaPct: null,
+      ivohTotal: null,
+      ivohSemaforo: null,
+    },
+  });
+  assert(lines.includes("IIH: 0/0 activos verificados"));
+  assert(
+    lines.includes(
+      "Muestras/custodia: 0 muestras · 0 con 3 firmas · 0 resultados de laboratorio",
+    ),
+  );
+  assert(lines.includes("BHE: validado_r3 · brecha anual: —"));
+  assert(lines.includes("IVOH: — (—)"));
 });

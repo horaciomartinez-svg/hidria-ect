@@ -121,8 +121,12 @@ export interface AuthenticateOptions {
   expectedIssuer?: string;
   /** Audiencias aceptadas; por defecto `["authenticated"]`. */
   audiences?: readonly string[];
-  /** Tolerancia de reloj en segundos; por defecto 30. */
+  /** Tolerancia de reloj en segundos; por defecto 30 (rango 0–120). */
   clockSkewSeconds?: number;
+  /** Reloj inyectable (ms) para claims/cache; por defecto `Date.now`. */
+  now?: () => number;
+  /** Antigüedad máxima de `iat`; default 3600 s, cap 86400. */
+  maxTokenAgeSeconds?: number;
   /**
    * Verificación opcional contra `profiles` (perfil inexistente o `organization_id` del
    * perfil distinto del claim ⇒ `401 AUTH_INVALID`, SEC-04). Devuelve `false` para negar.
@@ -296,11 +300,18 @@ function normalizeAudience(audience: SupabaseJwtClaims["aud"]): string[] {
   return [];
 }
 
+const DEFAULT_CLOCK_SKEW_SECONDS = 30;
+const MAX_CLOCK_SKEW_SECONDS = 120;
+const DEFAULT_MAX_TOKEN_AGE_SECONDS = 3600;
+const MAX_TOKEN_AGE_SECONDS = 24 * 60 * 60;
+
 function assertClaimTimes(
   claims: SupabaseJwtClaims,
   clockSkewSeconds: number,
+  nowMilliseconds: number,
+  maxTokenAgeSeconds: number,
 ): void {
-  const nowSeconds = Math.floor(Date.now() / 1000);
+  const nowSeconds = Math.floor(nowMilliseconds / 1000);
   if (
     typeof claims.exp !== "number" || claims.exp + clockSkewSeconds < nowSeconds
   ) {
@@ -315,8 +326,16 @@ function assertClaimTimes(
       throw authInvalid({ reason: "token_no_vigente_aun" });
     }
   }
-  if (claims.iat !== undefined && typeof claims.iat !== "number") {
-    throw authInvalid({ reason: "iat_invalido" });
+  if (claims.iat !== undefined) {
+    if (typeof claims.iat !== "number" || !Number.isFinite(claims.iat)) {
+      throw authInvalid({ reason: "iat_invalido" });
+    }
+    if (claims.iat - clockSkewSeconds > nowSeconds) {
+      throw authInvalid({ reason: "iat_futuro" });
+    }
+    if (nowSeconds - claims.iat > maxTokenAgeSeconds + clockSkewSeconds) {
+      throw authInvalid({ reason: "iat_viejo" });
+    }
   }
 }
 
@@ -395,16 +414,34 @@ interface JwksCacheEntry {
   keys: JwksKey[];
   expiresAt: number;
   inflight: Promise<JwksKey[]> | null;
+  negativeUntil: number;
+  failures: number;
+  lastSeen: number;
 }
 
 const JWKS_CACHE = new Map<string, JwksCacheEntry>();
 const JWKS_TTL_MS = 5 * 60 * 1000;
 const JWKS_TIMEOUT_MS = 5_000;
 const JWKS_MAX_KEYS = 20;
+const JWKS_MAX_ENTRIES = 32;
+const JWKS_MAX_BYTES = 64 * 1024;
+const JWKS_NEGATIVE_TTL_MS = 30_000;
+const JWKS_MAX_NEGATIVE_TTL_MS = 5 * 60_000;
+const JWKS_MAX_KID_LENGTH = 256;
+const JWKS_MAX_RSA_MODULUS_LENGTH = 4096;
+const JWKS_MAX_RSA_EXPONENT_LENGTH = 8;
 
 /** Reset de cache para pruebas. */
 export function resetJwksCacheForTests(): void {
   JWKS_CACHE.clear();
+}
+
+function evictJwksCacheIfNeeded(): void {
+  while (JWKS_CACHE.size >= JWKS_MAX_ENTRIES) {
+    const oldest = JWKS_CACHE.keys().next().value;
+    if (oldest === undefined) return;
+    JWKS_CACHE.delete(oldest);
+  }
 }
 
 function assertJwksUrl(raw: string, expectedOrigin?: string): void {
@@ -415,15 +452,29 @@ function assertJwksUrl(raw: string, expectedOrigin?: string): void {
     throw authInvalid({ reason: "jwks_url_invalida" });
   }
   const host = url.hostname.toLowerCase();
+  const ipv4Literal = /^\d{1,3}(\.\d{1,3}){3}$/.test(host);
+  const ipv6Literal = host.startsWith("[") || host.includes(":");
   const privateHost = host === "localhost" || host === "[::1]" ||
     host === "::1" || host.endsWith(".local") ||
     /^127\./.test(host) || /^10\./.test(host) ||
     /^192\.168\./.test(host) || /^169\.254\./.test(host) ||
     /^172\.(1[6-9]|2\d|3[0-1])\./.test(host);
+  let expected: URL | null = null;
+  if (expectedOrigin !== undefined) {
+    try {
+      expected = new URL(expectedOrigin);
+    } catch {
+      throw authInvalid({ reason: "jwks_url_invalida" });
+    }
+    if (expected.protocol !== "https:") {
+      throw authInvalid({ reason: "jwks_url_invalida" });
+    }
+  }
   if (
     url.protocol !== "https:" || url.username.length > 0 ||
-    url.password.length > 0 || privateHost ||
-    (expectedOrigin !== undefined && url.origin !== expectedOrigin)
+    url.password.length > 0 || privateHost || ipv4Literal || ipv6Literal ||
+    (url.port !== "" && url.port !== "443") ||
+    (expected !== null && url.origin !== expected.origin)
   ) {
     throw authInvalid({ reason: "jwks_url_invalida" });
   }
@@ -445,10 +496,24 @@ function normalizeJwksKeys(body: unknown): JwksKey[] {
     const kty = jwk.kty;
     const use = jwk.use;
     const alg = jwk.alg;
-    if (kid.length === 0) continue;
+    if (kid.length === 0 || kid.length > JWKS_MAX_KID_LENGTH) continue;
     if (kty !== "EC" && kty !== "RSA") continue;
     if (use !== undefined && use !== "sig") continue;
     if (alg !== undefined && alg !== "ES256" && alg !== "RS256") continue;
+    if (alg === "ES256" && kty !== "EC") continue;
+    if (alg === "RS256" && kty !== "RSA") continue;
+    if (kty === "EC") {
+      if (jwk.crv !== "P-256") continue;
+    } else {
+      if (
+        typeof jwk.n !== "string" || jwk.n.length === 0 ||
+        jwk.n.length > JWKS_MAX_RSA_MODULUS_LENGTH
+      ) continue;
+      if (
+        typeof jwk.e !== "string" || jwk.e.length === 0 ||
+        jwk.e.length > JWKS_MAX_RSA_EXPONENT_LENGTH
+      ) continue;
+    }
     keys.push({
       kid,
       kty,
@@ -459,6 +524,60 @@ function normalizeJwksKeys(body: unknown): JwksKey[] {
   }
   if (keys.length === 0) throw authInvalid({ reason: "jwks_no_disponible" });
   return keys;
+}
+
+async function readJwksBody(response: Response): Promise<unknown> {
+  const declared = response.headers.get("content-length");
+  if (declared !== null) {
+    const parsed = Number(declared);
+    if (!Number.isFinite(parsed) || parsed < 0 || parsed > JWKS_MAX_BYTES) {
+      throw authInvalid({ reason: "jwks_demasiado_grande" });
+    }
+  }
+  const contentType = response.headers.get("content-type");
+  if (contentType !== null && !contentType.toLowerCase().includes("json")) {
+    throw authInvalid({ reason: "jwks_contenido_invalido" });
+  }
+  const readLimited = async (): Promise<Uint8Array> => {
+    if (response.body === null) {
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      if (bytes.byteLength > JWKS_MAX_BYTES) {
+        throw authInvalid({ reason: "jwks_demasiado_grande" });
+      }
+      return bytes;
+    }
+    const reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value === undefined) continue;
+        total += value.byteLength;
+        if (total > JWKS_MAX_BYTES) {
+          await reader.cancel();
+          throw authInvalid({ reason: "jwks_demasiado_grande" });
+        }
+        chunks.push(value);
+      }
+    } finally {
+      reader.releaseLock();
+    }
+    const bytes = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return bytes;
+  };
+  const bytes = await readLimited();
+  try {
+    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+  } catch {
+    throw authInvalid({ reason: "jwks_json_invalido" });
+  }
 }
 
 async function fetchJwks(
@@ -476,7 +595,7 @@ async function fetchJwks(
       redirect: "error",
     });
     if (!response.ok) throw new Error("jwks_http");
-    return normalizeJwksKeys(await response.json());
+    return normalizeJwksKeys(await readJwksBody(response));
   } catch (error) {
     if (error instanceof ApiError) throw error;
     throw authInvalid({ reason: "jwks_no_disponible" });
@@ -493,39 +612,61 @@ async function loadJwks(
   timeoutMs: number,
 ): Promise<JwksKey[]> {
   const cached = JWKS_CACHE.get(url);
-  if (!force && cached !== undefined && cached.expiresAt > now) {
+  // F5: reloj lógico monótono (nunca retrocede aunque el reloj del sistema lo haga).
+  const effectiveNow = Math.max(now, cached?.lastSeen ?? 0);
+  if (cached !== undefined && cached.negativeUntil > effectiveNow) {
+    throw authInvalid({ reason: "jwks_no_disponible" });
+  }
+  if (!force && cached !== undefined && cached.expiresAt > effectiveNow) {
     return cached.keys;
   }
   if (cached?.inflight !== undefined && cached.inflight !== null) {
     return await cached.inflight;
   }
+  const failures = cached?.failures ?? 0;
   const entry: JwksCacheEntry = {
     keys: cached?.keys ?? [],
     expiresAt: cached?.expiresAt ?? 0,
     inflight: null,
+    negativeUntil: cached?.negativeUntil ?? 0,
+    failures,
+    lastSeen: effectiveNow,
   };
   const request = fetchJwks(url, fetchImpl, timeoutMs).then((keys) => {
     const current = JWKS_CACHE.get(url);
     if (current !== undefined && current.inflight === request) {
+      evictJwksCacheIfNeeded();
       JWKS_CACHE.set(url, {
         keys,
-        expiresAt: Date.now() + JWKS_TTL_MS,
+        expiresAt: effectiveNow + JWKS_TTL_MS,
         inflight: null,
+        negativeUntil: 0,
+        failures: 0,
+        lastSeen: effectiveNow,
       });
     }
     return keys;
   }).catch((error) => {
     const current = JWKS_CACHE.get(url);
     if (current !== undefined && current.inflight === request) {
+      const nextFailures = Math.min(current.failures + 1, 10);
+      const backoff = Math.min(
+        JWKS_NEGATIVE_TTL_MS * Math.pow(2, Math.min(nextFailures - 1, 4)),
+        JWKS_MAX_NEGATIVE_TTL_MS,
+      );
       JWKS_CACHE.set(url, {
         keys: current.keys,
         expiresAt: current.expiresAt,
         inflight: null,
+        negativeUntil: effectiveNow + backoff,
+        failures: nextFailures,
+        lastSeen: effectiveNow,
       });
     }
     throw error;
   });
   entry.inflight = request;
+  evictJwksCacheIfNeeded();
   JWKS_CACHE.set(url, entry);
   return await request;
 }
@@ -624,7 +765,29 @@ export async function authenticate(
     throw authInvalid({ reason: "claims_invalidos" });
   }
 
-  assertClaimTimes(claims, options.clockSkewSeconds ?? 30);
+  const clockSkew = options.clockSkewSeconds ?? DEFAULT_CLOCK_SKEW_SECONDS;
+  if (
+    !Number.isInteger(clockSkew) || clockSkew < 0 ||
+    clockSkew > MAX_CLOCK_SKEW_SECONDS
+  ) {
+    throw new ApiError(
+      "INTERNAL_ERROR",
+      "Configuración de autenticación inválida.",
+    );
+  }
+  const maxTokenAge = options.maxTokenAgeSeconds ??
+    DEFAULT_MAX_TOKEN_AGE_SECONDS;
+  if (
+    !Number.isInteger(maxTokenAge) || maxTokenAge <= 0 ||
+    maxTokenAge > MAX_TOKEN_AGE_SECONDS
+  ) {
+    throw new ApiError(
+      "INTERNAL_ERROR",
+      "Configuración de autenticación inválida.",
+    );
+  }
+  const nowMilliseconds = options.now?.() ?? Date.now();
+  assertClaimTimes(claims, clockSkew, nowMilliseconds, maxTokenAge);
 
   const audiences = options.audiences ?? ["authenticated"];
   const tokenAudiences = normalizeAudience(claims.aud);

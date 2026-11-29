@@ -414,3 +414,186 @@ Deno.test("JWKS + authenticate: exp/nbf/aud/iss se validan (401)", async () => {
     });
   }
 });
+
+Deno.test("JWKS: cap 64 KiB por Content-Length, chunked y content-type", async () => {
+  resetJwksCacheForTests();
+  const es = await esFixture();
+  const token = await signEs(claims(), es.privateKey, "kid-es256");
+  const jwks = jsonResponse({ keys: [es.publicJwk] });
+
+  // Content-Length declarado > cap: rechazo antes de leer body.
+  const oversized = new Response(jwks.body, {
+    status: 200,
+    headers: {
+      "content-type": "application/json",
+      "content-length": String(64 * 1024 + 1),
+    },
+  });
+  await expectAuthInvalid(() =>
+    verifyJwtWithJwks(
+      token,
+      "https://test.supabase.co/jwks-size-header.json",
+      () => Promise.resolve(oversized),
+    )
+  );
+
+  // Chunked sin Content-Length, body real > cap.
+  const big = new Uint8Array(64 * 1024 + 1);
+  big.fill(0x20);
+  const chunked = new Response(
+    new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(big.subarray(0, 32 * 1024));
+        controller.enqueue(big.subarray(32 * 1024));
+        controller.close();
+      },
+    }),
+    { status: 200, headers: { "content-type": "application/json" } },
+  );
+  await expectAuthInvalid(() =>
+    verifyJwtWithJwks(
+      token,
+      "https://test.supabase.co/jwks-size-chunked.json",
+      () => Promise.resolve(chunked),
+    )
+  );
+
+  // Content-Type no JSON.
+  await expectAuthInvalid(() =>
+    verifyJwtWithJwks(
+      token,
+      "https://test.supabase.co/jwks-content-type.json",
+      () =>
+        Promise.resolve(
+          new Response(JSON.stringify({ keys: [es.publicJwk] }), {
+            status: 200,
+            headers: { "content-type": "text/html" },
+          }),
+        ),
+    )
+  );
+});
+
+Deno.test("JWKS: reloj inyectable, skew 0–120 e iat max age", async () => {
+  resetJwksCacheForTests();
+  const es = await esFixture();
+  const jwks = { keys: [es.publicJwk] };
+  const nowSeconds = 1_800_000_000;
+  const verify = (token: string) =>
+    verifyJwtWithJwks(
+      token,
+      "https://test.supabase.co/jwks-clock.json",
+      () => Promise.resolve(jsonResponse(jwks)),
+      { now: () => nowSeconds * 1000 },
+    );
+  const request = (token: string) =>
+    new Request("https://test.supabase.co/functions/v1/x", {
+      headers: { authorization: `Bearer ${token}` },
+    });
+  const sign = (payload: Record<string, unknown>) =>
+    signEs(payload, es.privateKey, "kid-es256");
+  const validBase = {
+    sub: USER_ID,
+    role: "authenticated",
+    aud: AUD,
+    iss: ISSUER,
+    organization_id: "00000000-0000-4000-8000-000000000001",
+    global_role: "equipo",
+    iat: nowSeconds,
+    nbf: nowSeconds,
+    exp: nowSeconds + 300,
+  };
+
+  for (
+    const payload of [
+      { ...validBase, nbf: nowSeconds + 31 },
+    ]
+  ) {
+    await expectAuthInvalid(async () => {
+      await authenticate(request(await sign(payload)), {
+        verify,
+        expectedIssuer: ISSUER,
+        now: () => nowSeconds * 1000,
+      });
+    });
+  }
+
+  // exp ahora-1 con skew 30 se acepta.
+  const withinSkew = await authenticate(
+    request(await sign({ ...validBase, exp: nowSeconds - 1 })),
+    {
+      verify,
+      expectedIssuer: ISSUER,
+      now: () => nowSeconds * 1000,
+    },
+  );
+  assertEquals(withinSkew.userId, USER_ID);
+
+  const accepted = await authenticate(request(await sign(validBase)), {
+    verify,
+    expectedIssuer: ISSUER,
+    now: () => nowSeconds * 1000,
+  });
+  assertEquals(accepted.userId, USER_ID);
+
+  // iat viejo (> 3600 + skew) e iat futuro.
+  for (
+    const payload of [
+      { ...validBase, iat: nowSeconds - 3700 },
+      { ...validBase, iat: nowSeconds + 120 },
+    ]
+  ) {
+    await expectAuthInvalid(async () => {
+      await authenticate(request(await sign(payload)), {
+        verify,
+        expectedIssuer: ISSUER,
+        now: () => nowSeconds * 1000,
+      });
+    });
+  }
+
+  // skew fuera de rango ⇒ configuración inválida 500 saneado.
+  let configError: unknown = null;
+  try {
+    await authenticate(request(await sign(validBase)), {
+      verify,
+      clockSkewSeconds: 121,
+      now: () => nowSeconds * 1000,
+    });
+  } catch (error) {
+    configError = error;
+  }
+  assertEquals((configError as ApiError).status, 500);
+});
+
+Deno.test("JWKS: negative cache corta y reintento tras ventana", async () => {
+  resetJwksCacheForTests();
+  const es = await esFixture();
+  const token = await signEs(claims(), es.privateKey, "kid-es256");
+  let calls = 0;
+  let fail = true;
+  let clock = 1_800_000_000_000;
+  const fetchImpl = (() => {
+    calls += 1;
+    if (fail) return Promise.reject(new Error("caido"));
+    return Promise.resolve(jsonResponse({ keys: [es.publicJwk] }));
+  }) as typeof fetch;
+  const url = "https://test.supabase.co/jwks-negative.json";
+  await expectAuthInvalid(() =>
+    verifyJwtWithJwks(token, url, fetchImpl, { now: () => clock })
+  );
+  assertEquals(calls, 1);
+  // Segundo intento dentro de la ventana negativa: no vuelve a llamar a fetch.
+  await expectAuthInvalid(() =>
+    verifyJwtWithJwks(token, url, fetchImpl, { now: () => clock })
+  );
+  assertEquals(calls, 1);
+  // Tras 30 s vuelve a intentar y recupera.
+  fail = false;
+  clock += 31_000;
+  const claimsResult = await verifyJwtWithJwks(token, url, fetchImpl, {
+    now: () => clock,
+  });
+  assertEquals(claimsResult.sub, USER_ID);
+  assertEquals(calls, 2);
+});
