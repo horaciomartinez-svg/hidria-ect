@@ -68,6 +68,9 @@ function sampleFixture(overrides: Record<string, unknown> = {}) {
     laboratorio: 'Lab Central',
     acreditacion_ema: true,
     estado: 'planificada',
+    dictamen_manual: null,
+    dictaminado_en: null,
+    dictaminado_por: null,
     created_at: '2026-11-28T15:00:00Z',
     ...overrides,
   };
@@ -167,6 +170,7 @@ async function mockSamples(page: Page, overrides: Partial<MockState> = {}): Prom
     state.sample = sampleFixture({ ...body, estado: 'planificada' });
     return json(route, 201, state.sample);
   });
+  await page.route('**/rest/v1/lab_results**', (route) => json(route, 200, []));
   await page.route('**/rest/v1/custody_transfers**', async (route) => {
     const request = route.request();
     if (request.method() === 'GET') return json(route, 200, state.transfers);

@@ -52,6 +52,32 @@ export interface QualityParameter {
   unidad_default: string | null;
 }
 
+export type DictamenGlobal = 'cumple' | 'parcial' | 'no_cumple';
+export const DICTAMEN_GLOBAL_LABEL: Record<DictamenGlobal, string> = {
+  cumple: 'Cumple',
+  parcial: 'Parcial',
+  no_cumple: 'No cumple',
+};
+
+export interface LabResult {
+  sample_id: string;
+  param_code: string;
+  valor: string;
+  unidad: string;
+  metodo: string | null;
+  dictamen: boolean | null;
+  created_by: string | null;
+  created_at: string;
+}
+
+export interface LabResultInput {
+  param_code: string;
+  valor: string;
+  unidad: string;
+  metodo: string | null;
+  dictamen: boolean;
+}
+
 export interface Sample {
   id: string;
   organization_id: string;
@@ -68,6 +94,9 @@ export interface Sample {
   laboratorio: string | null;
   acreditacion_ema: boolean;
   estado: SampleEstado;
+  dictamen_manual: DictamenGlobal | null;
+  dictaminado_en: string | null;
+  dictaminado_por: string | null;
   created_at: string;
 }
 
@@ -149,6 +178,48 @@ export function isComplete(transfers: CustodyTransfer[]): boolean {
     transfers.length === 3 &&
     [1, 2, 3].every((sequence) => transfers.some((transfer) => transfer.secuencia === sequence))
   );
+}
+
+export const LAB_CAPTURE_ESTADOS: SampleEstado[] = ['colectada', 'enviada', 'en_analisis'];
+export const EMA_NORMAS = ['NOM-001', 'NOM-002', 'NOM-003'];
+
+export function isDictaminated(sample: Pick<Sample, 'dictamen_manual' | 'estado'>): boolean {
+  return sample.dictamen_manual !== null || sample.estado === 'resultados_recibidos';
+}
+
+export function requiresEmaWarning(sample: Pick<Sample, 'norma_ref' | 'acreditacion_ema'>): boolean {
+  return Boolean(
+    sample.norma_ref && EMA_NORMAS.includes(sample.norma_ref) && !sample.acreditacion_ema,
+  );
+}
+
+export function canCaptureLab(
+  sample: Pick<Sample, 'dictamen_manual' | 'estado'>,
+  transfers: CustodyTransfer[],
+  role: SampleDiagnostic['diagnosticRole'],
+): boolean {
+  return (
+    canWrite(role) &&
+    isComplete(transfers) &&
+    !isDictaminated(sample) &&
+    LAB_CAPTURE_ESTADOS.includes(sample.estado)
+  );
+}
+
+export function validateLabResults(
+  params: string[],
+  results: Record<string, LabResultInput>,
+): string | null {
+  if (params.length === 0) return 'La muestra no tiene parámetros solicitados.';
+  for (const code of params) {
+    const row = results[code];
+    if (!row) return `Falta el resultado de ${code}.`;
+    if (row.valor.trim() === '' || !Number.isFinite(Number(row.valor))) {
+      return `El valor de ${code} debe ser numérico.`;
+    }
+    if (row.unidad.trim() === '') return `La unidad de ${code} es obligatoria.`;
+  }
+  return null;
 }
 
 export function validateSampleInput(input: SampleCreateInput): string | null {

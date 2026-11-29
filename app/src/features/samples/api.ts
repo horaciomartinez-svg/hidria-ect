@@ -1,7 +1,10 @@
-import { isSupabaseConfigured } from '../../lib/config';
+import { SUPABASE_ANON_KEY, SUPABASE_URL, isSupabaseConfigured } from '../../lib/config';
 import { supabase } from '../../lib/supabase';
 import type {
   CustodyTransfer,
+  DictamenGlobal,
+  LabResult,
+  LabResultInput,
   QualityParameter,
   Sample,
   SampleCreateInput,
@@ -95,9 +98,11 @@ function client() {
 
 const DIAGNOSTIC_COLUMNS = 'id, folio, fase_actual, companies(razon_social)';
 const SAMPLE_COLUMNS =
-  'id, organization_id, diagnostic_id, codigo, punto, tipo_muestra, n_simples, colecta_ts, caudal_momentaneo, preservacion, params_solicitados, norma_ref, laboratorio, acreditacion_ema, estado, created_at';
+  'id, organization_id, diagnostic_id, codigo, punto, tipo_muestra, n_simples, colecta_ts, caudal_momentaneo, preservacion, params_solicitados, norma_ref, laboratorio, acreditacion_ema, estado, dictamen_manual, dictaminado_en, dictaminado_por, created_at';
 const TRANSFER_COLUMNS =
   'sample_id, secuencia, etapa, person_name, person_role, person_org, ts, firma, temperatura_recepcion, integridad_recipiente, observaciones, recorded_by';
+const LAB_COLUMNS =
+  'sample_id, param_code, valor, unidad, metodo, dictamen, created_by, created_at';
 
 interface RawDiagnostic {
   id: string;
@@ -218,6 +223,7 @@ export interface SampleContextData {
   transfers: CustodyTransfer[];
   catalog: QualityParameter[];
   profileName: string | null;
+  labResults: LabResult[];
 }
 
 async function getCurrentProfileName(userId: string): Promise<string | null> {
@@ -244,7 +250,7 @@ export async function getSampleContext(
   if (sampleError) throw postgresError(sampleError);
   if (!sampleData) return null;
   const sample = sampleData as unknown as Sample;
-  const [diagnostic, transfersResult, catalog, profileName] = await Promise.all([
+  const [diagnostic, transfersResult, catalog, profileName, labResult] = await Promise.all([
     getSampleDiagnostic(sample.diagnostic_id, userId),
     db
       .from('custody_transfers')
@@ -253,15 +259,22 @@ export async function getSampleContext(
       .order('secuencia', { ascending: true }),
     listQualityParameters(),
     getCurrentProfileName(userId),
+    db
+      .from('lab_results')
+      .select(LAB_COLUMNS)
+      .eq('sample_id', sample.id)
+      .order('param_code', { ascending: true }),
   ]);
   if (!diagnostic) return null;
   if (transfersResult.error) throw postgresError(transfersResult.error);
+  if (labResult.error) throw postgresError(labResult.error);
   return {
     sample,
     diagnostic,
     transfers: (transfersResult.data ?? []) as unknown as CustodyTransfer[],
     catalog,
     profileName,
+    labResults: (labResult.data ?? []) as unknown as LabResult[],
   };
 }
 
@@ -309,4 +322,103 @@ export async function addCustodyTransfer(
   }
   const { error } = await db.from('custody_transfers').insert(payload);
   if (error) throw postgresError(error);
+}
+
+/* ------------------------------------------------------------------------- */
+/* EF-10 — dictamen de laboratorio                                           */
+/* ------------------------------------------------------------------------- */
+
+async function accessToken(): Promise<string> {
+  const db = client();
+  const { data } = await db.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) {
+    throw new SampleApiError('auth', 'Tu sesión no es válida o expiró. Vuelve a iniciar sesión.');
+  }
+  return token;
+}
+
+interface ErrorEnvelope {
+  error?: { code?: string; message?: string; details?: unknown };
+}
+
+function efError(status: number, body: unknown): SampleApiError {
+  const envelope = (body ?? {}) as ErrorEnvelope;
+  const code = envelope.error?.code;
+  const kind: SampleErrorKind =
+    status === 401
+      ? 'auth'
+      : status === 403 || code === 'FORBIDDEN_ROLE' || code === 'FORBIDDEN_NOT_MEMBER'
+        ? 'forbidden'
+        : status === 409 || code === 'GATE_CUSTODIA' || code === 'CONFLICT_STATE'
+          ? 'conflict'
+          : status === 422 || (code ?? '').startsWith('VALIDATION')
+            ? 'validation'
+            : 'unknown';
+  const fallback =
+    code === 'GATE_CUSTODIA'
+      ? 'La cadena de custodia no está completa (3/3) o es inválida.'
+      : code === 'CONFLICT_STATE'
+        ? 'La muestra ya fue dictaminada o no admite dictamen en su estado actual.'
+        : 'No fue posible registrar el dictamen.';
+  return new SampleApiError(kind, envelope.error?.message ?? fallback, {
+    code,
+    details: envelope.error?.details,
+    status,
+  });
+}
+
+export interface LabDictamenResponse {
+  sample_id: string;
+  estado: string;
+  dictamen_manual: DictamenGlobal;
+  dictamenes: Array<{ param_code: string; dictamen: boolean }>;
+}
+
+export async function emitLabDictamen(
+  sampleId: string,
+  resultados: LabResultInput[],
+): Promise<LabDictamenResponse> {
+  const token = await accessToken();
+  let response: Response;
+  try {
+    response = await fetch(
+      `${SUPABASE_URL}/functions/v1/ef-10-dictamen/samples/${sampleId}/dictamen`,
+      {
+        method: 'POST',
+        headers: {
+          apikey: SUPABASE_ANON_KEY,
+          authorization: `Bearer ${token}`,
+          'content-type': 'application/json',
+          'idempotency-key': globalThis.crypto?.randomUUID?.() ?? '',
+        },
+        body: JSON.stringify({
+          resultados: resultados.map((row) => ({
+            param_code: row.param_code,
+            valor: Number(row.valor),
+            unidad: row.unidad.trim(),
+            metodo: row.metodo?.trim() || undefined,
+            dictamen: row.dictamen,
+          })),
+        }),
+      },
+    );
+  } catch {
+    throw new SampleApiError('network', 'No fue posible contactar el servidor de HIDRIA.');
+  }
+  const text = await response.text();
+  let parsed: unknown = null;
+  try {
+    parsed = text.length > 0 ? JSON.parse(text) : null;
+  } catch {
+    parsed = null;
+  }
+  if (!response.ok) throw efError(response.status, parsed);
+  const data = (parsed ?? {}) as Partial<LabDictamenResponse>;
+  return {
+    sample_id: String(data.sample_id ?? sampleId),
+    estado: String(data.estado ?? 'resultados_recibidos'),
+    dictamen_manual: (data.dictamen_manual ?? 'parcial') as DictamenGlobal,
+    dictamenes: Array.isArray(data.dictamenes) ? data.dictamenes : [],
+  };
 }
