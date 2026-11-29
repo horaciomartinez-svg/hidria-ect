@@ -44,7 +44,7 @@
 | F1-14 | M7 mínimo — resultados de laboratorio con dictamen manual | dev-frontend-pwa | F1-13 | hecha |
 | F1-15 | M9 mínimo — cartera de alternativas validada en R4 | dev-frontend-pwa | F1-04 | hecha |
 | F1-16 | Deploy a staging (Pages + Supabase + R2) y verificación | devops-github-cloudflare + qa-tester | F1-12 | pendiente |
-| F1-17 | Realtime — canales `diagnostic:{id}`, `org:{id}`, `user:{id}` (RT-01/02) | dev-frontend-pwa + arquitecto-bd | F1-04 | pendiente |
+| F1-17 | Realtime — canales `diagnostic:{id}`, `org:{id}`, `user:{id}` (RT-01/02) | dev-frontend-pwa + arquitecto-bd | F1-04 | hecha |
 | F1-18 | Sincronización documental (docs/07 §3, docs/01/02/04/05) | revisor-especificaciones + arquitecto-bd | F1-00 | pendiente |
 
 > **Nota ADR-003:** F1-13/F1-14/F1-15 son los **prerrequisitos mínimos** de la matriz

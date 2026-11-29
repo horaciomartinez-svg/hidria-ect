@@ -230,6 +230,7 @@ Una suite automatizada por EF con la matriz: **(rol válido, happy path) · (rol
 |---|---|---|---|
 | RT-01 | Dos clientes suscritos a `diagnostic:{id}` | EF-01 en otro cliente | Cliente suscripto recibe `phase_changed` con el payload del §7 del doc 04 y refresca el Kanban |
 | RT-02 | Cliente sin membresía en el diagnóstico | Intentar suscripción | Rechazada (RLS de Realtime); sin fuga de eventos |
+| RT-03 | Broadcast HTTP de EF a canal privado | Enviar sin `private:true` vs con `private:true` | Sin el flag: 202 sin entrega; con flag: cliente suscripto recibe el evento. Verificado en staging F1-17 |
 
 ## 4.6 Importador XLSX (XLS)
 
