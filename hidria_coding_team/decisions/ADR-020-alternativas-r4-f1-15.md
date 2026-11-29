@@ -54,5 +54,17 @@
 - **Validaciones DB:** CHECK/trigger para jerarquía/descripción/factores/prioridad y no negativos (ya CHECK en columnas); la RPC valida `factores_mejora` contra `ivoh_factors` de la versión vigente; un factor desconocido ⇒ 422.
 - **Tests 200:** RLS tenant/roles, CRUD borrador, bloqueo tras validar, validación solo coordinador, BHE/ficha, todas verificado_v3, inmutabilidad 42501, audit/idempotencia, p9 0/borrador/parcial/todas y 10/10 con p4+p6+p9.
 
+
+
+### D9 — Contrato UI/RPC
+- **RPC:** `fn_validate_alternatives_r4(p_diagnostic_id uuid, p_idempotency_key text, p_request_hash text default null)` invocable por `authenticated` vía PostgREST; devuelve `{ok:true,replayed:boolean,data:{diagnostic_id,validadas:int,validado_en}}` o `{ok:false,code,message,details?}`. UI genera `p_idempotency_key` UUID por intento; `p_request_hash` null en F1-15.
+- **Gates UI:** no calcula BHE/ficha; muestra lista/estado y, si el botón falla, el 409 canónico (`GATE_BHE_R3`/`GATE_FICHA`) con enlaces a `/bhe/:diagnosticId` y `/bitacora` (ficha `R4` cerrada). Puede leer `water_balances`/`logbook_entries` solo para mostrar progreso informativo, sin decidir.
+- **CRUD:** PostgREST directo bajo RLS (sin EF); DELETE permitido **solo en borrador** y con confirmación; `verificado_v3` lo marca coord/equipo en la UI; `retorno_simple` opcional capturado (no se calcula automáticamente); ahorros/capex/opex opcionales con ≥0.
+- **Obligatorios:** `jerarquia`, `descripcion` no vacía, `factores_mejora` ≥1 de F1..F6, `prioridad`, `verificado_v3`; los demás opcionales.
+- **Read-only:** si la cartera está validada (`todas validado_r4`), la UI oculta alta/edición/borrado y muestra `validado_por/en`; el servidor devuelve 42501 ante intentos.
+- **Ficha R4:** una `logbook_entries.clave='R4'` cerrada del diagnóstico; el enlace lleva a esa ficha.
+- **Roles:** coordinador valida; coord/equipo capturan; empresa/observador lectura; errores 409/422/403.
+- **p9:** UI solo muestra; la matriz la resuelve DB/EF-07.
+
 ## Evidencia
 `docs/01` §4.9, `docs/02` `alternatives`, `docs/04` TD-4/EF-06 R4, `docs/05` RPT-01/E2E-06, `main@d4d832a`.
