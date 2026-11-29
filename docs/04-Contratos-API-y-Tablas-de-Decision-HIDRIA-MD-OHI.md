@@ -64,6 +64,10 @@ Las **Edge Functions existen únicamente donde se requiere una de estas cuatro c
 - Todo endpoint exige `Authorization: Bearer <supabase_jwt>`. El JWT lleva custom claims: `organization_id` y `global_role` (enum de `profiles.global_role`: `admin_institucional` | `coordinador_srhds` | `equipo` | `empresa` | `observador` | `invitado`), propagados desde `profiles` al hacer sign-in (hook `custom_access_token_hook`, configuración de proyecto, fuera del DDL).
 - El rol **por diagnóstico** no viaja en el JWT (cambia por diagnóstico); la EF lo resuelve con `my_diagnostic_role(p_diagnostic_id)` en cada llamada. El cliente puede mostrar la UI según este rol, pero **la EF nunca confía en el rol que envía el cliente**.
 
+### Verificación JWT en EF (JWKS)
+
+Supabase emite JWT **ES256** (claves asimétricas). Las EF verifican contra `https://<ref>.supabase.co/auth/v1/.well-known/jwks.json`: `kid` obligatorio, `kty/use/alg`, `exp/nbf/iss/aud`, cache TTL 300 s, timeout 5 s, solo HTTPS, anti-SSRF, `redirect:"error"`; firma/JWKS inválidos ⇒ `401 AUTH_INVALID` saneado. `SUPABASE_JWT_SECRET`/HMAC solo queda como respaldo legacy, no es obligatorio (runtimes JWKS-only).
+
 ## 2.2 Versionado y rutas
 
 Base: `https://<ref>.supabase.co/functions/v1/`
@@ -74,7 +78,7 @@ Base: `https://<ref>.supabase.co/functions/v1/`
 ## 2.3 Idempotencia
 
 - Toda operación mutante acepta header opcional **`Idempotency-Key: <uuid>`** (el cliente PWA lo genera al encolar la operación offline y lo reenvía intacto; ver §6).
-- La EF guarda en `audit_log.meta->>'idempotency_key'` el procesamiento; si llega una clave ya procesada con mismo payload, responde `200` con el resultado original (sin re-ejecutar efectos).
+- La autoridad de idempotencia es la tabla **`api_idempotency`** (`user_id`, `endpoint`, `key`, `request_hash`, `status_code`, `response_body`, `response_ref`, `completed_at`), escrita en la **misma transacción** que los efectos. Replay con la misma clave y hash devuelve la respuesta persistida (`replayed:true`) sin re-ejecutar; hash distinto ⇒ `CONFLICT_STATE` (409). `audit_log` solo registra el efecto, no es la autoridad de idempotencia.
 
 ## 2.4 Formato de respuesta y de error
 
@@ -122,6 +126,7 @@ Cada EF, al completar una operación mutante, inserta en `audit_log` (`action`, 
 | EF-11 | `POST /quiz/submit` | M12 | autenticado | Sí | calificación, badge OB3 |
 | EF-12 | `POST /diagnostics/{id}/reprogram-milestone` | M2/M10 | coordinador | Sí | hallazgo, semáforo |
 | EF-13 | `POST /reports/{document_id}/sign-nom151` | M9 (fase 3) | coordinador | Sí | sello de tiempo, evidencia |
+| EF-15 | `POST /rest/v1/rpc/fn_validate_alternatives_r4` (RPC directa) | M9 | coordinador | Sí | validación cartera R4, audit/idempotencia |
 
 **Lectura (sin Edge Functions):** el cliente lee directo de PostgREST — tablas con RLS y las vistas `v_bhe_monthly`, `v_bhe_summary`, `v_balance_indicators`, `v_ivoh_score`, `v_diagnostic_completeness` (modelo de lectura completo en §9). Las EF devuelven objetos compactos; el cliente refresca su caché Dexie desde las vistas tras cada mutación exitosa.
 
@@ -225,7 +230,7 @@ Cada EF, al completar una operación mutante, inserta en `audit_log` (`action`, 
 
 ## EF-15 — Validación R4 de la cartera de alternativas (M9)
 
-`POST /functions/v1/rpc/fn_validate_alternatives_r4` (RPC PostgREST; sin EF propia)
+`POST /rest/v1/rpc/fn_validate_alternatives_r4` (RPC PostgREST directa; sin EF propia; mismo patrón para `fn_completeness`/`fn_reporte_emitible`)
 
 | Campo | Valor |
 |---|---|
@@ -511,7 +516,7 @@ Reglas:
 
 # 7. Eventos Realtime
 
-Canales por tenant y por diagnóstico (suscripción solo si `is_diagnostic_member`):
+Canales **privados** por tenant y por diagnóstico. La autorización del `phx_join` la aplica RLS de `realtime.messages` **por canal**: `diagnostic:{id}` ⇒ `is_diagnostic_member(id)`; `org:{id}` ⇒ `is_tenant_member(id)`; `user:{id}` ⇒ `auth.uid()=id`. Observador e invitado son **fail-closed** (solo si la membresía/tenant los incluye; sin membresía no reciben eventos). El cliente usa `config.private=true` y `setAuth(access_token)`; las EF emiten con `private:true` vía `service_role`.
 
 | Canal | Evento | Payload mínimo | Emisor |
 |---|---|---|---|
@@ -566,7 +571,7 @@ El cliente suscribe el Kanban a `org:{organization_id}` y cada expediente abiert
 | `v_bhe_summary` | Tarjetas del BHE: totales anuales, brecha anual, % reúso, intensidad |
 | `v_balance_indicators` | Indicadores base y de circularidad del diagnóstico |
 | `v_ivoh_score` | Total IVOH ponderado, aportación por factor y semáforo (alimenta la gráfica radial) |
-| `v_diagnostic_completeness` | Matriz 10/10 con `ok` por requisito (alimenta el gate EF-07 y la pestaña Reporte) |
+| `v_diagnostic_completeness` | Matriz 10/10 con `ok` por requisito (`p1…p10`); **`reporte_emitible` se obtiene de `fn_completeness(diagnostic_id)`/`fn_reporte_emitible`, no de la vista** |
 | `v_quiz_questions` | Banco del examen **sin** `correcta` ni `retroalimentacion` (seguridad TD-7/SEC-05; la tabla cruda tiene `revoke` para `authenticated`) |
 
 Estas vistas **son el contrato de lectura**: el cliente no recalcula brecha ni IVOH localmente para mostrar cifras oficiales; solo calcula en vivo para previsualización mientras el usuario edita, y la cifra que persiste siempre sale de la vista.

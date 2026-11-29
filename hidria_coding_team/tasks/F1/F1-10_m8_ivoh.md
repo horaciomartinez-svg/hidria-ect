@@ -3,7 +3,7 @@ id: F1-10
 fase: F1
 titulo: M8 — IVOH y EF-06 (fórmula, semáforo, validación R4)
 owner: dev-edge-functions + dev-frontend-pwa
-estado: pendiente
+estado: hecha
 prioridad: P0
 deps: [F1-09]
 write_scope: ["supabase/functions/ef-06-*/**", "app/**", "reports/F1/F1-10_*"]

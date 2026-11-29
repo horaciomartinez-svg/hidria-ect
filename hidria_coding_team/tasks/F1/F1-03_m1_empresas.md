@@ -3,7 +3,7 @@ id: F1-03
 fase: F1
 titulo: M1 — Registro de empresas
 owner: dev-frontend-pwa
-estado: pendiente
+estado: hecha
 prioridad: P1
 deps: [F1-02]
 write_scope: ["app/**", "reports/F1/F1-03_*"]

@@ -365,3 +365,42 @@ equivalente sobre la capa BD, no ejecución de los casos `docs/05` ni de las sui
   **101/101**, fmt/lint/check 0; CI 12/12 (Deno extendido a `functions/**`). Sin `R2_*`/E2E real
   (diferido F1-16); P3 documental TTL 300/900 a alinear. task-86 (register) futura, task-87
   (Deno CI) efectiva. Sin verdes E2E/R2 ni reglas R-*.
+
+---
+
+## Actualización F1-18 — Gate G1 (2026-11-29)
+
+> Esta sección **refresca** la matriz anterior; sustituye las notas de F0/F1 tempranas para el cierre de G1. Base `main@231ecc0`, BD=repo=50. Sin secretos.
+
+### Suites ejecutadas
+
+| Suite | Resultado | Evidencia |
+|---|---|---|
+| pgTAP | **25 archivos `010`–`210`, 818 aserciones**; CI 7/7 | CI runs F1-16/F1-17; `supabase/tests/` |
+| Deno | **285 tests** (`_shared` + EFs) | CI job Edge Functions |
+| Vitest UI | **9 tests** | `app` `test:unit`; PR #102 QA |
+| Playwright E2E | **117 passed + 6 skipped** | CI job E2E Playwright |
+| Staging | F1-16 JWKS/EF-08/R2/EF-07 10/10; F1-17 RT-01/02/03 | `reports/qa/F1-16_e2e_real.md`, `reports/qa/F1-17_realtime_staging.md` |
+
+### IDs antes sin traza (mapeo)
+
+| ID | Caso | Evidencia/estado |
+|---|---|---|
+| ALT-01…04 | Cartera alternativas R4 | pgTAP `200`; UI E2E `alternativas.spec.ts`; VERDE |
+| CUS-05…09 | Muestras/custodia 3/3 | pgTAP `180`; UI `muestras.spec.ts`; VERDE |
+| LAB-01…04 | Laboratorio/dictamen EF-10 | pgTAP `190`; UI `laboratorio.spec.ts`; VERDE |
+| RT-03 | Broadcast privado `private:true` | Evidencia staging F1-17; VERDE |
+| RT-04 | Observador/invitado en canales | pgTAP `210` + docs/04 §7; VERDE estructural (WSS staging cubre miembro/ajeno) |
+| USO-03 | Folio de activo en foto | Gap de prueba: solo fixture; **P2** (no bloquea G1) |
+| XLS-04 | IIH hoja/columna inválida | Cubierto por Deno EF-09 y docs/05; pendiente E2E real específico |
+
+### Matriz R-01…R-31
+
+- **Verde (cubierto por suites/evidencia):** R-01…R-13, R-16…R-19, R-22…R-27 (con R-27 parcial: `429` diferido a P2), R-30 con RT-03.
+- **Pendiente P2/Fase 2:** R-14/R-15 (offline Dexie/LWW), R-20 (privacidad/ARCO), R-21 (Aula/EF-11), R-28 (PER), R-29 (CAP), R-31 (cola offline).
+- **Sin rojos abiertos.** `api_rate_limit`/WAF, E2 (staging dedicado) y E4 (acta) quedan en Ola P2.
+- EF-08 (documentos R2) está cubierto por pgTAP `150`/Deno/EF-08 staging y se añadió a docs/05 §2.
+
+### Dictamen
+
+**Gate G1: VERDE-OPERATIVO** con excepciones E2/E4 y P2 explícitas; sin secretos y con `docs/02` intacto.

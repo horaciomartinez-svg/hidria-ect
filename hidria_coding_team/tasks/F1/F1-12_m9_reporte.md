@@ -3,7 +3,7 @@ id: F1-12
 fase: F1
 titulo: M9 — Reporte esencial y EF-07 (matriz 10/10, folio -R1)
 owner: dev-edge-functions + dev-frontend-pwa
-estado: pendiente
+estado: hecha
 prioridad: P0
 deps: [F1-10, F1-11, F1-13, F1-14, F1-15]
 write_scope: ["supabase/functions/ef-07-*/**", "app/**", "reports/F1/F1-12_*"]

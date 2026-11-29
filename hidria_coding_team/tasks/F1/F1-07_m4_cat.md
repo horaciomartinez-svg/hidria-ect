@@ -3,7 +3,7 @@ id: F1-07
 fase: F1
 titulo: M4 — CAT 47 preguntas y EF-04 (submit + validate-r2)
 owner: dev-edge-functions + dev-frontend-pwa + arquitecto-bd
-estado: pendiente
+estado: hecha
 prioridad: P0
 deps: [F1-06]
 write_scope: ["supabase/functions/ef-04-*/**", "app/**", "supabase/migrations/**", "reports/F1/F1-07_*"]

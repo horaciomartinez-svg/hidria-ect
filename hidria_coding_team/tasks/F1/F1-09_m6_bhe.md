@@ -3,7 +3,7 @@ id: F1-09
 fase: F1
 titulo: M6 — BHE, EF-05 (brecha > 10 %) y EF-09 (kind='bhe')
 owner: dev-edge-functions + dev-frontend-pwa
-estado: pendiente
+estado: hecha
 prioridad: P0
 deps: [F1-08]
 write_scope: ["supabase/functions/ef-05-*/**", "supabase/functions/ef-09-*/**", "app/**", "reports/F1/F1-09_*"]

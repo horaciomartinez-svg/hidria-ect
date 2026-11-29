@@ -3,7 +3,7 @@ id: F1-14
 fase: F1
 titulo: M7 mínimo — resultados de laboratorio con dictamen manual
 owner: dev-frontend-pwa
-estado: pendiente
+estado: hecha
 prioridad: P0
 deps: [F1-13]
 write_scope: ["app/**", "reports/F1/F1-14_*"]

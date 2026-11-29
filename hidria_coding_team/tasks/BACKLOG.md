@@ -30,22 +30,24 @@
 | F1-00 | Migraciones correctivas + grants DML PostgREST (`M-01…M-08`: idempotencia, auditoría, folio, RPC BHE, Realtime, RPC rol, default perfil, completitud) | arquitecto-bd | F0-12 | **hecha** — PR #4 squash `b4fbc83` (2026-11-08); 12 migraciones aplicadas, CI 4/4, spec APROBADO, seguridad sin veto, QA AMARILLO con excepción pgTAP (task-13) |
 | F1-01 | Auth con custom claims y roles | arquitecto-bd + dev-edge-functions | F1-00 | **hecha (2026-11-08)** — F1-01a squash `e21a665` (16 migraciones, suite 060 `plan 51`, seed 6 roles con `instance_id`, helpers fail-closed) + F1-01b squash `424ca01` (`_shared/auth.ts`, guardas 16 endpoints, `401 AUTH_INVALID`, 58 pruebas Deno); spec APROBADO, seguridad sin veto, QA VERDE (excepción Deno-CI) |
 | F1-02 | Shell PWA (router, layout, sesión, tema) | dev-frontend-pwa | F1-01 | **F1-02a hecha** — PR #12 squash `6c1372b` (2026-11-08): router M1–M13 + login/panel/sincronización/acerca/privacidad/404, layout autenticado, sesión con claims ADR-005, guardas fail-closed (B1), tema AA; spec APROBADO, seguridad sin veto, QA AMARILLO (excepción E2E). **F1-02b (task-45) pendiente**: manifest/SW/iconos/offline/aviso de versión y **corrección de etiquetas M5→F2 / M7 F1 mínimo-F2 completo** |
-| F1-03 | M1 — Registro de empresas | dev-frontend-pwa | F1-02 | pendiente |
-| F1-04 | M2/M11 — Diagnósticos, gates y Kanban (EF-01) | dev-edge-functions + dev-frontend-pwa | F1-03 | pendiente |
-| F1-05 | M3 — Documentos y EF-08 (presign/register) | dev-edge-functions + dev-frontend-pwa | F1-04 | pendiente |
-| F1-06 | M3 — Checklist documental y EF-03 | dev-edge-functions + dev-frontend-pwa | F1-05 | pendiente |
-| F1-07 | M4 — CAT y EF-04 (+ seed 47 preguntas A1-v1) | dev-edge-functions + dev-frontend-pwa + arquitecto-bd | F1-06 | pendiente |
+| F1-03 | M1 — Registro de empresas | dev-frontend-pwa | F1-02 | hecha |
+| F1-04 | M2/M11 — Diagnósticos, gates y Kanban (EF-01) | dev-edge-functions + dev-frontend-pwa | F1-03 | hecha |
+| F1-05 | M3 — Documentos y EF-08 (presign/register) | dev-edge-functions + dev-frontend-pwa | F1-04 | hecha |
+| F1-06 | M3 — Checklist documental y EF-03 | dev-edge-functions + dev-frontend-pwa | F1-05 | hecha |
+| F1-07 | M4 — CAT y EF-04 (+ seed 47 preguntas A1-v1) | dev-edge-functions + dev-frontend-pwa + arquitecto-bd | F1-06 | hecha |
 | F1-08 | M5 — IIH y EF-09 (`kind='iih'`, XLS-01/02) | dev-edge-functions + dev-frontend-pwa | F1-04 | **movida a F2-06** (decisión híbrida 2026-11-08: M5 completo a F2; M7 mínimo se queda en F1 para EF-07/10-10) |
-| F1-09 | M6 — BHE, EF-05 (brecha > 10 %) y EF-09 (`kind='bhe'`) | dev-edge-functions + dev-frontend-pwa | F1-04 | pendiente |
-| F1-10 | M8 — IVOH y EF-06 (fórmula + semáforo) | dev-edge-functions + dev-frontend-pwa | F1-09 | pendiente |
+| F1-09 | M6 — BHE, EF-05 (brecha > 10 %) y EF-09 (`kind='bhe'`) | dev-edge-functions + dev-frontend-pwa | F1-04 | hecha |
+| F1-10 | M8 — IVOH y EF-06 (fórmula + semáforo) | dev-edge-functions + dev-frontend-pwa | F1-09 | hecha |
 | F1-11 | M10 — Bitácora y EF-02 (cierre ≤ 24 h) | dev-edge-functions + dev-frontend-pwa | F1-04 | hecha |
 | F1-12 | M9 — Reporte esencial y EF-07 (folio `-R1`, matriz 10/10) | dev-edge-functions + dev-frontend-pwa | F1-10, F1-11, F1-13, F1-14, F1-15 | hecha (código; datos reales requieren F1-13/14/15) |
 | F1-13 | M7 mínimo — muestras y 3 transferencias de custodia (captura) | dev-frontend-pwa | F1-04 | hecha |
 | F1-14 | M7 mínimo — resultados de laboratorio con dictamen manual | dev-frontend-pwa | F1-13 | hecha |
 | F1-15 | M9 mínimo — cartera de alternativas validada en R4 | dev-frontend-pwa | F1-04 | hecha |
-| F1-16 | Deploy a staging (Pages + Supabase + R2) y verificación | devops-github-cloudflare + qa-tester | F1-12 | pendiente |
+| F1-16 | Deploy a staging (Pages + Supabase + R2) y verificación | devops-github-cloudflare + qa-tester | F1-12 | hecha |
 | F1-17 | Realtime — canales `diagnostic:{id}`, `org:{id}`, `user:{id}` (RT-01/02) | dev-frontend-pwa + arquitecto-bd | F1-04 | hecha |
-| F1-18 | Sincronización documental (docs/07 §3, docs/01/02/04/05) | revisor-especificaciones + arquitecto-bd | F1-00 | pendiente |
+| F1-18 | Sincronización documental (docs/07 §3, docs/01/02/04/05) | revisor-especificaciones + arquitecto-bd | F1-00 | hecha |
+
+> **Cierre Gate G1 (2026-11-29):** **VERDE-OPERATIVO** para el MVP núcleo (F1-00…F1-18) sobre `main` con BD=repo=**50**, 0 PRs, CI 7/7; staging `https://hidria-staging.pages.dev`, 11 EF ACTIVE, JWT ES256/JWKS, R2 privado, matriz 10/10 y RT-01/02/03. **Excepciones vigentes:** E2 (staging dedicado/piloto separado) y E4 (acta de validación de contenido) trasladadas a **Ola P2**; prohibido cargar datos reales (`restringido_nda`) hasta resolverlas. Evidencia: `coding_team_report22.md`, `reports/F1/F1-18_verificacion_g1.md`.
 
 > **Nota ADR-003:** F1-13/F1-14/F1-15 son los **prerrequisitos mínimos** de la matriz
 > 10/10 (`p4_custodia`, `p6_lab`, `p9_alternativas`) para que EF-07/E2E-07 sean alcanzables
@@ -79,26 +81,22 @@
 - Los bloqueos se documentan en `reports/incidentes/INC-<nnn>.md` y se reflejan como
   `bloqueada` con causa y acción requerida.
 
+## Ola P2 / Fase 2 — inventario consolidado (2026-11-29)
+
+| Tema | Origen | Estado |
+|---|---|---|
+| E2 — proyecto Supabase staging dedicado y separación staging↔piloto | ADR-004 | pendiente usuario |
+| E4 — acta de validación de contenido (Coordinación) | ADR-004/F0-14 | pendiente usuario |
+| `api_rate_limit`/WAF perimetral y dominio propio (`CLOUDFLARE_ZONE`) | ADR-006/Q-02 | P2 |
+| Endurecimiento JWKS (límite bytes/DNS rebinding), Vitest en CI | PR #99/#102 | P2 |
+| Offline Dexie/LWW (OFF-01…04), Kanban M11 completo, presencia | ADR-003/G1 | F2 |
+| E2E UI Playwright completo en staging; mocks WebSocket restantes | F1-16/F1-17 | P2 |
+| R2 versionado/lifecycle archive; headers de seguridad; workflow deploy CI | docs/07 | P2 |
+| Privacidad/ARCO, Aula/EF-11/M12, EF-13 NOM-151, laboratorios externos/PDF | F2/F3 | F2/F3 |
+| `verificado_v3` server-side, join profiles en read-only, filtro BHE UI | F1-15 | P2 |
+
 ## Siguiente tarea
 
-`F1-01 — Auth con custom claims y roles` (arquitecto-bd + dev-edge-functions), deps F1-00 ya
-cumplida. Después, la ola F1-02…F1-18 según `ADR-003`/`ADR-006` (F1-17 Realtime es Fase 1).
+**F1-18 cerrada documentalmente.** No hay tarea F1 pendiente. El Product Owner decide el arranque de **Fase 2 / Ola P2** (ver inventario arriba); datos reales siguen bloqueados por **E2/E4**.
 
-**Estado de cierre F1-00:** PR #4 mergeado con squash (**`b4fbc83`**, 2026-11-08); `main` =
-`b4fbc83`, 12 migraciones, 5 suites pgTAP, CI post-merge 2/2 verde. Aprobaciones: spec
-APROBADO (`reports/reviews/PR-4_spec_delta.md`), seguridad VETO LEVANTADO
-(`reports/security/PR-4_security_delta.md`), QA AMARILLO con excepción pgTAP
-(`reports/qa/PR-4_qa.md`).
-
-**Condiciones de seguimiento abiertas (no bloquean F1-01):**
-- `task-13` — pgTAP en CI con Postgres, **antes de G1**.
-- `task-18` — RES-1 (`diagnostics_write` sin INSERT de diagnóstico) + residuales de vistas/DML,
-  **antes de F1-04/M2**.
-- `task-15` — `privacy_requests`/PII ARCO restringido, antes del buzón ARCO (F2).
-
-**F0 cerrada:** PR #2 (`1da64d0`), #3 (`8008a64`) y #5 (`afffb6c`); E1 resuelta por el usuario
-(ruleset `proteccion-main`, count=0 desde 2026-11-07 19:50). Evidencia:
-`reports/F0/00-supervisor_estado.md`, `reports/F0/F0-06_supervisor_branch_protection.md`,
-`reports/F0/F0-13_verificacion_ruleset_e1.md`.
-Pendientes de usuario: **E2** proyecto Supabase staging, **E4** acta de validación de
-contenido. **E1 y E3 resueltas** (ruleset y auth hook).
+**Estado final:** `main` limpio, BD=repo=50, CI 7/7, staging verificado; report22/checkpoint G1 en `reports/`.

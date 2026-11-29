@@ -48,11 +48,11 @@
 
 | # | Actividad | Evidencia de salida |
 |---|---|---|
-| 0.1 | Crear proyectos Supabase `staging` y `piloto`; region sugerida `us-central` (Texas, latencia con Tamaulipas) | Proyectos activos, accesos de equipo configurados |
+| 0.1 | Proyecto Supabase `piloto` `zucalshlfcxejpukshxl` (us-east-1) usado como **dev/staging sintético** mientras no exista staging dedicado (ADR-004 E2) | Proyecto activo; datos solo sintéticos (`.invalid`) |
 | 0.2 | Crear cuenta/zone Cloudflare de la SDFI; DNS base `hidria.[dominio]` | Zone activa |
 | 0.3 | Repo con estructura: `/supabase/migrations`, `/supabase/functions`, `/app` (cliente React), `/docs` (este paquete) | Repo inicializado, CI mínima (lint + build cliente) |
 | 0.4 | Aplicar migración base `02` + seeds `03` en staging | pgTAP suite base en verde |
-| 0.5 | Configurar Auth hook `custom_access_token_hook` (claims `organization_id`, `global_role` desde `profiles`) | JWT con claims verificado (test SEC-04 inverso) |
+| 0.5 | Auth hook `custom_access_token_hook` activo (claims `organization_id`, `tenant_id`, `global_role`) | JWT ES256 con claims verificado en staging |
 | 0.6 | Migración de contenido: **plantillas oficiales → catálogos** (CAT A1-v1 con las 47 preguntas desde el Instructivo Anexo A; `logbook_templates` V1–R5 con agendas; rúbricas y pesos IVOH v1.0; `completeness_items`; banco de preguntas del aula administrado por `service_role`) | Seeds verificados contra documentos oficiales; acta de validación con la Coordinación |
 | 0.7 | Buckets R2: `hidria-reports`, `hidria-docs` (versionado), políticas de ciclo de vida | Buckets creados, credenciales en Vault (§9) |
 
@@ -62,10 +62,23 @@
 |---|---|---|
 | 1.1 | Desplegar EF del MVP: **EF-01, EF-02, EF-03, EF-04, EF-07, EF-08, EF-11** (gates de fase, bitácora, checklist, CAT, reporte, documentos R2, aula). Nota: EF-07 se despliega aquí en su versión esencial (PDF + folio `-R1` + gate 10/10) porque el piloto lo exige como criterio de salida (CAP-02); las capacidades avanzadas de M9 quedan para Fase 3 | Suites de contrato API en verde (API-00…04) |
 | 1.2 | Cliente PWA: módulos M1, M2, M3, M4, M10, M11, M12 (los del prototipo ya verificado) | E2E-01…02, 05…10 en verde |
-| 1.3 | Realtime: canales `diagnostic:{id}`, `org:{id}`, `user:{id}` | RT-01/02 en verde |
+| 1.3 | Realtime: canales privados `diagnostic:{id}`, `org:{id}`, `user:{id}` (`private:true` + `setAuth`) | RT-01/02/03 en verde (staging F1-17) |
 | 1.4 | Sincronización offline (Dexie + cola + LWW por campos) | OFF-01…04 en verde |
 | 1.5 | Publicar PWA en Cloudflare Pages (`staging`, luego `piloto`) con HTTPS + CDN + headers de seguridad | Lighthouse PWA ≥ 90; headers verificados |
 | 1.6 | Desplegar **addendum de privacidad** (buzón ARCO) y aviso de privacidad aprobado | PRIV-01…04 en verde; aviso publicado en login/perfil |
+
+### Estado real de staging (2026-11-29)
+
+| Elemento | Estado |
+|---|---|
+| Repo/BD | `main` con BD=repo=**50**; 0 PRs abiertos |
+| PWA | `https://hidria-staging.pages.dev` (HTTP 200, HTTPS, manifest/SW) |
+| Supabase | `zucalshlfcxejpukshxl` (sintético; E2 pendiente) |
+| Edge Functions | **11 ACTIVE** (EF-01…EF-10, EF-12) |
+| Auth | JWT **ES256 vía JWKS**; runtimes JWKS-only; cache 300 s/timeout 5 s/SSRF; HMAC solo respaldo |
+| R2 | `hidria-docs`/`hidria-reports` privados; solo URL prefirmada; versionado/lifecycle por confirmar P2 |
+| Evidencia | F1-16 EF-08/EF-07 10/10; F1-17 RT-01/02/03 |
+| Gate G1 | **VERDE-OPERATIVO** con E2/E4 y Ola P2 explícitas |
 
 ## Fase 2 — Piloto con 3 industrias ancla
 
