@@ -145,6 +145,19 @@ export interface ReportSummaryData {
   alternativasValidadas: number;
 }
 
+/** Muestra para EF-10 (dictamen de laboratorio). */
+export interface SampleDictamenRow {
+  id: string;
+  diagnosticId: string;
+  organizationId: string;
+  codigo: string;
+  estado: string;
+  paramsSolicitados: string[];
+  normaRef: string | null;
+  acreditacionEma: boolean;
+  dictamenManual: string | null;
+}
+
 /** Balance hídrico para EF-05 (validate-r3). */
 export interface WaterBalanceRow {
   id: string;
@@ -227,6 +240,8 @@ export interface ServiceClient {
   fetchWaterBalance?(balanceId: string): Promise<WaterBalanceRow | null>;
   /** F1-11: ficha de bitácora por id (EF-02). */
   fetchLogbookEntryForEf02?(entryId: string): Promise<LogbookEntryRow | null>;
+  /** F1-14: muestra para EF-10 (tenant/estado/params/norma). */
+  fetchSampleForDictamen?(sampleId: string): Promise<SampleDictamenRow | null>;
   /** F1-12: matriz de completitud (fn_completeness) para EF-07. */
   fetchCompleteness?(diagnosticId: string): Promise<CompletenessRow[]>;
   /** F1-12: estado del diagnóstico para EF-07. */
@@ -986,6 +1001,40 @@ export function createServiceClient(
     }
   };
 
+  const fetchSampleForDictamen = async (
+    sampleId: string,
+  ): Promise<SampleDictamenRow | null> => {
+    const rows = await select<Record<string, unknown>>(
+      `/rest/v1/samples?id=eq.${encodeURIComponent(sampleId)}` +
+        "&select=id,diagnostic_id,organization_id,codigo,estado,params_solicitados,norma_ref,acreditacion_ema,dictamen_manual&limit=1",
+    );
+    if (rows.length === 0) return null;
+    const row = rows[0];
+    if (
+      typeof row.id !== "string" || typeof row.diagnostic_id !== "string" ||
+      typeof row.organization_id !== "string" ||
+      typeof row.estado !== "string" ||
+      !Array.isArray(row.params_solicitados)
+    ) {
+      return null;
+    }
+    return {
+      id: row.id,
+      diagnosticId: row.diagnostic_id,
+      organizationId: row.organization_id,
+      codigo: typeof row.codigo === "string" ? row.codigo : "",
+      estado: row.estado,
+      paramsSolicitados: row.params_solicitados.filter(
+        (value): value is string => typeof value === "string",
+      ),
+      normaRef: typeof row.norma_ref === "string" ? row.norma_ref : null,
+      acreditacionEma: row.acreditacion_ema === true,
+      dictamenManual: typeof row.dictamen_manual === "string"
+        ? row.dictamen_manual
+        : null,
+    };
+  };
+
   const fetchLogbookEntryForEf02 = async (
     entryId: string,
   ): Promise<LogbookEntryRow | null> => {
@@ -1118,6 +1167,7 @@ export function createServiceClient(
     fetchDocumentById,
     fetchDocumentForImport,
     fetchWaterBalance,
+    fetchSampleForDictamen,
     fetchCompleteness,
     fetchReportState,
     fetchReportDocument,

@@ -243,6 +243,24 @@ Reglas obligatorias (detalle en
   `GATE_FICHA` · 422 · 500 saneado; `details.faltantes` con nombres de
   requisitos.
 
+### EF-10 — `ef-10-dictamen` (task-215 / F1-14)
+
+- Ruta: `POST /functions/v1/ef-10-dictamen/samples/{id}/dictamen` (alias
+  `/samples/{id}/dictamen`); auth/claims, **coordinador|equipo**, tenant y
+  anti-enumeración; catálogo `EF-10.dictamen`.
+- Body `{resultados:[{param_code,valor,unidad,metodo?,dictamen:boolean}],
+  informe_document_id?}`; la RPC exige **todos** los `params_solicitados` sin
+  duplicados/extras; la EF valida forma (numérico, unidad, boolean, duplicados)
+  y el gate/EMA/append-only quedan en `fn_register_lab_results` (`service_role`).
+- RPC `fn_register_lab_results(p_user_id,p_sample_id,p_resultados,
+  p_informe_document_id,p_idempotency_key,p_request_hash)`: GATE_CUSTODIA,
+  `VALIDATION_PARAM_NO_SOLICITADO`, `VALIDATION_LAB_NO_ACREDITADO`,
+  `VALIDATION_RESULTADOS`, `CONFLICT_STATE`; upsert en `quality_parameters` del
+  balance vigente y dictamen global derivado.
+- Respuesta `{sample_id, estado, dictamen_manual,
+  dictamenes:[{param_code,dictamen}]}`; post-commit notificación/`lab_results`
+  best-effort; `Idempotency-Key` opcional (`EF-10.dictamen`).
+
 ## Variables de entorno de las EF
 
 Se configuran con `supabase secrets set` (nunca en el repo). Comunes a
@@ -265,9 +283,8 @@ El job `Edge Functions (Deno)` del CI (#38) ejecuta
 `deno fmt --check
 supabase/functions --ignore=supabase/functions/README.md`,
 `deno lint`, `deno check supabase/functions/_shared` + cada
-`supabase/functions/*/index.ts`, y `deno test supabase/functions/_shared` (**258
+`supabase/functions/*/index.ts`, y `deno test supabase/functions/_shared` (**269
 pruebas**: 101 base + 50 F1-04 + 15 F1-05 + 16 F1-06b + 12 F1-07b + 17 F1-08b
-
-- 7 F1-09 EF-05 + 6 F1-09 BHE + 8 F1-10 EF-06 + 10 F1-11 EF-02
-- 20 F1-12 EF-07). Sin red ni permisos: DB/RPC, R2 (PUT/GET) y broadcast se
-  inyectan.
++ 7 F1-09 EF-05 + 6 F1-09 BHE + 8 F1-10 EF-06 + 10 F1-11 EF-02
++ 20 F1-12 EF-07 + 7 F1-14 EF-10). Sin red ni permisos: DB/RPC, R2 (PUT/GET) y
+broadcast se inyectan.
