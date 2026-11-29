@@ -1,6 +1,6 @@
 -- F1-15 task-229 â€” pgTAP alternativas R4.
 begin;
-select plan(24);
+select plan(22);
 
 insert into public.organizations (id,name,org_type) values
   ('a0000000-0000-4000-8000-0000000000a1','Org ALT A','srhds'),
