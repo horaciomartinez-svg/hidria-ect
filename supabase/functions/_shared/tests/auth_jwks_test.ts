@@ -8,9 +8,27 @@ import {
   authenticate,
   base64UrlEncode,
   resetJwksCacheForTests,
-  verifyJwtWithJwks,
+  verifyJwtWithJwks as verifyJwtWithJwksRaw,
 } from "../auth.ts";
 import { ApiError } from "../errors.ts";
+
+/** P2-01: `expectedOrigin` es obligatorio; las pruebas lo derivan de la URL salvo override. */
+function verifyJwtWithJwks(
+  token: string,
+  url: string,
+  fetchImpl: typeof fetch = fetch,
+  options: Record<string, unknown> = {},
+): ReturnType<typeof verifyJwtWithJwksRaw> {
+  return verifyJwtWithJwksRaw(
+    token,
+    url,
+    fetchImpl,
+    {
+      expectedOrigin: new URL(url).origin,
+      ...options,
+    } as Parameters<typeof verifyJwtWithJwksRaw>[3],
+  );
+}
 
 const ISSUER = "https://test.supabase.co/auth/v1";
 const AUD = "authenticated";

@@ -38,7 +38,7 @@ Deno.test("deleteObject: firma DELETE y devuelve deleted", async () => {
   const { fetchImpl, calls } = fakeFetch(204);
   const result = await deleteObject(
     CONFIG,
-    "org/o/diag/d/documento.pdf",
+    "org/00000000-0000-4000-8000-000000000001/diag/d1000000-0000-4000-8000-000000000001/a1000000-0000-4000-8000-000000000001.pdf",
     fetchImpl,
     FIXED_NOW,
   );
@@ -51,7 +51,9 @@ Deno.test("deleteObject: firma DELETE y devuelve deleted", async () => {
     true,
   );
   assertEquals(
-    calls[0].url.includes("hidria-reports/org/o/diag/d/documento.pdf"),
+    calls[0].url.includes(
+      "hidria-reports/org/00000000-0000-4000-8000-000000000001/diag/d1000000-0000-4000-8000-000000000001/a1000000-0000-4000-8000-000000000001.pdf",
+    ),
     true,
   );
 });
@@ -59,7 +61,12 @@ Deno.test("deleteObject: firma DELETE y devuelve deleted", async () => {
 Deno.test("deleteObject: 404 es idempotente (not_found)", async () => {
   const { fetchImpl } = fakeFetch(404);
   assertEquals(
-    await deleteObject(CONFIG, "org/o/diag/d/x.pdf", fetchImpl, FIXED_NOW),
+    await deleteObject(
+      CONFIG,
+      "org/00000000-0000-4000-8000-000000000001/diag/d1000000-0000-4000-8000-000000000001/a1000000-0000-4000-8000-000000000001.pdf",
+      fetchImpl,
+      FIXED_NOW,
+    ),
     "not_found",
   );
 });
@@ -68,7 +75,12 @@ Deno.test("deleteObject: error R2 ⇒ INTERNAL_ERROR saneado", async () => {
   const { fetchImpl } = fakeFetch(500);
   const error = await (async () => {
     try {
-      await deleteObject(CONFIG, "org/o/diag/d/x.pdf", fetchImpl, FIXED_NOW);
+      await deleteObject(
+        CONFIG,
+        "org/00000000-0000-4000-8000-000000000001/diag/d1000000-0000-4000-8000-000000000001/a1000000-0000-4000-8000-000000000001.pdf",
+        fetchImpl,
+        FIXED_NOW,
+      );
       return null;
     } catch (caught) {
       return caught;
@@ -77,12 +89,19 @@ Deno.test("deleteObject: error R2 ⇒ INTERNAL_ERROR saneado", async () => {
   assertEquals(error instanceof ApiError, true);
   assertEquals((error as ApiError).code, "INTERNAL_ERROR");
   assertEquals((error as ApiError).message.includes("compensar"), true);
-  assertEquals((error as ApiError).message.includes("x.pdf"), false);
+  assertEquals((error as ApiError).message.includes("a1000000"), false);
 });
 
 Deno.test("deleteObject: clave inválida no llama a la red", async () => {
   const { fetchImpl, calls } = fakeFetch(204);
-  for (const key of ["", "../otro.pdf", "org//x.pdf", "org\\x.pdf"]) {
+  for (
+    const key of [
+      "",
+      "../otro.pdf",
+      "org//x.pdf",
+      "org\\x.pdf",
+    ]
+  ) {
     let caught: unknown = null;
     try {
       await deleteObject(CONFIG, key, fetchImpl, FIXED_NOW);
@@ -92,5 +111,27 @@ Deno.test("deleteObject: clave inválida no llama a la red", async () => {
     assertEquals(caught instanceof ApiError, true);
     assertEquals((caught as ApiError).code, "INTERNAL_ERROR");
   }
+  assertEquals(calls.length, 0);
+});
+
+Deno.test("deleteObject: key de otro tenant con scope ⇒ error sin red", async () => {
+  const { fetchImpl, calls } = fakeFetch(204);
+  let caught: unknown = null;
+  try {
+    await deleteObject(
+      CONFIG,
+      "org/99999999-9999-4999-8999-999999999999/diag/d1000000-0000-4000-8000-000000000001/a1000000-0000-4000-8000-000000000001.pdf",
+      fetchImpl,
+      FIXED_NOW,
+      {
+        organizationId: "00000000-0000-4000-8000-000000000001",
+        diagnosticId: "d1000000-0000-4000-8000-000000000001",
+      },
+    );
+  } catch (error) {
+    caught = error;
+  }
+  assertEquals(caught instanceof ApiError, true);
+  assertEquals((caught as ApiError).code, "INTERNAL_ERROR");
   assertEquals(calls.length, 0);
 });

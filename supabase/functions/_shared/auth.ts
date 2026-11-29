@@ -326,16 +326,15 @@ function assertClaimTimes(
       throw authInvalid({ reason: "token_no_vigente_aun" });
     }
   }
-  if (claims.iat !== undefined) {
-    if (typeof claims.iat !== "number" || !Number.isFinite(claims.iat)) {
-      throw authInvalid({ reason: "iat_invalido" });
-    }
-    if (claims.iat - clockSkewSeconds > nowSeconds) {
-      throw authInvalid({ reason: "iat_futuro" });
-    }
-    if (nowSeconds - claims.iat > maxTokenAgeSeconds + clockSkewSeconds) {
-      throw authInvalid({ reason: "iat_viejo" });
-    }
+  if (typeof claims.iat !== "number" || !Number.isFinite(claims.iat)) {
+    // SEC-P2-01-06: sin iat no se puede acotar la antigüedad del token.
+    throw authInvalid({ reason: "iat_invalido" });
+  }
+  if (claims.iat - clockSkewSeconds > nowSeconds) {
+    throw authInvalid({ reason: "iat_futuro" });
+  }
+  if (nowSeconds - claims.iat > maxTokenAgeSeconds + clockSkewSeconds) {
+    throw authInvalid({ reason: "iat_viejo" });
   }
 }
 
@@ -394,8 +393,8 @@ export function isDiagnosticRole(value: string): value is DiagnosticRole {
  */
 /** Configuración/caché JWKS (SEC-PR99-04): TTL, timeout, single-flight y rotación. */
 export interface JwksVerifyOptions {
-  /** Origen permitido del JWKS (p. ej. `https://<ref>.supabase.co`); anti-SSRF. */
-  expectedOrigin?: string;
+  /** Origen permitido del JWKS (p. ej. `https://<ref>.supabase.co`); obligatorio. */
+  expectedOrigin: string;
   /** Reloj inyectable para pruebas de TTL. */
   now?: () => number;
   /** Timeout de fetch JWKS (default 5 s; inyectable en pruebas). */
@@ -444,7 +443,7 @@ function evictJwksCacheIfNeeded(): void {
   }
 }
 
-function assertJwksUrl(raw: string, expectedOrigin?: string): void {
+function assertJwksUrl(raw: string, expectedOrigin: string): void {
   let url: URL;
   try {
     url = new URL(raw);
@@ -459,22 +458,20 @@ function assertJwksUrl(raw: string, expectedOrigin?: string): void {
     /^127\./.test(host) || /^10\./.test(host) ||
     /^192\.168\./.test(host) || /^169\.254\./.test(host) ||
     /^172\.(1[6-9]|2\d|3[0-1])\./.test(host);
-  let expected: URL | null = null;
-  if (expectedOrigin !== undefined) {
-    try {
-      expected = new URL(expectedOrigin);
-    } catch {
-      throw authInvalid({ reason: "jwks_url_invalida" });
-    }
-    if (expected.protocol !== "https:") {
-      throw authInvalid({ reason: "jwks_url_invalida" });
-    }
+  let expected: URL;
+  try {
+    expected = new URL(expectedOrigin);
+  } catch {
+    throw authInvalid({ reason: "jwks_url_invalida" });
+  }
+  if (expected.protocol !== "https:") {
+    throw authInvalid({ reason: "jwks_url_invalida" });
   }
   if (
     url.protocol !== "https:" || url.username.length > 0 ||
     url.password.length > 0 || privateHost || ipv4Literal || ipv6Literal ||
     (url.port !== "" && url.port !== "443") ||
-    (expected !== null && url.origin !== expected.origin)
+    url.origin !== expected.origin
   ) {
     throw authInvalid({ reason: "jwks_url_invalida" });
   }
@@ -535,7 +532,7 @@ async function readJwksBody(response: Response): Promise<unknown> {
     }
   }
   const contentType = response.headers.get("content-type");
-  if (contentType !== null && !contentType.toLowerCase().includes("json")) {
+  if (contentType === null || !contentType.toLowerCase().includes("json")) {
     throw authInvalid({ reason: "jwks_contenido_invalido" });
   }
   const readLimited = async (): Promise<Uint8Array> => {
@@ -688,7 +685,7 @@ export async function verifyJwtWithJwks(
   token: string,
   jwksUrl: string,
   fetchImpl: typeof fetch = fetch,
-  options: JwksVerifyOptions = {},
+  options: JwksVerifyOptions,
 ): Promise<SupabaseJwtClaims> {
   const decoded = decodeJwt(token);
   const alg = decoded.header.alg;

@@ -225,25 +225,31 @@ async function compensateUpload(
   config: ReportConfig,
   r2Key: string,
   documentId: string,
+  organizationId: string,
+  diagnosticId: string,
 ): Promise<void> {
   try {
     if (deps.client.isDocumentReferenced === undefined) {
       // Fail-safe: sin comprobación de referencias no se borra.
       return;
     }
-    const referenced = await deps.client.isDocumentReferenced(
-      documentId,
+    // Relectura inmediatamente antes del DELETE: si un register concurrente ganó
+    // entre la comprobación y el borrado, no se toca el objeto (SEC-P2-01-11/12).
+    if (await deps.client.isDocumentReferenced(documentId, r2Key)) return;
+    if (await deps.client.isDocumentReferenced(documentId, r2Key)) return;
+    await (deps.deleteObject ?? deleteObject)(
+      config.r2Reports,
       r2Key,
+      fetch,
+      () => new Date(),
+      { organizationId, diagnosticId },
     );
-    if (referenced) return;
-    await (deps.deleteObject ?? deleteObject)(config.r2Reports, r2Key);
   } catch {
     try {
       const keyHash = await sha256Hex(r2Key);
       console.error(JSON.stringify({
         event: "report_orphan",
         r2_key_hash: keyHash,
-        document_id: documentId,
       }));
     } catch {
       // La compensación es best-effort; nunca sustituye al error original.
@@ -492,7 +498,14 @@ export function createReportHandler(
         }
       } catch (error) {
         if (uploaded) {
-          await compensateUpload(deps, config, r2Key, documentId);
+          await compensateUpload(
+            deps,
+            config,
+            r2Key,
+            documentId,
+            state.organizationId,
+            diagnosticId,
+          );
         }
         throw error;
       }

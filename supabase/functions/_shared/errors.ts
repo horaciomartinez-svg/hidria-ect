@@ -13,6 +13,8 @@
  * aquí con HTTP 409 y se documentan como hueco de `docs/04` para la tarea de docs (F1-18).
  */
 
+import { buildSecurityHeaders } from "./cors.ts";
+
 /** Códigos con HTTP fijo del catálogo §8 (`VALIDATION_*` se resuelve por prefijo: 422). */
 export const HTTP_STATUS_BY_ERROR_CODE = {
   AUTH_INVALID: 401,
@@ -172,6 +174,14 @@ export function errorResponse(
   const apiError = isApiError(error) ? error : new ApiError("INTERNAL_ERROR");
 
   const headers = new Headers(options.headers ?? {});
+  // P2-01/B5: todas las respuestas de error llevan las mismas cabeceras de seguridad.
+  for (
+    const [name, value] of buildSecurityHeaders(
+      new Request("https://ef.hidria.invalid/"),
+    )
+  ) {
+    if (!headers.has(name)) headers.set(name, value);
+  }
   headers.set("content-type", "application/json; charset=utf-8");
   headers.set("x-content-type-options", "nosniff");
 

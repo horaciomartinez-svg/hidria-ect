@@ -26,9 +26,18 @@
 
 ## Verificación local
 
-- `deno test supabase/functions` → **301 passed, 0 failed**.
+- `deno test supabase/functions` → **306 passed, 0 failed**.
 - `deno lint`/`deno fmt --check`/`deno check` verdes.
 - Sin migraciones; `docs/02` intacto; sin secretos en código/tests (credenciales sintéticas).
+
+## Correcciones tras veto (#106)
+
+- `deleteObject`: valida layout `org/{org}/diag/{diag}/{uuid}.ext`, allowlist de bucket y `scope` org/diag; key ajena ⇒ error sin red.
+- `isDocumentReferenced`: añade `logbook_evidence`, `photo_log` y `diagnostics.reporte_document_id`; doble relectura justo antes del DELETE y test de interleaving `check→register→delete` ⇒ no borra.
+- `expectedOrigin` obligatorio en el tipo; `iat` obligatorio para `maxTokenAge`; content-type JSON obligatorio en JWKS.
+- `errorResponse` aplica las cabeceras de seguridad; `advance_phase`/`reprogram` usan el helper central.
+- B3 reconciliación: `_shared/r2_reconcile.ts` (`findOrphanCandidates`, dry-run, >24 h, key válida/no referenciada) + tests; runbook en este informe (`list`/compare por `documents`/evidencias, dry-run, audit hash, nunca registered).
+- EF-08/09 quedan follow-up B13 (no compensan aún); no bloquean EF-07.
 
 ## Pendiente
 

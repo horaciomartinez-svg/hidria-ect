@@ -893,6 +893,11 @@ export async function putObject(
   }
 }
 
+function isUuidLike(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+    .test(value);
+}
+
 /**
  * Borra un objeto con SigV4 (solo server-side, P2-01/B1). Idempotente: 2xx/404 = OK.
  * No loguea key/credenciales; error saneado; timeout corto y sin reintentos.
@@ -902,6 +907,7 @@ export async function deleteObject(
   key: string,
   fetchImpl: typeof fetch = fetch,
   now: () => Date = () => new Date(),
+  scope?: { readonly organizationId: string; readonly diagnosticId: string },
 ): Promise<"deleted" | "not_found"> {
   const cleanKey = key.replace(/^\/+/, "");
   if (
@@ -909,6 +915,26 @@ export async function deleteObject(
     cleanKey.includes("//") || cleanKey.includes("\\") ||
     // deno-lint-ignore no-control-regex
     /[\u0000-\u001f\u007f]/.test(cleanKey)
+  ) {
+    throw new ApiError("INTERNAL_ERROR", "Clave de objeto no válida.");
+  }
+  // SEC-P2-01-10: la key debe pertenecer al layout org/{org}/diag/{diag}/{uuid}.ext
+  // y el bucket debe estar en la allowlist; nunca se borra una key arbitraria.
+  const keyMatch =
+    /^org\/([0-9a-f-]{36})\/diag\/([0-9a-f-]{36})\/([0-9a-f-]{36})\.[a-z0-9]{1,10}$/i
+      .exec(cleanKey);
+  const allowedBuckets = new Set(["hidria-docs", "hidria-reports"]);
+  if (
+    keyMatch === null || !allowedBuckets.has(config.bucket) ||
+    !isUuidLike(keyMatch[1]) || !isUuidLike(keyMatch[2]) ||
+    !isUuidLike(keyMatch[3])
+  ) {
+    throw new ApiError("INTERNAL_ERROR", "Clave de objeto no válida.");
+  }
+  if (
+    scope !== undefined &&
+    (keyMatch[1].toLowerCase() !== scope.organizationId.toLowerCase() ||
+      keyMatch[2].toLowerCase() !== scope.diagnosticId.toLowerCase())
   ) {
     throw new ApiError("INTERNAL_ERROR", "Clave de objeto no válida.");
   }

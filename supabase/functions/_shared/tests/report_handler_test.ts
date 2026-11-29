@@ -101,6 +101,7 @@ interface FakeOptions {
   rpc?: RpcResult;
   verify?: "ok" | "missing" | "mismatch";
   referenced?: boolean;
+  referencedSequence?: boolean[];
 }
 
 function makeDeps(options: FakeOptions = {}): {
@@ -174,7 +175,18 @@ function makeDeps(options: FakeOptions = {}): {
     fetchReportState: () => Promise.resolve(state),
     fetchReportDocument: () => Promise.resolve(document),
     fetchReportSummary: () => Promise.resolve(SUMMARY),
-    isDocumentReferenced: () => Promise.resolve(options.referenced ?? false),
+    isDocumentReferenced: (() => {
+      let calls = 0;
+      return () => {
+        const sequence = options.referencedSequence;
+        if (sequence !== undefined && sequence.length > 0) {
+          const value = sequence[Math.min(calls, sequence.length - 1)];
+          calls += 1;
+          return Promise.resolve(value);
+        }
+        return Promise.resolve(options.referenced ?? false);
+      };
+    })(),
     listMemberUserIds: () => Promise.resolve([USER_EQUIPO]),
     insertNotifications: (rows) => {
       recorded.notifications = rows.map((row) => ({
@@ -444,6 +456,16 @@ Deno.test("EF-07 P2-01: compensa PUT huérfano en HEAD/RPC fallidos; no tras éx
   const success = await call("emit-report", {}, {});
   assertEquals(success.response.status, 200);
   assertEquals(success.recorded.deletes.length, 0);
+});
+
+Deno.test("EF-07 P2-01: register concurrente gana entre check y delete ⇒ no borra", async () => {
+  const { response, recorded } = await call("emit-report", {}, {
+    verify: "missing",
+    // Primera relectura false; la segunda (justo antes del DELETE) ya ve la fila.
+    referencedSequence: [false, true],
+  });
+  assertEquals(response.status, 422);
+  assertEquals(recorded.deletes.length, 0);
 });
 
 Deno.test("EF-07 P2-01: no borra si documents/reporte_emissions ya referencia", async () => {

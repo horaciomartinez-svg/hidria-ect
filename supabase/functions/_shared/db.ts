@@ -843,12 +843,26 @@ export function createServiceClient(
         `r2_key.eq.${encodeURIComponent(r2Key)})&select=id&limit=1`,
     );
     if (documents.length > 0) return true;
-    const emissions = await select<Record<string, unknown>>(
-      `/rest/v1/report_emissions?document_id=eq.${
-        encodeURIComponent(documentId)
-      }&select=id&limit=1`,
+    // SEC-P2-01-11: cualquier referencia viva impide borrar el objeto.
+    const encoded = encodeURIComponent(documentId);
+    const [emissions, logbookEvidence, photos, diagnostics] = await Promise.all(
+      [
+        select<Record<string, unknown>>(
+          `/rest/v1/report_emissions?document_id=eq.${encoded}&select=id&limit=1`,
+        ),
+        select<Record<string, unknown>>(
+          `/rest/v1/logbook_evidence?document_id=eq.${encoded}&select=id&limit=1`,
+        ),
+        select<Record<string, unknown>>(
+          `/rest/v1/photo_log?document_id=eq.${encoded}&select=id&limit=1`,
+        ),
+        select<Record<string, unknown>>(
+          `/rest/v1/diagnostics?reporte_document_id=eq.${encoded}&select=id&limit=1`,
+        ),
+      ],
     );
-    return emissions.length > 0;
+    return emissions.length > 0 || logbookEvidence.length > 0 ||
+      photos.length > 0 || diagnostics.length > 0;
   };
 
   const fetchReportSummary = async (

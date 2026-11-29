@@ -40,7 +40,7 @@ import {
   resetJwksCacheForTests,
   type ResourceScope,
   verifyHs256Signature,
-  verifyJwtWithJwks,
+  verifyJwtWithJwks as verifyJwtWithJwksRaw,
   withAuth,
 } from "../auth.ts";
 import { ApiError, errorResponse, statusForErrorCode } from "../errors.ts";
@@ -50,6 +50,25 @@ import { ApiError, errorResponse, statusForErrorCode } from "../errors.ts";
 // ---------------------------------------------------------------------------
 
 const TEST_SECRET = "secreto-sintetico-f1-01b-sin-valor-real";
+
+/** P2-01: `expectedOrigin` obligatorio; las pruebas lo derivan de la URL. */
+function verifyJwtWithJwks(
+  token: string,
+  url: string,
+  fetchImpl: typeof fetch = fetch,
+  options: Record<string, unknown> = {},
+): ReturnType<typeof verifyJwtWithJwksRaw> {
+  return verifyJwtWithJwksRaw(
+    token,
+    url,
+    fetchImpl,
+    {
+      expectedOrigin: new URL(url).origin,
+      ...options,
+    } as Parameters<typeof verifyJwtWithJwksRaw>[3],
+  );
+}
+
 const ISSUER = "https://test.supabase.co/auth/v1";
 const USER_COORDINADOR = "a1000000-0000-4000-8000-000000000001";
 const USER_EQUIPO = "a1000000-0000-4000-8000-000000000002";
