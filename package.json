@@ -12,7 +12,8 @@
     "lint": "npm run lint --workspace app",
     "typecheck": "npm run typecheck --workspace app",
     "guardas": "bash scripts/ci/guardas.sh",
-    "test:e2e": "playwright test -c tests/e2e/playwright.config.ts"
+    "test:e2e": "playwright test -c tests/e2e/playwright.config.ts",
+    "test:unit": "npm run test:unit --workspace app"
   },
   "engines": {
     "node": ">=20"

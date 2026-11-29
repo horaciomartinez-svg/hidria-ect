@@ -1,6 +1,10 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../lib/auth/AuthProvider';
 import { useOnline } from '../../lib/online';
+import { useRealtimeRefresh } from '../../lib/realtime/RealtimeProvider';
+import { ORG_EVENTS } from '../../lib/realtime/manager';
+import { orgTopic } from '../../lib/realtime/types';
 import { useAlternativeDiagnostics } from '../../features/alternatives/hooks';
 import { roleLabel, sanitizeText } from '../../features/alternatives/types';
 
@@ -38,7 +42,13 @@ function Notice({
 export function AlternativesListPage() {
   const { claims } = useAuth();
   const online = useOnline();
-  const { status, data, error } = useAlternativeDiagnostics(claims?.sub);
+  const [reloadKey, setReloadKey] = useState(0);
+  const { status, data, error } = useAlternativeDiagnostics(claims?.sub, reloadKey);
+  useRealtimeRefresh(
+    claims?.organizationId ? orgTopic(claims.organizationId) : null,
+    ORG_EVENTS,
+    () => setReloadKey((value) => value + 1),
+  );
 
   if (!online) {
     return (

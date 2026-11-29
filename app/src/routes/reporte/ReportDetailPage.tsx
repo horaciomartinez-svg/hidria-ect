@@ -2,6 +2,9 @@ import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../../lib/auth/AuthProvider';
 import { useOnline } from '../../lib/online';
+import { useRealtimeRefresh } from '../../lib/realtime/RealtimeProvider';
+import { DIAGNOSTIC_EVENTS } from '../../lib/realtime/manager';
+import { diagnosticTopic } from '../../lib/realtime/types';
 import {
   ReportApiError,
   emitReport,
@@ -27,6 +30,11 @@ export function ReportDetailPage() {
   const online = useOnline();
   const [reloadKey, setReloadKey] = useState(0);
   const { status, data, error } = useReportContext(diagnosticId, claims?.sub, reloadKey);
+  useRealtimeRefresh(
+    diagnosticId ? diagnosticTopic(diagnosticId) : null,
+    DIAGNOSTIC_EVENTS,
+    () => setReloadKey((value) => value + 1),
+  );
   const [notice, setNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<ReportApiError | null>(null);
   const [emitBusy, setEmitBusy] = useState(false);
