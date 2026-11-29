@@ -91,7 +91,6 @@ begin
     end if;
   end if;
   select array_agg(value) into v_req from jsonb_array_elements_text(v_sample.params_solicitados) x(value);
-  select array_agg(distinct value) into v_got from jsonb_array_elements(p_resultados) e, jsonb_array_elements_text(e->'param_code') x(value);
   select array_agg(value) into v_got from (select distinct jsonb_array_elements_text(e->'param_code') value from jsonb_array_elements(p_resultados) e) q;
   if coalesce(array_length(v_got,1),0)=0 or (select count(*) from jsonb_array_elements(p_resultados)) <> array_length(v_got,1)
      or not (v_got @> v_req) or not (v_req @> v_got) then
