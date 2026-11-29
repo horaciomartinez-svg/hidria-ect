@@ -472,6 +472,8 @@ async function fetchJwks(
     const response = await fetchImpl(url, {
       headers: { accept: "application/json" },
       signal: controller.signal,
+      // SEC-PR99-04: no seguir redirecciones (302 a host privado/otro origen).
+      redirect: "error",
     });
     if (!response.ok) throw new Error("jwks_http");
     return normalizeJwksKeys(await response.json());

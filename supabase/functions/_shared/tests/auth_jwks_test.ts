@@ -257,6 +257,31 @@ Deno.test("JWKS: HTTP/red/JSON inválido ⇒ 401 (no 500)", async () => {
   }
 });
 
+Deno.test("JWKS: redirect 302 no se sigue y ⇒ 401 (redirect:error)", async () => {
+  resetJwksCacheForTests();
+  const es = await esFixture();
+  const token = await signEs(claims(), es.privateKey, "kid-es256");
+  let redirectMode: RequestRedirect | undefined;
+  const redirectingFetch =
+    ((_url: string | URL | Request, init?: RequestInit) => {
+      redirectMode = init?.redirect;
+      return Promise.resolve(
+        new Response(null, {
+          status: 302,
+          headers: { location: "https://127.0.0.1/jwks.json" },
+        }),
+      );
+    }) as typeof fetch;
+  await expectAuthInvalid(() =>
+    verifyJwtWithJwks(
+      token,
+      "https://test.supabase.co/jwks-redirect.json",
+      redirectingFetch,
+    )
+  );
+  assertEquals(redirectMode, "error");
+});
+
 Deno.test("JWKS: cache TTL, single-flight y rotación por kid", async () => {
   resetJwksCacheForTests();
   const es = await esFixture();
