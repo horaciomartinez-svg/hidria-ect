@@ -44,5 +44,15 @@
 - Deno no aplica (sin EF); E2E UI alta/validación/read-only/errores.
 - CI 7/7; BD=repo 50; `docs/02` intacto.
 
+
+
+### D8 — Cierres B1–B8 (DB/RPC)
+- **RLS/CRUD:** SELECT membresía; INSERT/UPDATE/DELETE solo coord/equipo con membresía y **solo si** `diagnostics` no tiene cartera validada (ninguna `alternatives.validado_r4=true`); una vez validada, sin INSERT/UPDATE/DELETE (0/42501). DELETE de fila validada ⇒ 42501.
+- **Campos de validación:** `validado_r4/validado_por/validado_en` solo los cambia la RPC; INSERT autenticado con `validado_r4=true` ⇒ 42501; UPDATE directo ⇒ 42501. Backfill forward-only: filas ya validadas conservan `validado_en=created_at`, `validado_por=null` (nullable); no se inventan actores.
+- **RPC:** `fn_validate_alternatives_r4(p_diagnostic_id,p_idempotency_key,p_request_hash)` `SECURITY DEFINER`, ejecutable por `authenticated`, `search_path=public,pg_temp`; `FOR UPDATE` del diagnóstico; `fn_diag_role=auth.uid()` = **coordinador**; estado `activo`, `fase_actual>=4`; **BHE vigente** = `water_balances` del diagnóstico con `estado='validado_r3'` de mayor `version`; **una** ficha `BIT-R4-*` cerrada; ≥1 alternativa; todas con `jerarquia 1..5`, `descripcion` no vacía, `factores_mejora` array ≥1 con códigos F1..F6, `prioridad` válida, `verificado_v3=true`; sin cartera validada previa; actualiza todas con `validado_r4=true/validado_por/auth.uid()/now()`; `audit_log('approve')` con ids/fecha; `api_idempotency` `EF-15.validate-r4` misma tx; errores `GATE_BHE_R3`/`GATE_FICHA`/`CONFLICT_STATE` 409, `VALIDATION_ALTERNATIVAS` 422, `FORBIDDEN_ROLE` 403.
+- **p9:** `≥1 alternativa AND bool_and(validado_r4)`; actualizar la vista (y revalidar F1-12 RPT-02 que inserta una alternativa validada). La emisión 10/10 exige además p4/p6 reales.
+- **Validaciones DB:** CHECK/trigger para jerarquía/descripción/factores/prioridad y no negativos (ya CHECK en columnas); la RPC valida `factores_mejora` contra `ivoh_factors` de la versión vigente; un factor desconocido ⇒ 422.
+- **Tests 200:** RLS tenant/roles, CRUD borrador, bloqueo tras validar, validación solo coordinador, BHE/ficha, todas verificado_v3, inmutabilidad 42501, audit/idempotencia, p9 0/borrador/parcial/todas y 10/10 con p4+p6+p9.
+
 ## Evidencia
 `docs/01` §4.9, `docs/02` `alternatives`, `docs/04` TD-4/EF-06 R4, `docs/05` RPT-01/E2E-06, `main@d4d832a`.
