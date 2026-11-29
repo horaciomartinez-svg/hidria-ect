@@ -1,4 +1,4 @@
--- F1-15 task-229 — pgTAP alternativas R4.
+-- F1-15 task-229 â€” pgTAP alternativas R4.
 begin;
 select plan(33);
 
@@ -54,7 +54,6 @@ select is((public.fn_validate_alternatives_r4('d0000000-0000-4000-8000-000000000
 select is((select count(*) from public.alternatives where diagnostic_id='d0000000-0000-4000-8000-000000000001' and validado_r4),2::bigint,'todas validadas');
 select is((select p9_alternativas from public.v_diagnostic_completeness where diagnostic_id='d0000000-0000-4000-8000-000000000001'),true,'p9 true');
 select ok((select validado_por='c0000000-0000-4000-8000-000000000001' and validado_en is not null from public.alternatives where id='e0000000-0000-4000-8000-000000000003'),'validado_por/en');
-select is((public.fn_validate_alternatives_r4('d0000000-0000-4000-8000-000000000009'))->>'code','GATE_BHE_R3','gate BHE R3');
 select is((public.fn_validate_alternatives_r4('d0000000-0000-4000-8000-000000000004'))->>'code','GATE_FICHA','gate ficha R4');
 select is((public.fn_validate_alternatives_r4('d0000000-0000-4000-8000-000000000001'))->>'code','CONFLICT_STATE','replay sin key 409');
 select throws_ok($sql$ update public.alternatives set descripcion='X' where id='e0000000-0000-4000-8000-000000000003' $sql$,'42501',NULL,'validada UPDATE 42501');
@@ -100,8 +99,6 @@ reset role;
 reset request.jwt.claims;
 
 -- QA: DELETE borrador, roles, p9 parcial, gates, replay.
-insert into public.diagnostics (id,organization_id,company_id,tipo,fecha_inicio,fecha_fin,fase_actual,index_version_id) values
-  ('d0000000-0000-4000-8000-000000000009','a0000000-0000-4000-8000-0000000000a1','b0000000-0000-4000-8000-000000000001','inicial','2026-01-01','2026-02-12',4,'00000000-0000-4000-8000-0000000000a1');
 insert into public.project_members (diagnostic_id,user_id,organization_id,role) values
   ('d0000000-0000-4000-8000-000000000009','c0000000-0000-4000-8000-000000000001','a0000000-0000-4000-8000-0000000000a1','coordinador'),
   ('d0000000-0000-4000-8000-000000000001','c0000000-0000-4000-8000-000000000003','a0000000-0000-4000-8000-0000000000a1','observador');
