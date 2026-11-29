@@ -216,7 +216,7 @@ Una suite automatizada por EF con la matriz: **(rol válido, happy path) · (rol
 | API-01 | EF-01…EF-13 happy paths | Cada response cumple el contrato del §4 del doc 04 (campos, tipos, folios) |
 | API-02 | Todas las EF: cuerpos con campos faltantes/tipos erróneos | 422 `VALIDATION_*` con mensaje accionable; ningún stack trace expuesto |
 | API-03 | EF-05 brecha, EF-10 custodia, EF-07 matriz | Los códigos 409 son **exactamente** los del catálogo §8 del doc 04 (estabilidad de contrato para el cliente) |
-| API-04 | Límite de tasa: 120 req/min desde un usuario | ≥ los últimos dentro del minuto responden 429 `RATE_LIMIT` |
+| API-04 | Límite de tasa: 100 req/min desde un usuario (ADR-006) | ≥ los últimos dentro del minuto responden 429 `RATE_LIMIT` |
 
 ## 4.4 Sincronización offline (OFF) — Playwright con contexto offline
 
