@@ -88,3 +88,22 @@ export function assertNotIncludes(
     fail(`${message}: ${needle}`);
   }
 }
+
+export async function assertRejects(
+  fn: () => Promise<unknown>,
+  errorType?: new (...args: never[]) => Error,
+  message = "se esperaba un rechazo",
+): Promise<Error> {
+  try {
+    await fn();
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      (errorType === undefined || error instanceof errorType)
+    ) {
+      return error;
+    }
+    fail(`${message}: tipo inesperado (${String(error)})`);
+  }
+  fail(message);
+}

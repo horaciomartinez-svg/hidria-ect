@@ -18,6 +18,7 @@ import {
   assertEquals,
   assertMatch,
   assertNotIncludes,
+  assertRejects,
   fail,
 } from "./asserts.ts";
 import {
@@ -38,6 +39,7 @@ import {
   requireTenant,
   type ResourceScope,
   verifyHs256Signature,
+  verifyJwtWithJwks,
   withAuth,
 } from "../auth.ts";
 import { ApiError, errorResponse, statusForErrorCode } from "../errors.ts";
@@ -1123,5 +1125,111 @@ Deno.test("errors: GLOBAL_ROLES cubre los 6 valores de ADR-005", () => {
       "invitado",
       "observador",
     ],
+  );
+});
+
+// ---------------------------------------------------------------------------
+// JWKS ES256/RS256 (F1-16): verificación asimétrica, kid y fail-closed.
+// ---------------------------------------------------------------------------
+
+async function es256Fixture() {
+  const pair = await crypto.subtle.generateKey(
+    { name: "ECDSA", namedCurve: "P-256" },
+    true,
+    ["sign", "verify"],
+  );
+  const publicJwk = await crypto.subtle.exportKey("jwk", pair.publicKey);
+  (publicJwk as Record<string, unknown>).kid = "kid-es256";
+  (publicJwk as Record<string, unknown>).alg = "ES256";
+  const header = base64UrlEncode(
+    new TextEncoder().encode(
+      JSON.stringify({ alg: "ES256", typ: "JWT", kid: "kid-es256" }),
+    ),
+  );
+  const payload = base64UrlEncode(
+    new TextEncoder().encode(JSON.stringify(buildClaims())),
+  );
+  const signature = await crypto.subtle.sign(
+    { name: "ECDSA", hash: "SHA-256" },
+    pair.privateKey,
+    new TextEncoder().encode(`${header}.${payload}`),
+  );
+  const token = `${header}.${payload}.${
+    base64UrlEncode(new Uint8Array(signature))
+  }`;
+  return { token, jwks: { keys: [publicJwk] } };
+}
+
+Deno.test("JWKS: ES256 válido devuelve claims", async () => {
+  const { token, jwks } = await es256Fixture();
+  const claims = await verifyJwtWithJwks(
+    token,
+    "https://example.test/jwks.json",
+    () => Promise.resolve(new Response(JSON.stringify(jwks), { status: 200 })),
+  );
+  assertEquals(claims.sub, buildClaims().sub);
+});
+
+Deno.test("JWKS: HS256 se rechaza (no se acepta legacy con JWKS)", async () => {
+  const token = await signToken(buildClaims());
+  let called = false;
+  await assertRejects(
+    () =>
+      verifyJwtWithJwks(token, "https://example.test/jwks.json", () => {
+        called = true;
+        return Promise.resolve(new Response("{}", { status: 200 }));
+      }),
+    ApiError,
+  );
+  assertEquals(called, false);
+});
+
+Deno.test("JWKS: kid desconocido y firma inválida fallan cerrado", async () => {
+  const { token, jwks } = await es256Fixture();
+  const { token: otherToken } = await es256Fixture();
+  const wrongKid = jwks;
+  wrongKid.keys[0] = { ...wrongKid.keys[0], kid: "otro" } as Record<
+    string,
+    unknown
+  >;
+  await assertRejects(() =>
+    verifyJwtWithJwks(
+      token,
+      "https://example.test/jwks.json",
+      () =>
+        Promise.resolve(
+          new Response(JSON.stringify(wrongKid), { status: 200 }),
+        ),
+    )
+  );
+  await assertRejects(() =>
+    verifyJwtWithJwks(
+      otherToken,
+      "https://example.test/jwks2.json",
+      () =>
+        Promise.resolve(new Response(JSON.stringify(jwks), { status: 200 })),
+    )
+  );
+});
+
+Deno.test("JWKS: fetch caído/HTTP no 200 ⇒ AUTH_INVALID (no 500)", async () => {
+  const { token } = await es256Fixture();
+  await assertRejects(
+    () =>
+      verifyJwtWithJwks(
+        token,
+        "https://example.test/jwks3.json",
+        () => Promise.resolve(new Response("{}", { status: 503 })),
+      ),
+    ApiError,
+  );
+  await assertRejects(
+    () =>
+      verifyJwtWithJwks(
+        token,
+        "https://example.test/jwks4.json",
+        () => Promise.reject(new Error("network")),
+      ),
+    ApiError,
   );
 });
