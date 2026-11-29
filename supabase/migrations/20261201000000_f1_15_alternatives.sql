@@ -34,14 +34,14 @@ drop policy if exists alternatives_upd on public.alternatives;
 drop policy if exists alternatives_del on public.alternatives;
 create policy alternatives_ins on public.alternatives for insert to authenticated with check (
   is_diagnostic_member(diagnostic_id) and my_diagnostic_role(diagnostic_id) in ('coordinador','equipo')
-  and not exists (select 1 from public.alternatives a where a.diagnostic_id=diagnostic_id and a.validado_r4));
+  );
 create policy alternatives_upd on public.alternatives for update to authenticated using (
   is_diagnostic_member(diagnostic_id) and my_diagnostic_role(diagnostic_id) in ('coordinador','equipo')
-  and not exists (select 1 from public.alternatives a where a.diagnostic_id=diagnostic_id and a.validado_r4))
+  )
   with check (is_diagnostic_member(diagnostic_id) and my_diagnostic_role(diagnostic_id) in ('coordinador','equipo'));
 create policy alternatives_del on public.alternatives for delete to authenticated using (
   is_diagnostic_member(diagnostic_id) and my_diagnostic_role(diagnostic_id) in ('coordinador','equipo')
-  and not exists (select 1 from public.alternatives a where a.diagnostic_id=diagnostic_id and a.validado_r4));
+  );
 
 create or replace function public.fn_validate_alternatives_r4(
   p_diagnostic_id uuid, p_idempotency_key text default null, p_request_hash text default null
