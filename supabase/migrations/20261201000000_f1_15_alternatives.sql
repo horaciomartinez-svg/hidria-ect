@@ -60,7 +60,7 @@ begin
   end if;
   select * into v_diag from public.diagnostics where id=p_diagnostic_id for update;
   if not found then return jsonb_build_object('ok',false,'code','FORBIDDEN_NOT_MEMBER','message','Diagnóstico inexistente.'); end if;
-  if public.fn_diag_role(auth.uid(),p_diagnostic_id) not in ('coordinador','equipo') or public.fn_diag_role(auth.uid(),p_diagnostic_id) is null then
+  if public.fn_diag_role(auth.uid(),p_diagnostic_id) is distinct from 'coordinador' then
     return jsonb_build_object('ok',false,'code','FORBIDDEN_ROLE','message','Solo coordinador valida R4.');
   end if;
   if v_diag.estado <> 'activo' or v_diag.fase_actual < 4 then return jsonb_build_object('ok',false,'code','CONFLICT_STATE','message','Diagnóstico no activo/fase 4.'); end if;

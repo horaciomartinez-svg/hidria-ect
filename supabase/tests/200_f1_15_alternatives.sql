@@ -54,7 +54,7 @@ reset request.jwt.claims;
 
 set local role authenticated;
 set local request.jwt.claims='{"sub":"c0000000-0000-4000-8000-000000000002","organization_id":"a0000000-0000-4000-8000-0000000000a1","global_role":"equipo"}';
-select is((public.fn_validate_alternatives_r4('d0000000-0000-4000-8000-000000000002'))->>'ok','true','equipo valida R4');
+select is((public.fn_validate_alternatives_r4('d0000000-0000-4000-8000-000000000002'))->>'code','FORBIDDEN_ROLE','equipo no valida R4');
 reset role;
 reset request.jwt.claims;
 
