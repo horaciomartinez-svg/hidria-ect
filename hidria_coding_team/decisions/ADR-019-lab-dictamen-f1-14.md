@@ -72,5 +72,16 @@ Laboratorios externos sin cuenta, carga de PDFs/informe, automatización F2-01 y
 - **B8 inmutabilidad:** `lab_results` append-only, corrección = muestra nueva; `samples.dictamen_*` inmutables tras dictamen; tests `190` cubren RLS, gate 2/3 vs 3/3, params, EMA, append-only/42501, tres dictámenes, p6, audit/idempotencia.
 - **B9 EF/UI:** EF-10 es la única vía de escritura (RPC service_role); la UI no inserta en `lab_results`/`samples`; `informe_document_id` opcional validado.
 
+
+
+### D11 — Cierres EF-10/propagación
+- **Propagación CUS-02:** se añade `lab_results.id uuid NOT NULL DEFAULT gen_random_uuid() UNIQUE` (forward-only) y FK `quality_parameters.lab_result_id → lab_results.id`; la RPC, en la misma tx, hace upsert en `quality_parameters` del **balance vigente** del diagnóstico (mayor `version`) para cada `param_code` con `valor`, `unidad`, `dictamen` y `lab_result_id`. Si no hay balance, no falla (solo no propaga).
+- **Parámetros:** se exige el conjunto **exacto** de `params_solicitados` (todos, sin duplicados ni extras).
+- **Norma/EMA:** `NOM-001`, `NOM-002`, `NOM-003` exigen `acreditacion_ema=true`; `condiciones_particulares`/`proceso` no. Incumple ⇒ 422 `VALIDATION_LAB_NO_ACREDITADO`.
+- **Ruta/catálogo EF-10:** `POST /functions/v1/ef-10-dictamen/samples/{sample_id}/dictamen` (alias `/samples/{id}/dictamen`); catálogo auth `EF-10.dictamen` (coordinador/equipo). Respuesta `{sample_id,estado,dictamen_manual,dictamenes:[{param_code,dictamen}]}`.
+- **Errores:** `GATE_CUSTODIA` 409 (P0001), `VALIDATION_PARAM_NO_SOLICITADO`/`VALIDATION_LAB_NO_ACREDITADO`/`VALIDATION_RESULTADOS` 422, `CONFLICT_STATE` 409, 401/403, 500 saneado.
+- **Idempotencia/evento:** `EF-10.dictamen` con hash de request; replay idéntico devuelve original; post-commit `lab_results` best-effort.
+- **p6:** se mantiene “existe `lab_results.dictamen is not null`”; la propagación no altera la matriz.
+
 ## Evidencia
 `docs/01` §4.7, `docs/02` `lab_results`, `docs/04` EF-10, `docs/05` CUS-01…04, `main@15fb80f`.
