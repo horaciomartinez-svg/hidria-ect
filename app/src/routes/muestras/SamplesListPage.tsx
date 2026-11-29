@@ -2,6 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../lib/auth/AuthProvider';
 import { useOnline } from '../../lib/online';
+import { useRealtimeRefresh } from '../../lib/realtime/RealtimeProvider';
+import { ORG_EVENTS } from '../../lib/realtime/manager';
+import { orgTopic } from '../../lib/realtime/types';
 import { createSample, listQualityParameters } from '../../features/samples/api';
 import { useSamplesList } from '../../features/samples/hooks';
 import {
@@ -69,6 +72,11 @@ export function SamplesListPage() {
   const { claims } = useAuth();
   const online = useOnline();
   const [reloadKey, setReloadKey] = useState(0);
+  useRealtimeRefresh(
+    claims?.organizationId ? orgTopic(claims.organizationId) : null,
+    ORG_EVENTS,
+    () => setReloadKey((value) => value + 1),
+  );
   const { status, data, error } = useSamplesList(claims?.sub, reloadKey);
   const [catalog, setCatalog] = useState<QualityParameter[]>([]);
   const [catalogError, setCatalogError] = useState<string | null>(null);

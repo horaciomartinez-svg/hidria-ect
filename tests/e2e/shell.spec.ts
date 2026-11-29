@@ -118,7 +118,7 @@ test.describe('rutas protegidas y sesión', () => {
     await page.goto('/');
     await expect(sessionPanel(page)).toBeVisible();
 
-    await page.locator('details summary').click();
+    await page.getByTestId('session-menu-summary').click();
     await page.getByRole('button', { name: 'Cerrar sesión' }).click();
 
     await expect(page).toHaveURL(/\/login$/);

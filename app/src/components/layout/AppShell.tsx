@@ -4,7 +4,11 @@ import { useAuth } from '../../lib/auth/AuthProvider';
 import { GLOBAL_ROLE_LABEL } from '../../lib/auth/claims';
 import { APP_VERSION } from '../../lib/config';
 import { useOnline } from '../../lib/online';
+import { useRealtimeRefresh } from '../../lib/realtime/RealtimeProvider';
+import { ORG_EVENTS } from '../../lib/realtime/manager';
+import { orgTopic } from '../../lib/realtime/types';
 import { UpdateBanner } from '../pwa/UpdateBanner';
+import { NotificationBell } from './NotificationBell';
 import {
   NAV_GROUPS,
   moduleByPath,
@@ -98,8 +102,11 @@ function SessionMenu() {
   };
 
   return (
-    <details className="group relative">
-      <summary className="flex min-w-0 cursor-pointer list-none items-center gap-2 rounded-md border border-line bg-panel px-2.5 py-1.5 text-xs text-slate-700 hover:border-hidria-200">
+    <details className="group relative" data-testid="session-menu">
+      <summary
+        className="flex min-w-0 cursor-pointer list-none items-center gap-2 rounded-md border border-line bg-panel px-2.5 py-1.5 text-xs text-slate-700 hover:border-hidria-200"
+        data-testid="session-menu-summary"
+      >
         <span
           aria-hidden="true"
           className="flex h-6 w-6 items-center justify-center rounded-full bg-hidria-700 font-mono text-[10px] font-semibold text-white"
@@ -269,6 +276,15 @@ export function AppShell() {
   const location = useLocation();
   const [navOpen, setNavOpen] = useState(false);
   const module = moduleByPath(location.pathname);
+  const { claims } = useAuth();
+
+  // El shell mantiene `org:{organizationId}` caliente (ADR-021) y las vistas que
+  // consumen `kanban_refresh` refrescan sus propias queries; el callback es no-op.
+  useRealtimeRefresh(
+    claims?.organizationId ? orgTopic(claims.organizationId) : null,
+    ORG_EVENTS,
+    () => {},
+  );
 
   useEffect(() => {
     document.title = module
@@ -345,6 +361,7 @@ export function AppShell() {
                 {online ? 'En línea' : 'Sin conexión'}
               </span>
               <OrganizationSelector />
+              <NotificationBell />
               <SessionMenu />
             </div>
           </div>

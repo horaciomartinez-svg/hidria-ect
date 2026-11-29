@@ -2,6 +2,9 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../../lib/auth/AuthProvider';
 import { useOnline } from '../../lib/online';
+import { useRealtimeRefresh } from '../../lib/realtime/RealtimeProvider';
+import { DIAGNOSTIC_EVENTS } from '../../lib/realtime/manager';
+import { diagnosticTopicForSample } from '../../lib/realtime/topics';
 import { SampleApiError, addCustodyTransfer } from '../../features/samples/api';
 import { useSampleContext } from '../../features/samples/hooks';
 import { LaboratorySection } from './LaboratorySection';
@@ -35,6 +38,11 @@ export function SampleDetailPage() {
   const online = useOnline();
   const [reloadKey, setReloadKey] = useState(0);
   const { status, data, error } = useSampleContext(sampleId, claims?.sub, reloadKey);
+  useRealtimeRefresh(
+    diagnosticTopicForSample(data?.sample),
+    DIAGNOSTIC_EVENTS,
+    () => setReloadKey((value) => value + 1),
+  );
   const [form, setForm] = useState<TransferInput>(emptyTransfer);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
