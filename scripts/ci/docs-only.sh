@@ -31,4 +31,4 @@ while IFS= read -r file; do
   esac
 done <<< "$files"
 
-echo "docs_only=$docs_only" >> "${GITHUB_OUTPUT:-/dev/stdout}"
+echo "docs_only=$docs_only"
