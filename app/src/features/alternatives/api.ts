@@ -267,6 +267,13 @@ interface RpcEnvelope {
   data?: { diagnostic_id?: string; validadas?: number; validado_en?: string };
 }
 
+function statusForCode(code?: string): number {
+  if (code === 'FORBIDDEN_ROLE' || code === 'FORBIDDEN_NOT_MEMBER') return 403;
+  if ((code ?? '').startsWith('VALIDATION')) return 422;
+  if (code === 'CONFLICT_STATE' || code === 'GATE_BHE_R3' || code === 'GATE_FICHA') return 409;
+  return 409;
+}
+
 function rpcError(status: number, envelope: RpcEnvelope | null, fallback: string): AlternativeApiError {
   const code = envelope?.code;
   const kind: AlternativeErrorKind =
@@ -296,11 +303,19 @@ export async function validateAlternativesR4(diagnosticId: string): Promise<Vali
     p_request_hash: null,
   });
   if (error) {
-    throw rpcError(409, { code: error.code, message: error.message }, error.message ?? 'No fue posible validar la cartera R4.');
+    throw rpcError(
+      statusForCode(error.code),
+      { code: error.code, message: error.message },
+      error.message ?? 'No fue posible validar la cartera R4.',
+    );
   }
   const envelope = (data ?? null) as RpcEnvelope | null;
   if (!envelope || envelope.ok !== true) {
-    throw rpcError(409, envelope, 'La validación R4 no está disponible para esta cartera.');
+    throw rpcError(
+      statusForCode(envelope?.code),
+      envelope,
+      'La validación R4 no está disponible para esta cartera.',
+    );
   }
   const result = envelope.data ?? {};
   return {

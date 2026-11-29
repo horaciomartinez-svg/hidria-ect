@@ -7,7 +7,7 @@
 | **Rama** | `feature/F1-15a-alternativas-ui` |
 | **Base** | `main` = `d4d832a`; ADR-020 `ef37db1` |
 | **Alcance** | `/alternativas` + `/alternativas/:diagnosticId`: lista, CRUD borrador, `verificado_v3`, retorno opcional, Validar R4 (RPC), gates informativos, read-only, errores, a11y/offline/E2E |
-| **Conclusión** | **VERDE local** — `lint` 0 · `typecheck` 0 · `build` 0 · E2E **114 passed + 6 skipped** (9 casos M9 ALT); CI 7/7 en el PR |
+| **Conclusión** | **VERDE local** — `lint` 0 · `typecheck` 0 · `build` 0 · E2E ALT **10 casos**; CI 7/7 en el PR |
 
 ---
 
@@ -50,7 +50,7 @@
 - `app/src/routes/alternativas/AlternativesDetailPage.tsx` — cartera, CRUD, gates, validación,
   read-only, confirmación de borrado.
 - `app/src/router.tsx` — rutas `/alternativas` y `/alternativas/:diagnosticId`.
-- `tests/e2e/alternativas.spec.ts` — 9 casos UI-level.
+- `tests/e2e/alternativas.spec.ts` — 10 casos UI-level.
 - Este reporte.
 
 ## 4. E2E (UI-level)
@@ -68,7 +68,7 @@ mockeada:
 | 6 | observador solo lectura | OK |
 | 7 | cartera validada read-only con validador/fecha | OK |
 | 8 | validación local descripción/factores/verificado | OK |
-| 9 | vacío y offline | OK |
+| 9 | errores 403/422 canónicos de la RPC | OK |\n| 10 | vacío y offline | OK |
 
 **No cubierto por este E2E:** RLS/trigger/RPC/auditoría/p9 reales (pgTAP F1-15b/c) y E2E real local;
 el job local ejecuta `empresas.local.spec.ts`; M9 ALT real se documenta como **no aplicable** en esta
@@ -81,7 +81,7 @@ npm run lint       → eslint src ..................................... EXIT 0
 npm run typecheck  → tsc --noEmit && tsc -p tsconfig.sw.json --noEmit  EXIT 0
 npm run build      → … vite build ................................... EXIT 0
                      PWA v2.0.0 · injectManifest · precache 11 entries
-npm run test:e2e   → 114 passed + 6 skipped (11 shell + 14 M1 + 2 guard + 7 M3 + 8 M4 + 8 M5 + 9 M6 + 10 M8 + 9 M10 + 8 M9 + 10 M7 + 9 M7 Lab + 9 M9 ALT) EXIT 0
+npm run test:e2e   → 115 passed + 6 skipped (incluye 10 casos M9 ALT) EXIT 0
 ```
 
 ## 6. Pendientes / coordinación

@@ -279,6 +279,29 @@ test.describe('M9 — Alternativas y validación R4', () => {
     expect(state.rpcCalls).toHaveLength(1);
   });
 
+  test('errores 403 y 422 canónicos de la RPC', async ({ page }) => {
+    const state = await mockAlternatives(page, {
+      rpcError: {
+        status: 403,
+        body: { code: 'FORBIDDEN_ROLE', message: 'Sólo coordinación puede validar R4.' },
+      },
+    });
+    await seedSession(page, CLAIMS_COORD);
+    await page.goto(`/alternativas/${DIAG}`);
+
+    await page.getByTestId('alternatives-validate').click();
+    await expect(page.getByTestId('alternatives-error')).toContainText('FORBIDDEN_ROLE');
+    await expect(page.getByTestId('alternatives-error')).toContainText('Sólo coordinación');
+
+    state.rpcError = {
+      status: 422,
+      body: { code: 'VALIDATION_ALTERNATIVAS', message: 'Hay alternativas incompletas.' },
+    };
+    await page.getByTestId('alternatives-validate').click();
+    await expect(page.getByTestId('alternatives-error')).toContainText('VALIDATION_ALTERNATIVAS');
+    await expect(page.getByTestId('alternatives-error')).toContainText('incompletas');
+  });
+
   test('equipo captura pero no valida', async ({ page }) => {
     await mockAlternatives(page, { role: 'equipo' });
     await seedSession(page, CLAIMS_EQUIPO);
