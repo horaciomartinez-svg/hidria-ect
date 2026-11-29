@@ -32,12 +32,12 @@
 
 ## Correcciones tras veto (#106)
 
-- `deleteObject`: valida layout `org/{org}/diag/{diag}/{uuid}.ext`, allowlist de bucket y `scope` org/diag; key ajena ⇒ error sin red.
-- `isDocumentReferenced`: añade `logbook_evidence`, `photo_log` y `diagnostics.reporte_document_id`; doble relectura justo antes del DELETE y test de interleaving `check→register→delete` ⇒ no borra.
+- `deleteObject`: `scope` org/diag **obligatorio** en la firma, layout `org/{org}/diag/{diag}/{uuid}.ext` y allowlist de bucket; key ajena ⇒ error sin red. No se invoca desde EF-07.
+- `isDocumentReferenced`: añade `logbook_evidence`, `photo_log` y `diagnostics.reporte_document_id`; EF-07 no borra automáticamente (B7) y los tests verifican 0 deletes.
 - `expectedOrigin` obligatorio en el tipo; `iat` obligatorio para `maxTokenAge`; content-type JSON obligatorio en JWKS.
 - `errorResponse` aplica las cabeceras de seguridad; `advance_phase`/`reprogram` usan el helper central.
-- B3 reconciliación: `_shared/r2_reconcile.ts` (`findOrphanCandidates`, dry-run, >24 h, key válida/no referenciada) + tests; runbook en este informe (`list`/compare por `documents`/evidencias, dry-run, audit hash, nunca registered).
-- EF-08/09 quedan follow-up B13 (no compensan aún); no bloquean EF-07.
+- B8 reconciliación: `_shared/r2_reconcile.ts` + **job dry-run** `supabase/functions/scripts/r2_reconcile.ts` (input JSON, no borra) + tests; **runbook `docs/07` §5.8** (listar, exportar referencias, dry-run, revisión, audit hash, nunca registered). Cubre EF-07/EF-08/evidencias como candidatos.
+- EF-08/09 no compensan (sin condición atómica); quedan cubiertos por el job/runbook B3, no por borrado automático.
 
 ## Pendiente
 

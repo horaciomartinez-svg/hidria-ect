@@ -905,9 +905,9 @@ function isUuidLike(value: string): boolean {
 export async function deleteObject(
   config: R2Config,
   key: string,
+  scope: { readonly organizationId: string; readonly diagnosticId: string },
   fetchImpl: typeof fetch = fetch,
   now: () => Date = () => new Date(),
-  scope?: { readonly organizationId: string; readonly diagnosticId: string },
 ): Promise<"deleted" | "not_found"> {
   const cleanKey = key.replace(/^\/+/, "");
   if (
@@ -932,9 +932,8 @@ export async function deleteObject(
     throw new ApiError("INTERNAL_ERROR", "Clave de objeto no válida.");
   }
   if (
-    scope !== undefined &&
-    (keyMatch[1].toLowerCase() !== scope.organizationId.toLowerCase() ||
-      keyMatch[2].toLowerCase() !== scope.diagnosticId.toLowerCase())
+    keyMatch[1].toLowerCase() !== scope.organizationId.toLowerCase() ||
+    keyMatch[2].toLowerCase() !== scope.diagnosticId.toLowerCase()
   ) {
     throw new ApiError("INTERNAL_ERROR", "Clave de objeto no válida.");
   }

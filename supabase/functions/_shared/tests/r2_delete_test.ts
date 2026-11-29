@@ -16,6 +16,10 @@ const CONFIG: R2Config = {
 };
 
 const FIXED_NOW = () => new Date("2026-11-29T12:00:00Z");
+const SCOPE = {
+  organizationId: "00000000-0000-4000-8000-000000000001",
+  diagnosticId: "d1000000-0000-4000-8000-000000000001",
+};
 
 interface Call {
   url: string;
@@ -39,6 +43,7 @@ Deno.test("deleteObject: firma DELETE y devuelve deleted", async () => {
   const result = await deleteObject(
     CONFIG,
     "org/00000000-0000-4000-8000-000000000001/diag/d1000000-0000-4000-8000-000000000001/a1000000-0000-4000-8000-000000000001.pdf",
+    SCOPE,
     fetchImpl,
     FIXED_NOW,
   );
@@ -64,6 +69,7 @@ Deno.test("deleteObject: 404 es idempotente (not_found)", async () => {
     await deleteObject(
       CONFIG,
       "org/00000000-0000-4000-8000-000000000001/diag/d1000000-0000-4000-8000-000000000001/a1000000-0000-4000-8000-000000000001.pdf",
+      SCOPE,
       fetchImpl,
       FIXED_NOW,
     ),
@@ -78,6 +84,7 @@ Deno.test("deleteObject: error R2 ⇒ INTERNAL_ERROR saneado", async () => {
       await deleteObject(
         CONFIG,
         "org/00000000-0000-4000-8000-000000000001/diag/d1000000-0000-4000-8000-000000000001/a1000000-0000-4000-8000-000000000001.pdf",
+        SCOPE,
         fetchImpl,
         FIXED_NOW,
       );
@@ -104,7 +111,7 @@ Deno.test("deleteObject: clave inválida no llama a la red", async () => {
   ) {
     let caught: unknown = null;
     try {
-      await deleteObject(CONFIG, key, fetchImpl, FIXED_NOW);
+      await deleteObject(CONFIG, key, SCOPE, fetchImpl, FIXED_NOW);
     } catch (error) {
       caught = error;
     }
@@ -121,12 +128,9 @@ Deno.test("deleteObject: key de otro tenant con scope ⇒ error sin red", async 
     await deleteObject(
       CONFIG,
       "org/99999999-9999-4999-8999-999999999999/diag/d1000000-0000-4000-8000-000000000001/a1000000-0000-4000-8000-000000000001.pdf",
+      SCOPE,
       fetchImpl,
       FIXED_NOW,
-      {
-        organizationId: "00000000-0000-4000-8000-000000000001",
-        diagnosticId: "d1000000-0000-4000-8000-000000000001",
-      },
     );
   } catch (error) {
     caught = error;

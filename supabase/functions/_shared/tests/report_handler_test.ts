@@ -211,10 +211,6 @@ function makeDeps(options: FakeOptions = {}): {
         recorded.uploads.push({ key, bytes, contentType });
         return Promise.resolve();
       },
-      deleteObject: (_config, key) => {
-        recorded.deletes.push(key);
-        return Promise.resolve("deleted");
-      },
       presignGet: (_config, key, ttl) => {
         recorded.presigns.push({ key, ttl: ttl ?? 900 });
         return Promise.resolve(URL_PREFIRMADA);
@@ -442,16 +438,16 @@ Deno.test("EF-07 emit 409: reporteEmitible AND exige todos los ok (m1)", async (
   assertEquals(recorded.uploads.length, 0);
 });
 
-Deno.test("EF-07 P2-01: compensa PUT huérfano en HEAD/RPC fallidos; no tras éxito", async () => {
+Deno.test("EF-07 P2-01: no compensa automáticamente tras HEAD/RPC fallidos (reconciliación B3)", async () => {
   const missing = await call("emit-report", {}, { verify: "missing" });
   assertEquals(missing.response.status, 422);
-  assertEquals(missing.recorded.deletes.length, 1);
+  assertEquals(missing.recorded.deletes.length, 0);
 
   const rpcFail = await call("emit-report", {}, {
     rpc: { ok: false, code: "CONFLICT_STATE" },
   });
   assertEquals(rpcFail.response.status, 409);
-  assertEquals(rpcFail.recorded.deletes.length, 1);
+  assertEquals(rpcFail.recorded.deletes.length, 0);
 
   const success = await call("emit-report", {}, {});
   assertEquals(success.response.status, 200);

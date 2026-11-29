@@ -34,7 +34,6 @@ import {
 } from "./realtime.ts";
 import {
   buildReportsR2Config,
-  deleteObject,
   downloadObject,
   headObject,
   MAX_REPORT_BYTES,
@@ -100,7 +99,6 @@ export interface ReportConfig {
 export interface ReportDeps {
   readonly client: ReportClient;
   readonly putObject?: typeof putObject;
-  readonly deleteObject?: typeof deleteObject;
   readonly presignGet?: typeof presignGetObject;
   readonly headObject?: typeof headObject;
   readonly download?: typeof downloadObject;
@@ -215,48 +213,6 @@ function assertReportDocumentBinding(
 }
 
 /** Handler de EF-07 con dependencias inyectables. */
-/**
- * P2-01/B2 — compensa un objeto subido antes del commit de la RPC.
- * Nunca borra si ya existe `documents`/`report_emissions`; fallo de delete no oculta el
- * error original y solo se registra el hash de la key (sin key/token/credenciales).
- */
-async function compensateUpload(
-  deps: ReportDeps,
-  config: ReportConfig,
-  r2Key: string,
-  documentId: string,
-  organizationId: string,
-  diagnosticId: string,
-): Promise<void> {
-  try {
-    if (deps.client.isDocumentReferenced === undefined) {
-      // Fail-safe: sin comprobación de referencias no se borra.
-      return;
-    }
-    // Relectura inmediatamente antes del DELETE: si un register concurrente ganó
-    // entre la comprobación y el borrado, no se toca el objeto (SEC-P2-01-11/12).
-    if (await deps.client.isDocumentReferenced(documentId, r2Key)) return;
-    if (await deps.client.isDocumentReferenced(documentId, r2Key)) return;
-    await (deps.deleteObject ?? deleteObject)(
-      config.r2Reports,
-      r2Key,
-      fetch,
-      () => new Date(),
-      { organizationId, diagnosticId },
-    );
-  } catch {
-    try {
-      const keyHash = await sha256Hex(r2Key);
-      console.error(JSON.stringify({
-        event: "report_orphan",
-        r2_key_hash: keyHash,
-      }));
-    } catch {
-      // La compensación es best-effort; nunca sustituye al error original.
-    }
-  }
-}
-
 export function createReportHandler(
   config: ReportConfig,
   deps: ReportDeps,
@@ -497,15 +453,14 @@ export function createReportHandler(
           );
         }
       } catch (error) {
+        // SEC-P2-01-11/12: sin condición atómica no se borra automáticamente.
+        // El huérfano queda para reconciliación dry-run (B3) y revisión humana.
         if (uploaded) {
-          await compensateUpload(
-            deps,
-            config,
-            r2Key,
-            documentId,
-            state.organizationId,
-            diagnosticId,
-          );
+          const keyHash = await sha256Hex(r2Key);
+          console.error(JSON.stringify({
+            event: "report_orphan",
+            r2_key_hash: keyHash,
+          }));
         }
         throw error;
       }
