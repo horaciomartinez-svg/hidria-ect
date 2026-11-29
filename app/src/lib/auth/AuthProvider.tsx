@@ -11,6 +11,7 @@ import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../supabase';
 import { isSupabaseConfigured } from '../config';
 import { readClaims, type HidriaClaims } from './claims';
+import { clearOfflineData, setOfflineScope } from '../offline/db';
 
 /**
  * Estado de sesión.
@@ -78,6 +79,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!nextSession) {
         setClaims(null);
         setStatus('anonymous');
+        void clearOfflineData().finally(() => setOfflineScope(null));
         return;
       }
       const parsed = readClaims(nextSession.access_token);
@@ -88,6 +90,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       setClaims(parsed);
       setStatus('authenticated');
+      setOfflineScope(`${parsed.organizationId}_${parsed.sub}`);
     };
 
     void supabase.auth
@@ -166,6 +169,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     if (!supabase) return;
     await supabase.auth.signOut();
+    await clearOfflineData();
+    setOfflineScope(null);
   }, []);
 
   const value = useMemo<AuthContextValue>(

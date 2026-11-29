@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../../lib/auth/AuthProvider';
 import { useOnline } from '../../lib/online';
+import { enqueueCatAnswer } from '../../lib/offline/cat-queue';
 import {
   CatApiError,
   saveCatAnswer,
@@ -23,7 +24,6 @@ import {
   optionLabel,
   type AnswerState,
   type CatItem,
-  type CatResponse,
 } from '../../features/cat/types';
 
 function describeError(error: unknown, fallback: string): string {
@@ -57,7 +57,6 @@ export function CatFormPage() {
   );
 
   const [answers, setAnswers] = useState<Record<string, AnswerState>>({});
-  const [responsesMap, setResponsesMap] = useState<Record<string, CatResponse>>({});
   const [initialized, setInitialized] = useState(false);
   const [savingItem, setSavingItem] = useState<string | null>(null);
   const [savedItem, setSavedItem] = useState<string | null>(null);
@@ -71,18 +70,11 @@ export function CatFormPage() {
 
   useEffect(() => {
     if (initialized || status !== 'ready' || items.length === 0) return;
-    const map: Record<string, CatResponse> = {};
     const nextAnswers: Record<string, AnswerState> = {};
     for (const item of items) {
       const response = responses.find((candidate) => candidate.item_id === item.id);
-      if (response) {
-        map[item.id] = response;
-        nextAnswers[item.id] = answerFromResponse(response);
-      } else {
-        nextAnswers[item.id] = emptyAnswer();
-      }
+      nextAnswers[item.id] = response ? answerFromResponse(response) : emptyAnswer();
     }
-    setResponsesMap(map);
     setAnswers(nextAnswers);
     setInitialized(true);
   }, [initialized, status, items, responses]);
@@ -104,22 +96,41 @@ export function CatFormPage() {
     setSavedItem(null);
     setSaveError(null);
     try {
-      const saved = await saveCatAnswer({
+      await saveCatAnswer({
         diagnosticId,
         itemId: item.id,
         answer: next,
-        exists: Boolean(responsesMap[item.id]),
       });
-      setResponsesMap((previous) => ({ ...previous, [item.id]: saved }));
       setSavedItem(item.id);
     } catch (saveFailure: unknown) {
-      setSaveError({
-        itemId: item.id,
-        message: describeError(
-          saveFailure,
-          'No fue posible guardar la respuesta. Revisa tu conexión.',
-        ),
-      });
+      const networkFailure = !online ||
+        (saveFailure instanceof CatApiError && saveFailure.kind === 'network');
+      if (networkFailure) {
+        try {
+          await enqueueCatAnswer({
+            diagnosticId,
+            itemId: item.id,
+            answer: next,
+          });
+          setSavedItem(item.id);
+          setNotice(
+            'Respuesta guardada en este dispositivo. Se sincronizará al recuperar la conexión.',
+          );
+        } catch {
+          setSaveError({
+            itemId: item.id,
+            message: 'No fue posible guardar el borrador local.',
+          });
+        }
+      } else {
+        setSaveError({
+          itemId: item.id,
+          message: describeError(
+            saveFailure,
+            'No fue posible guardar la respuesta. Revisa tu conexión.',
+          ),
+        });
+      }
     } finally {
       setSavingItem(null);
     }

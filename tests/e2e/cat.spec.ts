@@ -252,7 +252,36 @@ test.describe('M4 — CAT', () => {
     await expect(page.getByTestId('cat-validate-r2')).toHaveCount(0);
   });
 
-  test('guardado de borrador por PostgREST (sin tocar cat_estado)', async ({ page }) => {
+    test('P2-03: fallo de red encola CAT y sync envía Idempotency-Key real', async ({ page }) => {
+    const state = await mockCat(page, { role: 'empresa' });
+    let failPost = true;
+    const idempotencyKeys: Array<string | undefined> = [];
+    await page.route('**/rest/v1/cat_responses**', async (route) => {
+      const request = route.request();
+      if (request.method() === 'POST' && failPost) return route.abort();
+      if (request.method() === 'POST') {
+        idempotencyKeys.push(request.headers()['idempotency-key']);
+      }
+      return route.fallback();
+    });
+    await seedSession(page, CLAIMS_EMPRESA);
+    await page.goto(`/cat/${DIAG}`);
+
+    await page.getByTestId('cat-item-A1').getByRole('textbox').fill('Respuesta offline A1');
+    await page.getByTestId('cat-input-A1').blur();
+    await expect(page.getByText('Respuesta guardada en este dispositivo')).toBeVisible();
+
+    await page.goto('/sincronizacion');
+    await expect(page.getByTestId('offline-queue-count')).toContainText('1 con error');
+
+    failPost = false;
+    await page.waitForTimeout(1_200);
+    await page.getByTestId('offline-sync-now').click();
+    await expect(page.getByTestId('offline-queue-count')).toContainText('Sin operaciones pendientes');
+    expect(idempotencyKeys.length).toBeGreaterThan(0);
+    expect(idempotencyKeys[0]).toBeTruthy();
+  });
+test('guardado de borrador por PostgREST (sin tocar cat_estado)', async ({ page }) => {
     const state = await mockCat(page, { role: 'empresa' });
     await seedSession(page, CLAIMS_EMPRESA);
     await page.goto(`/cat/${DIAG}`);

@@ -133,7 +133,8 @@ test.describe('rutas protegidas y sesión', () => {
     await expect(page.getByRole('heading', { name: /no encolables/i })).toBeVisible();
     await expect(page.getByText('EF-01 diagnostics/advance-phase')).toBeVisible();
     await expect(page.getByText('EF-12 diagnostics/reprogram-milestone')).toBeVisible();
-    await expect(page.getByText('— no implementado')).toHaveCount(2);
+    await expect(page.getByTestId('offline-queue-count')).toBeVisible();
+    await expect(page.getByTestId('offline-lww-status')).toContainText('LWW');
   });
 });
 

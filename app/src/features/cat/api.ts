@@ -77,6 +77,14 @@ function catError(status: number, body: unknown): CatApiError {
 
 function postgresError(error: { code?: string; message?: string } | null): CatApiError {
   const code = error?.code;
+  const message = (error?.message ?? '').toLowerCase();
+  if (/failed to fetch|networkerror|network request failed|load failed|fetch/.test(message)) {
+    return new CatApiError(
+      'network',
+      'No fue posible contactar el servidor de HIDRIA. Revisa tu conexión.',
+      { code },
+    );
+  }
   if (code === '42501' || code === 'PGRST301') {
     return new CatApiError(
       'forbidden',
@@ -224,32 +232,55 @@ export async function saveCatAnswer(input: {
   diagnosticId: string;
   itemId: string;
   answer: AnswerState;
-  exists: boolean;
+  /** UUID idempotente de la cola offline; viaja como Idempotency-Key. */
+  clientOpId?: string;
 }): Promise<CatResponse> {
   const db = client();
   const payload = answerPayload(input.answer);
-  if (input.exists) {
-    const { data, error } = await db
-      .from('cat_responses')
-      .update(payload)
-      .eq('diagnostic_id', input.diagnosticId)
-      .eq('item_id', input.itemId)
+  // Upsert idempotente por PK (diagnostic_id,item_id): un replay no duplica
+  // aunque el estado local esté desactualizado (P2-03/B1/B6).
+  let query = db
+    .from('cat_responses')
+    .upsert(
+      {
+        diagnostic_id: input.diagnosticId,
+        item_id: input.itemId,
+        ...payload,
+      },
+      { onConflict: 'diagnostic_id,item_id' },
+    );
+  if (input.clientOpId) {
+    query = query.setHeader('Idempotency-Key', input.clientOpId);
+  }
+  try {
+    const { data, error } = await query
       .select('item_id, valor, no_se, na, document_id, updated_at')
       .single();
     if (error) throw postgresError(error);
     return data as unknown as CatResponse;
+  } catch (failure: unknown) {
+    if (failure instanceof CatApiError) throw failure;
+    throw new CatApiError(
+      'network',
+      'No fue posible contactar el servidor de HIDRIA. Revisa tu conexión.',
+    );
   }
+}
+
+/** Lectura puntual para LWW al sincronizar una respuesta en cola. */
+export async function fetchCatResponse(
+  diagnosticId: string,
+  itemId: string,
+): Promise<CatResponse | null> {
+  const db = client();
   const { data, error } = await db
     .from('cat_responses')
-    .insert({
-      diagnostic_id: input.diagnosticId,
-      item_id: input.itemId,
-      ...payload,
-    })
     .select('item_id, valor, no_se, na, document_id, updated_at')
-    .single();
+    .eq('diagnostic_id', diagnosticId)
+    .eq('item_id', itemId)
+    .maybeSingle();
   if (error) throw postgresError(error);
-  return data as unknown as CatResponse;
+  return (data as unknown as CatResponse | null) ?? null;
 }
 
 /* ------------------------------------------------------------------------- */

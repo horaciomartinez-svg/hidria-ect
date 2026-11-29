@@ -1,4 +1,5 @@
 import { useOnline } from '../lib/online';
+import { useOfflineSync } from '../lib/offline/useOfflineSync';
 
 /**
  * Estado de sincronización offline (F1-02).
@@ -9,6 +10,7 @@ import { useOnline } from '../lib/online';
  */
 export function SincronizacionPage() {
   const online = useOnline();
+  const { counts, conflicts, syncing, flush, retryDead, clearLocal } = useOfflineSync(online);
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -19,9 +21,10 @@ export function SincronizacionPage() {
         Estado de sincronización
       </h1>
       <p className="mt-2 text-sm leading-relaxed text-slate-700">
-        Diseño previsto (aún no implementado en F1-02): la captura en campo se guardará
-        primero en el dispositivo y se sincronizará con <code>Idempotency-Key</code> por
-        operación. Las validaciones de la metodología requieren conexión y no se encolan.
+        La captura no-gate se guarda primero en IndexedDB (Dexie) y se sincroniza con
+        <code>client_op_id</code> idempotente. Las validaciones de la metodología requieren
+        conexión y **no** se encolan; los borradores locales se aíslan por usuario y se
+        purgan al cerrar sesión.
       </p>
 
       <dl className="mt-6 grid gap-3 sm:grid-cols-3">
@@ -37,32 +40,65 @@ export function SincronizacionPage() {
         <div className="rounded-lg border border-line bg-panel p-4">
           <dt className="text-xs uppercase tracking-wide text-slate-500">Operaciones en cola</dt>
           <dd
-            className="mt-1 text-sm font-semibold text-slate-500"
-            data-placeholder="true"
-            title="Sin implementar en F1-02a: la cola Dexie ops_queue se habilita con M4/M6/M10"
+            className="mt-1 text-sm font-semibold text-slate-800"
+            data-testid="offline-queue-count"
           >
-            — no implementado
+            {counts.total === 0
+              ? 'Sin operaciones pendientes'
+              : `${counts.pending} pendientes · ${counts.error} con error`}
           </dd>
           <dd className="mt-1 text-[11px] text-slate-500">
-            La cola Dexie <code>ops_queue</code> se habilita con M4/M6/M10; en F1-02a no
-            existe y no se simulan valores.
+            Cola persistente IndexedDB (Dexie) con <code>client_op_id</code> idempotente y
+            reintentos con backoff al recuperar conexión.{' '}
+            <button
+              type="button"
+              className="underline disabled:opacity-50"
+              disabled={!online || syncing || counts.total === 0}
+              onClick={() => void flush()}
+              data-testid="offline-sync-now"
+            >
+              {syncing ? 'Sincronizando…' : 'Sincronizar ahora'}
+            </button>
           </dd>
         </div>
         <div className="rounded-lg border border-line bg-panel p-4">
           <dt className="text-xs uppercase tracking-wide text-slate-500">Conflictos por campo</dt>
           <dd
-            className="mt-1 text-sm font-semibold text-slate-500"
-            data-placeholder="true"
-            title="Sin implementar en F1-02a: el merge LWW llega con la cola offline"
+            className="mt-1 text-sm font-semibold text-slate-800"
+            data-testid="offline-lww-status"
           >
-            — no implementado
+            {conflicts > 0 ? `LWW por campo · ${conflicts} conflicto(s)` : 'LWW por campo activo'}
           </dd>
           <dd className="mt-1 text-[11px] text-slate-500">
-            LWW por campo cuando exista la cola: un conflicto se muestra, nunca se pisa en
-            silencio.
+            Cada campo conserva su marca de tiempo; gana el mayor y un empate se marca como
+            conflicto visible. Nunca se pisa en silencio. Los conflictos quedan como dead-letter
+            y requieren reintento manual.
           </dd>
+          {counts.error > 0 && (
+            <button
+              type="button"
+              className="mt-2 block text-[11px] underline"
+              onClick={() => void retryDead()}
+              data-testid="offline-retry-dead"
+            >
+              Reintentar operaciones con error
+            </button>
+          )}
         </div>
       </dl>
+
+      <button
+        type="button"
+        className="mt-4 rounded-md border border-line px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+        onClick={() => {
+          if (window.confirm('¿Borrar todos los borradores y la cola de este dispositivo?')) {
+            void clearLocal();
+          }
+        }}
+        data-testid="offline-clear"
+      >
+        Borrar datos locales de este dispositivo
+      </button>
 
       <section className="mt-8 rounded-lg border border-line bg-panel p-5" aria-labelledby="gates-titulo">
         <h2 id="gates-titulo" className="text-sm font-semibold text-hidria-900">
