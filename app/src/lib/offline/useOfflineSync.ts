@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushOfflineQueue, offlineQueueCounts } from './cat-queue';
 import type { QueueCounts } from './db';
 
@@ -18,6 +18,7 @@ export function useOfflineSync(online: boolean): {
     total: 0,
   });
   const [syncing, setSyncing] = useState(false);
+  const syncingRef = useRef(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -28,15 +29,17 @@ export function useOfflineSync(online: boolean): {
   }, []);
 
   const flush = useCallback(async () => {
-    if (!online || syncing) return;
+    if (!online || syncingRef.current) return;
+    syncingRef.current = true;
     setSyncing(true);
     try {
       await flushOfflineQueue();
     } finally {
+      syncingRef.current = false;
       setSyncing(false);
       await refresh();
     }
-  }, [online, refresh, syncing]);
+  }, [online, refresh]);
 
   useEffect(() => {
     void refresh();

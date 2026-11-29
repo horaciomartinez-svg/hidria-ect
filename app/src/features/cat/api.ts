@@ -224,28 +224,22 @@ export async function saveCatAnswer(input: {
   diagnosticId: string;
   itemId: string;
   answer: AnswerState;
-  exists: boolean;
+  exists?: boolean;
 }): Promise<CatResponse> {
   const db = client();
   const payload = answerPayload(input.answer);
-  if (input.exists) {
-    const { data, error } = await db
-      .from('cat_responses')
-      .update(payload)
-      .eq('diagnostic_id', input.diagnosticId)
-      .eq('item_id', input.itemId)
-      .select('item_id, valor, no_se, na, document_id, updated_at')
-      .single();
-    if (error) throw postgresError(error);
-    return data as unknown as CatResponse;
-  }
+  // Upsert idempotente por PK (diagnostic_id,item_id): un replay no duplica
+  // aunque `exists` esté desactualizado (P2-03/B1/B6).
   const { data, error } = await db
     .from('cat_responses')
-    .insert({
-      diagnostic_id: input.diagnosticId,
-      item_id: input.itemId,
-      ...payload,
-    })
+    .upsert(
+      {
+        diagnostic_id: input.diagnosticId,
+        item_id: input.itemId,
+        ...payload,
+      },
+      { onConflict: 'diagnostic_id,item_id' },
+    )
     .select('item_id, valor, no_se, na, document_id, updated_at')
     .single();
   if (error) throw postgresError(error);

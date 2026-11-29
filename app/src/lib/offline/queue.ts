@@ -1,4 +1,5 @@
 import type { QueueCounts, QueuedOp } from './db';
+import { canEnqueueOffline } from './gates';
 
 /**
  * P2-03 — cola persistente de mutaciones offline.
@@ -52,9 +53,33 @@ export class OfflineQueue {
     if (input.clientOpId.trim().length === 0) {
       throw new Error('client_op_id requerido');
     }
+    const operation = input.payload.operation;
+    if (typeof operation === 'string' && !canEnqueueOffline(operation)) {
+      throw new Error('gate_no_encolable');
+    }
     const existing = await this.store.list();
     const found = existing.find((op) => op.clientOpId === input.clientOpId);
     if (found !== undefined) return found;
+    // Coalesce CAT: un solo op por (diagnosticId,itemId); el upsert hace idempotente el replay.
+    const itemId = input.payload.itemId;
+    const diagnosticId = input.payload.diagnosticId;
+    if (typeof itemId === 'string' && typeof diagnosticId === 'string') {
+      const sameItem = existing.find((op) =>
+        op.entity === input.entity &&
+        op.payload.itemId === itemId &&
+        op.payload.diagnosticId === diagnosticId &&
+        op.status !== 'dead'
+      );
+      if (sameItem !== undefined) {
+        await this.store.put({
+          ...sameItem,
+          payload: input.payload,
+          status: 'pending',
+          nextAttemptAt: this.now(),
+        });
+        return sameItem;
+      }
+    }
     const now = this.now();
     const op: QueuedOp = {
       clientOpId: input.clientOpId,
@@ -91,7 +116,14 @@ export class OfflineQueue {
             this.maxDelayMs,
           );
           if (attempts >= this.maxAttempts) {
-            await this.store.delete(op.clientOpId);
+            // Dead-letter: no se borra en silencio; la UI permite reintento manual.
+            await this.store.put({
+              ...op,
+              attempts,
+              nextAttemptAt: 0,
+              status: 'dead',
+              lastError: 'max_attempts',
+            });
             continue;
           }
           await this.store.put({
@@ -113,7 +145,7 @@ export class OfflineQueue {
     const ops = await this.store.list();
     return {
       pending: ops.filter((op) => op.status === 'pending').length,
-      error: ops.filter((op) => op.status === 'error').length,
+      error: ops.filter((op) => op.status === 'error' || op.status === 'dead').length,
       total: ops.length,
     };
   }

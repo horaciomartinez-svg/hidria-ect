@@ -1,5 +1,6 @@
 import { useOnline } from '../lib/online';
 import { useOfflineSync } from '../lib/offline/useOfflineSync';
+import { clearOfflineData } from '../lib/offline/db';
 
 /**
  * Estado de sincronización offline (F1-02).
@@ -21,9 +22,10 @@ export function SincronizacionPage() {
         Estado de sincronización
       </h1>
       <p className="mt-2 text-sm leading-relaxed text-slate-700">
-        Diseño previsto (aún no implementado en F1-02): la captura en campo se guardará
-        primero en el dispositivo y se sincronizará con <code>Idempotency-Key</code> por
-        operación. Las validaciones de la metodología requieren conexión y no se encolan.
+        La captura no-gate se guarda primero en IndexedDB (Dexie) y se sincroniza con
+        <code>client_op_id</code> idempotente. Las validaciones de la metodología requieren
+        conexión y **no** se encolan; los borradores locales se aíslan por usuario y se
+        purgan al cerrar sesión.
       </p>
 
       <dl className="mt-6 grid gap-3 sm:grid-cols-3">
@@ -74,6 +76,17 @@ export function SincronizacionPage() {
           </dd>
         </div>
       </dl>
+
+      <button
+        type="button"
+        className="mt-4 rounded-md border border-line px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+        onClick={() => {
+          void clearOfflineData().then(() => window.location.reload());
+        }}
+        data-testid="offline-clear"
+      >
+        Borrar datos locales de este dispositivo
+      </button>
 
       <section className="mt-8 rounded-lg border border-line bg-panel p-5" aria-labelledby="gates-titulo">
         <h2 id="gates-titulo" className="text-sm font-semibold text-hidria-900">

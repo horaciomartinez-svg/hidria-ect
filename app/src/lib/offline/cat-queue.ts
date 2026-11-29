@@ -47,14 +47,6 @@ export interface CatAnswerInput {
  */
 export async function enqueueCatAnswer(input: CatAnswerInput): Promise<string> {
   const clientOpId = crypto.randomUUID();
-  const now = Date.now();
-  await offlineDatabase().drafts.put({
-    id: clientOpId,
-    entity: 'cat_answer',
-    payload: input as unknown as Record<string, unknown>,
-    updatedAt: now,
-    syncedAt: null,
-  });
   await offlineQueue.enqueue({
     clientOpId,
     entity: 'cat_answer',

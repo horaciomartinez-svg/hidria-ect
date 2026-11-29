@@ -81,7 +81,7 @@ describe('OfflineQueue (P2-03)', () => {
     expect(store.ops.get('x')?.nextAttemptAt).toBe(4_000);
   });
 
-  it('tras maxAttempts descarta la operación', async () => {
+  it('tras maxAttempts pasa a dead-letter (no borra en silencio)', async () => {
     let now = 1_000;
     const { queue, store } = setup(async () => {
       throw new Error('down');
@@ -91,7 +91,7 @@ describe('OfflineQueue (P2-03)', () => {
       now += 60_000;
       await queue.flush();
     }
-    expect(store.ops.has('z')).toBe(false);
+    expect(store.ops.get('z')?.status).toBe('dead');
   });
 
   it('rechaza client_op_id vacío', async () => {

@@ -13,7 +13,7 @@ export interface LocalDraft {
   syncedAt: number | null;
 }
 
-export type QueueStatus = 'pending' | 'error';
+export type QueueStatus = 'pending' | 'error' | 'dead';
 
 export interface QueuedOp {
   /** UUID idempotente (`client_op_id` / `Idempotency-Key`). */
