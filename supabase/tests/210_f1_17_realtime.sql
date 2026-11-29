@@ -1,6 +1,6 @@
 -- F1-17 task-243 — pgTAP Realtime M-05: policies, publicación y helpers.
 begin;
-select plan(37);
+select plan(39);
 
 insert into public.organizations (id,name,org_type) values
   ('aa000000-0000-4000-8000-0000000000a1','Org RT A','srhds'),
