@@ -59,5 +59,18 @@ Laboratorios externos sin cuenta, carga de PDFs/informe, automatización F2-01 y
 - **Contrato EF-10:** `POST /functions/v1/ef-10-dictamen/samples/{sample_id}/dictamen` (alias `/samples/{id}/dictamen`); body `{resultados:[{param_code,valor,unidad,metodo?,dictamen}],informe_document_id?}`; respuesta `{sample_id,estado,dictamen_manual,dictamenes:[{param_code,dictamen}]}`; `Idempotency-Key` opcional; errores `GATE_CUSTODIA` 409, `VALIDATION_PARAM_NO_SOLICITADO`/`VALIDATION_LAB_NO_ACREDITADO`/`VALIDATION_*` 422, `CONFLICT_STATE` 409, 403/401.
 - **UI/UX:** reutiliza el detalle de muestra; unidades default del catálogo; sin escritura directa a `lab_results`/`samples`; offline deshabilita el formulario sin prometer persistencia. `p6` solo se muestra; la autoridad es DB/EF-07.
 
+
+
+### D10 — Cierres B1–B9 (contrato DB/RPC)
+- **B1 autoridad única:** `samples.dictamen_manual` es **columna persistida** calculada por la RPC en la misma tx (todos true `cumple`, todos false `no_cumple`, mixto `parcial`); la UI/respuesta la leen; no se recalcula fuera.
+- **B2 RLS:** eliminar policies INSERT/UPDATE/DELETE de `lab_results`; SELECT solo membresía. Trigger `trg_lab_results_append_only` bloquea INSERT autenticado y UPDATE/DELETE ⇒ 42501; única vía de escritura es la RPC `fn_register_lab_results` (`service_role`).
+- **B3 gate exacto:** la RPC reutiliza la condición de `p4_custodia` de F1-13 (3 `recorded_by` distintos, `firma` hex-64, secuencias/etapas, recepción temp/integridad); si falla ⇒ `GATE_CUSTODIA` 409 (mapear P0001 del trigger). No copiar un count simple.
+- **B4 RPC atómica:** `FOR UPDATE` de la muestra; idempotencia `EF-10.dictamen` con hash de request; valida actor coord/equipo + membresía, estado `colectada|enviada|en_analisis`, resultados no vacíos y exactamente todos los `params_solicitados` sin duplicados, `param_code` del catálogo, `unidad` no vacía, `informe_document_id` (si viene) del mismo diagnóstico/tenant y `upload_status='registered'`, EMA si `norma_ref` oficial (`NOM-001/002/003`); dictamen previo/duplicado ⇒ `CONFLICT_STATE`/42501.
+- **B5 columnas:** `lab_results.created_by` FK profiles, `created_at` server; `samples.dictaminado_por` FK profiles, `dictaminado_en` server; `created_by`/`dictaminado_por` solo RPC.
+- **B6 p6:** se mantiene la definición vigente “existe `lab_results.dictamen is not null` en el diagnóstico”; no se acopla a `dictamen_manual` para no cambiar la matriz ni romper F1-12. El EF exige además `resultados_recibidos`.
+- **B7 audit/idempotencia:** `audit_log(action='approve')` con sample/diagnóstico/dictamen_manual/params y hash encadenado; `api_idempotency` `EF-10.dictamen` en la misma tx; replay idéntico devuelve la respuesta original, payload distinto ⇒ `CONFLICT_STATE`.
+- **B8 inmutabilidad:** `lab_results` append-only, corrección = muestra nueva; `samples.dictamen_*` inmutables tras dictamen; tests `190` cubren RLS, gate 2/3 vs 3/3, params, EMA, append-only/42501, tres dictámenes, p6, audit/idempotencia.
+- **B9 EF/UI:** EF-10 es la única vía de escritura (RPC service_role); la UI no inserta en `lab_results`/`samples`; `informe_document_id` opcional validado.
+
 ## Evidencia
 `docs/01` §4.7, `docs/02` `lab_results`, `docs/04` EF-10, `docs/05` CUS-01…04, `main@15fb80f`.
