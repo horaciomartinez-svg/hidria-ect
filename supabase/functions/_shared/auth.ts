@@ -526,7 +526,7 @@ export type EndpointId =
   | "EF-08.presign"
   | "EF-08.register"
   | "EF-09"
-  | "EF-10"
+  | "EF-10.dictamen"
   | "EF-11"
   | "EF-12"
   | "EF-13";
@@ -728,14 +728,14 @@ export const ENDPOINTS: readonly EndpointDefinition[] = [
     docRef: "docs/04 §4 EF-09",
   },
   {
-    id: "EF-10",
+    id: "EF-10.dictamen",
     ef: "EF-10",
     method: "POST",
     path: "/samples/{sample_id}/dictamen",
     scope: { kind: "sample", param: "sample_id" },
     policy: { kind: "diagnostic", roles: COORDINADOR_EQUIPO },
     tenantRequired: true,
-    docRef: "docs/04 §4 EF-10",
+    docRef: "docs/04 §4 EF-10 (dictamen)",
   },
   {
     id: "EF-11",
