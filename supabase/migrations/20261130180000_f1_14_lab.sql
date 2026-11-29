@@ -64,7 +64,7 @@ begin
   select * into v_sample from public.samples where id=p_sample_id for update;
   if not found then return jsonb_build_object('ok',false,'code','FORBIDDEN_NOT_MEMBER','message','Muestra inexistente o fuera del tenant.'); end if;
   select * into v_diag from public.diagnostics where id=v_sample.diagnostic_id;
-  v_role:=public.my_diagnostic_role(v_sample.diagnostic_id);
+  v_role:=public.fn_diag_role(p_user_id,v_sample.diagnostic_id);
   if v_role is null or v_role not in ('coordinador','equipo') then
     return jsonb_build_object('ok',false,'code','FORBIDDEN_ROLE','message','Solo coordinador/equipo registra resultados.');
   end if;
