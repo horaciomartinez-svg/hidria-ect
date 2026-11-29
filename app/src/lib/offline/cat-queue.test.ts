@@ -68,6 +68,22 @@ describe('cat-queue (P2-03)', () => {
     expect((await offlineQueueCounts()).total).toBe(0);
   });
 
+  it('LWW: servidor más nuevo y distinto produce dead-letter lww_conflict sin pisar', async () => {
+    fetchMock.mockResolvedValue({
+      item_id: 'i1',
+      valor: 'server',
+      no_se: false,
+      na: false,
+      document_id: null,
+      updated_at: new Date(Date.now() + 60_000).toISOString(),
+    });
+    await enqueueCatAnswer({ diagnosticId: 'd1', itemId: 'i1', answer: answer('local') });
+    expect(await flushOfflineQueue()).toBe(0);
+    expect(saveMock).not.toHaveBeenCalled();
+    expect(await offlineQueueConflicts()).toBe(1);
+    expect((await offlineQueueCounts()).pending).toBe(0);
+  });
+
   it('aísla la IndexedDB por usuario/org (cross-user)', async () => {
     setOfflineScope('orgA_userA');
     await enqueueCatAnswer({ diagnosticId: 'd1', itemId: 'i1', answer: answer('A') });
