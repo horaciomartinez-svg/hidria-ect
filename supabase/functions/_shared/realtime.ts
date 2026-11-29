@@ -47,6 +47,7 @@ export async function broadcastRealtime(
             topic: message.topic,
             event: message.event,
             payload: message.payload,
+            private: true,
           })),
         }),
       },

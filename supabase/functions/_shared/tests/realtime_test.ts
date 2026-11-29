@@ -68,11 +68,13 @@ Deno.test("realtime: publica mensajes en /realtime/v1/api/broadcast con service_
           topic: "diagnostic:c1000000-0000-4000-8000-000000000001",
           event: "phase_changed",
           payload: { fase_actual: 2 },
+          private: true,
         },
         {
           topic: "org:00000000-0000-4000-8000-000000000001",
           event: "kanban_refresh",
           payload: {},
+          private: true,
         },
       ],
     },
