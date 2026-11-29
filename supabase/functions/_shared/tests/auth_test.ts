@@ -934,7 +934,7 @@ Deno.test("guardEndpoint: recurso inexistente o de otro tenant ⇒ 403 FORBIDDEN
     403,
   );
   await expectApiError(
-    guardEndpoint(context, "EF-10", { sample_id: SAMPLE_ID }, {
+    guardEndpoint(context, "EF-10.dictamen", { sample_id: SAMPLE_ID }, {
       ...dependencies,
       resolveDiagnosticId: () => Promise.resolve(null),
     }),
