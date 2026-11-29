@@ -67,9 +67,10 @@ async function expectApiError(
   throw new Error(`se esperaba ApiError ${code}`);
 }
 
-Deno.test("runtime: configuración de auth, R2 y CORS desde env", () => {
+Deno.test("runtime: configuración de auth JWKS, R2 y CORS desde env", () => {
   const config = createRuntimeDocumentsConfig(ENV);
-  assertEquals(config.auth.jwtSecret, ENV.SUPABASE_JWT_SECRET);
+  assertEquals(config.auth.jwtSecret, undefined);
+  assert(config.auth.verify !== undefined);
   assertEquals(config.auth.expectedIssuer, "https://test.supabase.co/auth/v1");
   assertEquals(config.r2.bucket, "hidria-docs");
   assertEquals(config.r2.accountId, "0123456789abcdef0123456789abcdef");
@@ -79,14 +80,14 @@ Deno.test("runtime: configuración de auth, R2 y CORS desde env", () => {
   ]);
 });
 
-Deno.test("runtime: fail-closed sin JWT, sin service key o sin R2", async () => {
-  const noJwt = await expectApiError(
-    Promise.resolve().then(() =>
-      createRuntimeDocumentsConfig({ ...ENV, SUPABASE_JWT_SECRET: undefined })
-    ),
-    "INTERNAL_ERROR",
-  );
-  assertNotIncludes(noJwt.message, "jwt-secret-sintetico");
+Deno.test("runtime: JWKS-only sin secreto; fail-closed sin service key o sin R2", async () => {
+  // SEC-PR99-02: el secreto HS256 no es obligatorio.
+  const withoutSecret = createRuntimeDocumentsConfig({
+    ...ENV,
+    SUPABASE_JWT_SECRET: undefined,
+  });
+  assert(withoutSecret.auth.verify !== undefined);
+  assertEquals(withoutSecret.auth.jwtSecret, undefined);
 
   await expectApiError(
     Promise.resolve().then(() =>

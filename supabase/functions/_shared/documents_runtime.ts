@@ -3,7 +3,7 @@
  *
  * Convierte variables de entorno en configuración tipada y dependencias de base de datos
  * (`service_role` solo aquí, nunca en el cliente ni en respuestas):
- * - `SUPABASE_JWT_SECRET` + `SUPABASE_URL` ⇒ verificación del JWT (`_shared/auth.ts`).
+ * - `SUPABASE_URL` ⇒ verificación del JWT vía **JWKS** (`_shared/auth.ts`); sin secreto HS256.
  * - `R2_*` ⇒ configuración de firma (`_shared/r2.ts`). Falla cerrado si falta.
  * - `CORS_ALLOWED_ORIGINS` ⇒ allowlist CORS.
  * - `fn_diag_role` (RPC, solo `service_role`) ⇒ rol de diagnóstico.
@@ -16,6 +16,7 @@ import {
   type AuthContext,
   type AuthenticateOptions,
   DIAGNOSTIC_ROLES,
+  verifyJwtWithJwks,
 } from "./auth.ts";
 import type { DiagnosticRole } from "./auth.ts";
 import { type CorsConfig, parseAllowedOrigins } from "./cors.ts";
@@ -55,18 +56,19 @@ function requireSupabaseUrl(env: RuntimeEnv): string {
 /** Configuración de auth/R2/CORS a partir del entorno. Falla cerrado si falta algo. */
 export function createRuntimeDocumentsConfig(
   env: RuntimeEnv,
+  fetchImpl: typeof fetch = fetch,
 ): DocumentsHandlerConfig {
   const supabaseUrl = requireSupabaseUrl(env);
-  const jwtSecret = env.SUPABASE_JWT_SECRET;
-  if (jwtSecret === undefined || jwtSecret.length === 0) {
-    throw new ApiError(
-      "INTERNAL_ERROR",
-      "Autenticación de la función no configurada.",
-    );
-  }
+  // SEC-PR99-02: JWKS-only; el secreto HS256 no es obligatorio.
   const auth: AuthenticateOptions = {
-    jwtSecret,
     expectedIssuer: `${supabaseUrl}/auth/v1`,
+    verify: (token) =>
+      verifyJwtWithJwks(
+        token,
+        `${supabaseUrl}/auth/v1/.well-known/jwks.json`,
+        fetchImpl,
+        { expectedOrigin: supabaseUrl },
+      ),
   };
   const r2: R2Config = buildR2Config(env);
   const cors: CorsConfig = {
@@ -222,7 +224,7 @@ export function createRuntimeDocuments(
   fetchImpl: typeof fetch = fetch,
 ): RuntimeDocuments {
   return {
-    config: createRuntimeDocumentsConfig(env),
+    config: createRuntimeDocumentsConfig(env, fetchImpl),
     deps: createSupabaseDocumentsDeps(env, fetchImpl),
   };
 }

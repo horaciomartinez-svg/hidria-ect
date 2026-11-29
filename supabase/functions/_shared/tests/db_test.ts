@@ -63,10 +63,11 @@ async function expectApiError(
   throw new Error(`se esperaba ApiError ${code}`);
 }
 
-Deno.test("runtime: config desde env; fail-closed sin JWT/servicio", async () => {
+Deno.test("runtime: config desde env; fail-closed sin URL/servicio (sin secreto JWT)", async () => {
   const config = createEfRuntimeConfig(ENV);
   assertEquals(config.auth.expectedIssuer, ISSUER);
-  assertEquals(config.auth.jwtSecret, TEST_SECRET);
+  assertEquals(config.auth.jwtSecret, undefined);
+  assert(config.auth.verify !== undefined);
   assertEquals(config.cors.allowedOrigins, [
     "https://app.example",
     "http://localhost:5173",
@@ -74,13 +75,15 @@ Deno.test("runtime: config desde env; fail-closed sin JWT/servicio", async () =>
   assertEquals(config.realtime.supabaseUrl, "https://test.supabase.co");
   assertEquals(config.realtime.serviceRoleKey, SERVICE_KEY);
 
-  for (
-    const missing of [
-      "SUPABASE_URL",
-      "SUPABASE_JWT_SECRET",
-      "SUPABASE_SERVICE_ROLE_KEY",
-    ]
-  ) {
+  // SEC-PR99-02: sin secreto JWT no falla; el verificador JWKS queda configurado.
+  const withoutSecret = createEfRuntimeConfig({
+    ...ENV,
+    SUPABASE_JWT_SECRET: undefined,
+    HIDRIA_JWT_SECRET: undefined,
+  });
+  assert(withoutSecret.auth.verify !== undefined);
+
+  for (const missing of ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"]) {
     const env = { ...ENV, [missing]: undefined };
     await expectApiError(
       Promise.resolve().then(() => createEfRuntimeConfig(env)),

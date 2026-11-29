@@ -108,8 +108,8 @@ export type JwtVerifier = (
 
 export interface AuthenticateOptions {
   /**
-   * Secreto HMAC del proyecto (`SUPABASE_JWT_SECRET`). Se inyecta desde la EF; este módulo
-   * no lee `Deno.env` para poder probarse sin permisos.
+   * Fallback HS256 **solo para pruebas locales aisladas**; los runtimes de producción usan
+   * JWKS (`verify`) y no inyectan este secreto. Nunca se acepta HS con una clave pública.
    */
   jwtSecret?: string;
   /**
@@ -373,6 +373,233 @@ export function isDiagnosticRole(value: string): value is DiagnosticRole {
  * @throws ApiError `AUTH_INVALID` (401) para todo token inválido; `INTERNAL_ERROR` (500)
  *   solo si la EF está mal configurada (sin secreto ni verificador).
  */
+/** Configuración/caché JWKS (SEC-PR99-04): TTL, timeout, single-flight y rotación. */
+export interface JwksVerifyOptions {
+  /** Origen permitido del JWKS (p. ej. `https://<ref>.supabase.co`); anti-SSRF. */
+  expectedOrigin?: string;
+  /** Reloj inyectable para pruebas de TTL. */
+  now?: () => number;
+  /** Timeout de fetch JWKS (default 5 s; inyectable en pruebas). */
+  timeoutMs?: number;
+}
+
+interface JwksKey {
+  kid: string;
+  kty: "EC" | "RSA";
+  alg: "ES256" | "RS256" | null;
+  use: "sig" | null;
+  jwk: JsonWebKey;
+}
+
+interface JwksCacheEntry {
+  keys: JwksKey[];
+  expiresAt: number;
+  inflight: Promise<JwksKey[]> | null;
+}
+
+const JWKS_CACHE = new Map<string, JwksCacheEntry>();
+const JWKS_TTL_MS = 5 * 60 * 1000;
+const JWKS_TIMEOUT_MS = 5_000;
+const JWKS_MAX_KEYS = 20;
+
+/** Reset de cache para pruebas. */
+export function resetJwksCacheForTests(): void {
+  JWKS_CACHE.clear();
+}
+
+function assertJwksUrl(raw: string, expectedOrigin?: string): void {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw authInvalid({ reason: "jwks_url_invalida" });
+  }
+  const host = url.hostname.toLowerCase();
+  const privateHost = host === "localhost" || host === "[::1]" ||
+    host === "::1" || host.endsWith(".local") ||
+    /^127\./.test(host) || /^10\./.test(host) ||
+    /^192\.168\./.test(host) || /^169\.254\./.test(host) ||
+    /^172\.(1[6-9]|2\d|3[0-1])\./.test(host);
+  if (
+    url.protocol !== "https:" || url.username.length > 0 ||
+    url.password.length > 0 || privateHost ||
+    (expectedOrigin !== undefined && url.origin !== expectedOrigin)
+  ) {
+    throw authInvalid({ reason: "jwks_url_invalida" });
+  }
+}
+
+function normalizeJwksKeys(body: unknown): JwksKey[] {
+  if (typeof body !== "object" || body === null) {
+    throw authInvalid({ reason: "jwks_no_disponible" });
+  }
+  const rawKeys = (body as { keys?: unknown }).keys;
+  if (!Array.isArray(rawKeys) || rawKeys.length === 0) {
+    throw authInvalid({ reason: "jwks_no_disponible" });
+  }
+  const keys: JwksKey[] = [];
+  for (const raw of rawKeys.slice(0, JWKS_MAX_KEYS)) {
+    if (typeof raw !== "object" || raw === null) continue;
+    const jwk = raw as Record<string, unknown>;
+    const kid = typeof jwk.kid === "string" ? jwk.kid.trim() : "";
+    const kty = jwk.kty;
+    const use = jwk.use;
+    const alg = jwk.alg;
+    if (kid.length === 0) continue;
+    if (kty !== "EC" && kty !== "RSA") continue;
+    if (use !== undefined && use !== "sig") continue;
+    if (alg !== undefined && alg !== "ES256" && alg !== "RS256") continue;
+    keys.push({
+      kid,
+      kty,
+      alg: alg === "ES256" || alg === "RS256" ? alg : null,
+      use: use === "sig" ? "sig" : null,
+      jwk: jwk as JsonWebKey,
+    });
+  }
+  if (keys.length === 0) throw authInvalid({ reason: "jwks_no_disponible" });
+  return keys;
+}
+
+async function fetchJwks(
+  url: string,
+  fetchImpl: typeof fetch,
+  timeoutMs: number,
+): Promise<JwksKey[]> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetchImpl(url, {
+      headers: { accept: "application/json" },
+      signal: controller.signal,
+      // SEC-PR99-04: no seguir redirecciones (302 a host privado/otro origen).
+      redirect: "error",
+    });
+    if (!response.ok) throw new Error("jwks_http");
+    return normalizeJwksKeys(await response.json());
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    throw authInvalid({ reason: "jwks_no_disponible" });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function loadJwks(
+  url: string,
+  fetchImpl: typeof fetch,
+  now: number,
+  force: boolean,
+  timeoutMs: number,
+): Promise<JwksKey[]> {
+  const cached = JWKS_CACHE.get(url);
+  if (!force && cached !== undefined && cached.expiresAt > now) {
+    return cached.keys;
+  }
+  if (cached?.inflight !== undefined && cached.inflight !== null) {
+    return await cached.inflight;
+  }
+  const entry: JwksCacheEntry = {
+    keys: cached?.keys ?? [],
+    expiresAt: cached?.expiresAt ?? 0,
+    inflight: null,
+  };
+  const request = fetchJwks(url, fetchImpl, timeoutMs).then((keys) => {
+    const current = JWKS_CACHE.get(url);
+    if (current !== undefined && current.inflight === request) {
+      JWKS_CACHE.set(url, {
+        keys,
+        expiresAt: Date.now() + JWKS_TTL_MS,
+        inflight: null,
+      });
+    }
+    return keys;
+  }).catch((error) => {
+    const current = JWKS_CACHE.get(url);
+    if (current !== undefined && current.inflight === request) {
+      JWKS_CACHE.set(url, {
+        keys: current.keys,
+        expiresAt: current.expiresAt,
+        inflight: null,
+      });
+    }
+    throw error;
+  });
+  entry.inflight = request;
+  JWKS_CACHE.set(url, entry);
+  return await request;
+}
+
+function selectJwksKey(
+  keys: readonly JwksKey[],
+  kid: string,
+  alg: "ES256" | "RS256",
+): JwksKey | null {
+  const expectedKty = alg === "ES256" ? "EC" : "RSA";
+  return keys.find((key) =>
+    key.kid === kid && key.kty === expectedKty &&
+    (key.alg === null || key.alg === alg)
+  ) ?? null;
+}
+
+/** Verifica firma ES256/RS256 con JWKS remoto (Supabase Auth asimétrico). */
+export async function verifyJwtWithJwks(
+  token: string,
+  jwksUrl: string,
+  fetchImpl: typeof fetch = fetch,
+  options: JwksVerifyOptions = {},
+): Promise<SupabaseJwtClaims> {
+  const decoded = decodeJwt(token);
+  const alg = decoded.header.alg;
+  if (alg !== "ES256" && alg !== "RS256") {
+    throw authInvalid({ reason: "algoritmo_no_soportado" });
+  }
+  const kidValue = decoded.header.kid;
+  const kid = typeof kidValue === "string" ? kidValue.trim() : "";
+  if (kid.length === 0) {
+    // SEC-PR99-03: sin `kid` no se adivina una clave.
+    throw authInvalid({ reason: "kid_ausente" });
+  }
+  assertJwksUrl(jwksUrl, options.expectedOrigin);
+  const now = options.now?.() ?? Date.now();
+  const timeoutMs = options.timeoutMs ?? JWKS_TIMEOUT_MS;
+  let keys = await loadJwks(jwksUrl, fetchImpl, now, false, timeoutMs);
+  let jwk = selectJwksKey(keys, kid, alg);
+  if (jwk === null) {
+    // Rotación: refresco forzado una sola vez si el kid no está en cache.
+    keys = await loadJwks(jwksUrl, fetchImpl, now, true, timeoutMs);
+    jwk = selectJwksKey(keys, kid, alg);
+  }
+  if (jwk === null) throw authInvalid({ reason: "firma_invalida" });
+  try {
+    const key = await crypto.subtle.importKey(
+      "jwk",
+      jwk.jwk,
+      alg === "ES256"
+        ? { name: "ECDSA", namedCurve: "P-256" }
+        : { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+      false,
+      ["verify"],
+    );
+    const valid = await crypto.subtle.verify(
+      alg === "ES256"
+        ? { name: "ECDSA", hash: "SHA-256" }
+        : { name: "RSASSA-PKCS1-v1_5" },
+      key,
+      decoded.signature.buffer.slice(
+        decoded.signature.byteOffset,
+        decoded.signature.byteOffset + decoded.signature.byteLength,
+      ) as ArrayBuffer,
+      new TextEncoder().encode(decoded.signingInput),
+    );
+    if (!valid) throw authInvalid({ reason: "firma_invalida" });
+    return decoded.claims;
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    throw authInvalid({ reason: "firma_invalida" });
+  }
+}
+
 export async function authenticate(
   request: Request,
   options: AuthenticateOptions = {},
@@ -384,7 +611,12 @@ export async function authenticate(
 
   let claims: SupabaseJwtClaims;
   if (options.verify !== undefined) {
-    claims = await options.verify(token, request);
+    try {
+      claims = await options.verify(token, request);
+    } catch (error) {
+      if (error instanceof ApiError) throw error;
+      throw authInvalid({ reason: "verificacion_fallida" });
+    }
   } else {
     claims = await verifyHs256Signature(token, options.jwtSecret ?? "");
   }
