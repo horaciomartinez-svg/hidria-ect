@@ -24,12 +24,18 @@ insert into public.project_members (diagnostic_id,user_id,organization_id,role) 
   ('d0000000-0000-4000-8000-000000000001','c0000000-0000-4000-8000-000000000002','a0000000-0000-4000-8000-0000000000a1','equipo');
 insert into public.water_balances (id,organization_id,diagnostic_id,periodo_anio,mes_inicio,estado,version) values
   ('e0000000-0000-4000-8000-000000000001','a0000000-0000-4000-8000-0000000000a1','d0000000-0000-4000-8000-000000000001',2026,1,'validado_r3',1);
+insert into public.water_balances (id,organization_id,diagnostic_id,periodo_anio,mes_inicio,estado,version) values
+  ('e0000000-0000-4000-8000-000000000010','a0000000-0000-4000-8000-0000000000a1','d0000000-0000-4000-8000-000000000002',2026,1,'validado_r3',1);
+insert into public.project_members (diagnostic_id,user_id,organization_id,role) values ('d0000000-0000-4000-8000-000000000002','c0000000-0000-4000-8000-000000000002','a0000000-0000-4000-8000-0000000000a1','equipo');
 insert into public.logbook_entries (id,organization_id,diagnostic_id,clave,folio,fecha,horario_inicio,responsable_sesion,estado,created_by) values
   ('e0000000-0000-4000-8000-000000000002','a0000000-0000-4000-8000-0000000000a1','d0000000-0000-4000-8000-000000000001','R4','BIT-ALT-R4',current_date,'09:00','Coord','cerrada','c0000000-0000-4000-8000-000000000001');
+insert into public.logbook_entries (id,organization_id,diagnostic_id,clave,folio,fecha,horario_inicio,responsable_sesion,estado,created_by) values
+  ('e0000000-0000-4000-8000-000000000011','a0000000-0000-4000-8000-0000000000a1','d0000000-0000-4000-8000-000000000002','R4','BIT-ALT-R4-2',current_date,'09:00','Coord','cerrada','c0000000-0000-4000-8000-000000000001');
 insert into public.alternatives (id,diagnostic_id,jerarquia,descripcion,factores_mejora,prioridad,verificado_v3) values
   ('e0000000-0000-4000-8000-000000000003','d0000000-0000-4000-8000-000000000001',1,'Reducir consumo','["F1","F2"]'::jsonb,'alta',true),
   ('e0000000-0000-4000-8000-000000000004','d0000000-0000-4000-8000-000000000001',2,'Reutilizar agua','["F3"]'::jsonb,'media',true),
-  ('e0000000-0000-4000-8000-000000000005','d0000000-0000-4000-8000-000000000002',1,'Solo una','["F1"]'::jsonb,'baja',true);
+  ('e0000000-0000-4000-8000-000000000005','d0000000-0000-4000-8000-000000000002',1,'Solo una','["F1"]'::jsonb,'baja',true),
+  ('e0000000-0000-4000-8000-000000000006','d0000000-0000-4000-8000-000000000002',2,'Segunda','["F2"]'::jsonb,'media',true);
 
 select is((select p9_alternativas from public.v_diagnostic_completeness where diagnostic_id='d0000000-0000-4000-8000-000000000001'),false,'p9 false borrador');
 select is((select p9_alternativas from public.v_diagnostic_completeness where diagnostic_id='d0000000-0000-4000-8000-000000000002'),false,'p9 false sin BHE');
@@ -48,7 +54,7 @@ reset request.jwt.claims;
 
 set local role authenticated;
 set local request.jwt.claims='{"sub":"c0000000-0000-4000-8000-000000000002","organization_id":"a0000000-0000-4000-8000-0000000000a1","global_role":"equipo"}';
-select is((public.fn_validate_alternatives_r4('d0000000-0000-4000-8000-000000000001'))->>'code','FORBIDDEN_ROLE','equipo no valida');
+select is((public.fn_validate_alternatives_r4('d0000000-0000-4000-8000-000000000002'))->>'ok','true','equipo valida R4');
 reset role;
 reset request.jwt.claims;
 
