@@ -1,6 +1,6 @@
 -- F1-15 task-229 â€” pgTAP alternativas R4.
 begin;
-select plan(16);
+select plan(24);
 
 insert into public.organizations (id,name,org_type) values
   ('a0000000-0000-4000-8000-0000000000a1','Org ALT A','srhds'),
@@ -73,7 +73,8 @@ set local role authenticated;
 set local request.jwt.claims='{"sub":"c0000000-0000-4000-8000-000000000001","organization_id":"a0000000-0000-4000-8000-0000000000a1","global_role":"coordinador_srhds"}';
 select throws_ok($sql$ insert into public.alternatives(diagnostic_id,jerarquia,descripcion,factores_mejora,prioridad,verificado_v3,validado_r4) values ('d0000000-0000-4000-8000-000000000002',2,'X','["F1"]'::jsonb,'alta',true,true) $sql$,'42501',NULL,'INSERT validado directo 42501');
 select throws_ok($sql$ update public.alternatives set validado_r4=true where id='e0000000-0000-4000-8000-000000000005' $sql$,'42501',NULL,'UPDATE validado directo 42501');
-select lives_ok($sql$ delete from public.alternatives where id='e0000000-0000-4000-8000-000000000005' $sql$,'DELETE borrador ok');
+insert into public.alternatives (id,diagnostic_id,jerarquia,descripcion,factores_mejora,prioridad,verificado_v3) values ('e0000000-0000-4000-8000-000000000009','d0000000-0000-4000-8000-000000000004',1,'Draft delete','["F1"]'::jsonb,'baja',true);
+select lives_ok($sql$ delete from public.alternatives where id='e0000000-0000-4000-8000-000000000009' $sql$,'DELETE borrador ok');
 reset role;
 reset request.jwt.claims;
 
