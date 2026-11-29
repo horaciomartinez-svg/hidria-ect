@@ -50,7 +50,7 @@ insert into public.water_balances (id,organization_id,diagnostic_id,periodo_anio
 
 set local role authenticated;
 set local request.jwt.claims='{"sub":"c0000000-0000-4000-8000-000000000001","organization_id":"a0000000-0000-4000-8000-0000000000a1","global_role":"coordinador_srhds"}';
-select is((public.fn_validate_alternatives_r4('d0000000-0000-4000-8000-000000000001'))->>'ok','true','validacion coordinador');
+select is((public.fn_validate_alternatives_r4('d0000000-0000-4000-8000-000000000001','k1','h1'))->>'ok','true','validacion coordinador');
 select is((select count(*) from public.alternatives where diagnostic_id='d0000000-0000-4000-8000-000000000001' and validado_r4),2::bigint,'todas validadas');
 select is((select p9_alternativas from public.v_diagnostic_completeness where diagnostic_id='d0000000-0000-4000-8000-000000000001'),true,'p9 true');
 select ok((select validado_por='c0000000-0000-4000-8000-000000000001' and validado_en is not null from public.alternatives where id='e0000000-0000-4000-8000-000000000003'),'validado_por/en');
