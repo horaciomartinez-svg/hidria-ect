@@ -8,18 +8,46 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  scope:
+    name: Alcance de cambios
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.detect.outputs.code }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # P2-02: PRs exclusivamente documentales omiten contenedores pesados.
+      # Fail-safe: si el diff no se puede calcular, code=true y los tests corren.
+      - name: Detectar alcance (docs-only)
+        id: detect
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          out=$(bash scripts/ci/docs-only.sh)
+          echo "$out"
+          case "$out" in
+            *docs_only=true*) echo "code=false" >> "$GITHUB_OUTPUT" ;;
+            *) echo "code=true" >> "$GITHUB_OUTPUT" ;;
+          esac
+
   guardas:
     name: Guardas de repositorio
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Guardas (secretos, .env, migraciones, nomenclatura)
         run: bash scripts/ci/guardas.sh
 
@@ -29,6 +57,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Node 22
         uses: actions/setup-node@v4
         with:
@@ -40,6 +70,8 @@ jobs:
         run: npm run lint
       - name: Typecheck
         run: npm run typecheck
+      - name: Unit tests (Vitest)
+        run: npm run test:unit
       - name: Build
         run: npm run build
 
@@ -49,6 +81,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Deno 2.9.6
         uses: denoland/setup-deno@v2
         with:
@@ -75,11 +109,15 @@ jobs:
 
   pgtap:
     name: pgTAP (Supabase local)
+    needs: scope
+    if: always() && needs.scope.outputs.code != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Supabase CLI 3.0.0
         uses: supabase/setup-cli@v1
         with:
@@ -95,6 +133,8 @@ jobs:
 
   e2e:
     name: E2E Playwright
+    needs: scope
+    if: always() && needs.scope.outputs.code != 'false'
     # Playwright 1.55 no soporta Chromium en ubuntu-26.04 (ubuntu-latest desde 2026-11);
     # se fija a la imagen 24.04 (noble), soportada por `playwright install --with-deps`.
     runs-on: ubuntu-24.04
@@ -102,6 +142,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Node 22
         uses: actions/setup-node@v4
         with:
@@ -130,12 +172,16 @@ jobs:
 
   m1-e2e-real:
     name: E2E real M1 (Supabase local)
+    needs: scope
+    if: always() && needs.scope.outputs.code != 'false'
     # Playwright 1.55 no soporta Chromium en ubuntu 26.04; se usa la imagen 24.04.
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Node 22
         uses: actions/setup-node@v4
         with:
@@ -206,6 +252,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Node 22
         uses: actions/setup-node@v4
         with:

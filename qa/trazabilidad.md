@@ -404,3 +404,14 @@ equivalente sobre la capa BD, no ejecución de los casos `docs/05` ni de las sui
 ### Dictamen
 
 **Gate G1: VERDE-OPERATIVO** con excepciones E2/E4 y P2 explícitas; sin secretos y con `docs/02` intacto.
+
+## Actualización P2-02 — calidad y CI (2026-11-29)
+
+| Caso | Cobertura | Evidencia |
+|---|---|---|
+| UI-MOD-01 | Recorrido UI M1/M3–M11 sin red: shell + diez módulos con estado explícito | `tests/e2e/recorrido-ui.spec.ts` |
+| CI-UNIT-01 | Vitest en job `Cliente` (mismo nombre de check) | `.github/workflows/ci.yml` |
+| CI-DOCS-01 | PRs solo documentales omiten pgTAP/E2E/E2E real; Guardas y Cliente siguen | job `scope` + `dorny/paths-filter` |
+| CI-SEC-01 | Guardas de secretos y `docs/02` intactas en todos los PRs | job `Guardas de repositorio` |
+
+Sin Supabase real; los flujos con datos siguen cubiertos por las suites por módulo y staging.
