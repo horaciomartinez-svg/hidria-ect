@@ -73,14 +73,16 @@ begin
   if v_n=0 then return jsonb_build_object('ok',false,'code','VALIDATION_ALTERNATIVAS','message','Sin alternativas.'); end if;
   if v_validated > 0 then
     if v_validated = v_n then
-      select validado_en, validado_por into v_diag.updated_at, v_diag.created_at from public.alternatives where diagnostic_id=p_diagnostic_id order by validado_en desc limit 1;
-      return jsonb_build_object('ok',true,'replayed',true,'data',jsonb_build_object('diagnostic_id',p_diagnostic_id,'validadas',v_n,'validado_en',(select max(validado_en) from public.alternatives where diagnostic_id=p_diagnostic_id)));
+      return jsonb_build_object('ok',false,'code','CONFLICT_STATE','message','Cartera ya validada. Use la misma Idempotency-Key para replay.');
     end if;
     return jsonb_build_object('ok',false,'code','CONFLICT_STATE','message','Cartera parcialmente validada.');
   end if;
   select count(*) into v_bad from public.alternatives where diagnostic_id=p_diagnostic_id and (
     jerarquia not between 1 and 5 or btrim(descripcion)='' or jsonb_typeof(factores_mejora)<>'array'
-    or jsonb_array_length(factores_mejora)=0 or prioridad not in ('alta','media','baja') or not verificado_v3
+    or jsonb_array_length(factores_mejora)=0
+    or exists (select 1 from jsonb_array_elements_text(factores_mejora) f where f not in ('F1','F2','F3','F4','F5','F6'))
+    or (select count(*) from jsonb_array_elements_text(factores_mejora)) <> (select count(distinct f) from jsonb_array_elements_text(factores_mejora) f)
+    or prioridad not in ('alta','media','baja') or not verificado_v3
     or (ahorro_m3_anio is not null and ahorro_m3_anio<0) or (capex is not null and capex<0) or (retorno_simple is not null and retorno_simple<0));
   if v_bad > 0 then return jsonb_build_object('ok',false,'code','VALIDATION_ALTERNATIVAS','message','Alternativas incompletas.'); end if;
   perform set_config('app.alternatives_validation','1',true);
