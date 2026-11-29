@@ -46,5 +46,18 @@
 ### D8 — Follow-ups
 Laboratorios externos sin cuenta, carga de PDFs/informe, automatización F2-01 y NOM-151 quedan fuera de F1-14; P2/F1-16.
 
+
+
+## Adenda 2026-11-28 — cierres UI/contrato
+
+### D9 — Precisión de MVP
+- **Resultados requeridos:** el cuerpo debe incluir **exactamente todos** los `params_solicitados` de la muestra (uno por parámetro, sin duplicados); faltante o extra ⇒ 422 `VALIDATION_PARAM_NO_SOLICITADO`/`VALIDATION_RESULTADOS`. La UI pinta una fila por parámetro solicitado.
+- **Campos:** `param_code` (del catálogo), `valor` numérico, `unidad` no vacía (default `quality_parameters_catalog.unidad_default` si aplica), `metodo` opcional, `dictamen` boolean obligatorio. `informe_document_id` opcional en contrato pero **la UI no lo captura en F1-14** (PDF/informe = follow-up).
+- **Dictamen global:** se deriva server-side (todos true `cumple`, todos false `no_cumple`, mixto `parcial`) y se persiste en `samples.dictamen_manual`; la UI lo lee de la respuesta o de `samples`, nunca lo recalcula como autoridad.
+- **Read-only:** si `samples.dictamen_manual` no es null o `estado='resultados_recibidos'`, la UI oculta el formulario y muestra el dictamen; un segundo envío devuelve 409 `CONFLICT_STATE`.
+- **Gate/estado:** UI bloquea el formulario si la muestra no tiene 3/3 transferencias válidas; no pre-valida EMA/norma, muestra el error canónico `VALIDATION_LAB_NO_ACREDITADO` del servidor. Estados de captura permitidos: `colectada|enviada|en_analisis`; tras dictamen `resultados_recibidos`.
+- **Contrato EF-10:** `POST /functions/v1/ef-10-dictamen/samples/{sample_id}/dictamen` (alias `/samples/{id}/dictamen`); body `{resultados:[{param_code,valor,unidad,metodo?,dictamen}],informe_document_id?}`; respuesta `{sample_id,estado,dictamen_manual,dictamenes:[{param_code,dictamen}]}`; `Idempotency-Key` opcional; errores `GATE_CUSTODIA` 409, `VALIDATION_PARAM_NO_SOLICITADO`/`VALIDATION_LAB_NO_ACREDITADO`/`VALIDATION_*` 422, `CONFLICT_STATE` 409, 403/401.
+- **UI/UX:** reutiliza el detalle de muestra; unidades default del catálogo; sin escritura directa a `lab_results`/`samples`; offline deshabilita el formulario sin prometer persistencia. `p6` solo se muestra; la autoridad es DB/EF-07.
+
 ## Evidencia
 `docs/01` §4.7, `docs/02` `lab_results`, `docs/04` EF-10, `docs/05` CUS-01…04, `main@15fb80f`.
