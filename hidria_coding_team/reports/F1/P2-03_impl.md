@@ -35,7 +35,7 @@
 
 | Suite | Resultado |
 |---|---|
-| Vitest | **25/25** (9 Realtime + 8 queue + 5 LWW/gates + 3 cat-queue con fake-indexeddb) |
+| Vitest | **26/26** (9 Realtime + 8 queue + 5 LWW/gates + 4 cat-queue con fake-indexeddb) |
 | Playwright | `p2-03-offline.spec.ts` **1 passed** (estado offline, cola, gates, sync disabled) |
 | `npm run typecheck` / `lint` / `build` | verdes |
 
