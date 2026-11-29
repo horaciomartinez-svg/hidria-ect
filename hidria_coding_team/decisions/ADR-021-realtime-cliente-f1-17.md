@@ -36,5 +36,16 @@ La BD ya tiene `M-05`: `supabase_realtime` publica `notifications`, `diagnostics
 ### D5 — Fuera de alcance
 Kanban completo M11, presencia, historial de notificaciones y rate limit de Realtime quedan fuera; no se toca `docs/02`.
 
+
+
+### D6 — Precisiones de implementación/UI
+- **Runner unit TS:** se añade **Vitest** (devDependency + `test:unit` en `app/`) con `jsdom`; CI Cliente seguirá con lint/typecheck/build; el job no se altera en F1-17.
+- **Inyección para pruebas:** `RealtimeClientLike` (interfaz con `channel`, `removeChannel`, `setAuth`) inyectable en `RealtimeProvider`; tests Vitest usan un fake; Playwright cubre UI/indicador/offline y la verificación RT-01/02 real va por script WebSocket de staging (no se mockea WebSocket en E2E).
+- **Notificaciones:** contador + lista de no leídas; sin “marcar leída” en F1-17 (follow-up). Se deduplica por `notifications.id` entre broadcast y `postgres_changes`; se muestran `kind`/`title`/`body` leídos de la fila (no del payload como verdad).
+- **Inactividad:** un solo timer global reiniciado por cualquier hook diagnostic/org; a los 10 min se cierran esos topics; `user:{id}` permanece. Al montar un diagnóstico se reinicia.
+- **Reconexión:** backoff 1→2→5→10→30 s (techo 30 s) al volver online; `setAuth` al refrescar token/cambio de sesión; un canal por topic con N listeners (ref-count).
+- **Vistas F1-17:** shell (`org` + `user`, indicador), `SamplesListPage`, `ReportListPage`, `AlternativesListPage` (org refresh) y `SampleDetailPage`/`ReportDetailPage` (`diagnostic:{id}`). Kanban M11 completo fuera de alcance.
+- **Sin claims/offline:** sin `organization_id`/`user_id` o sin Supabase configurado no se suscribe; se muestra “Realtime no disponible” sin romper vistas; payloads solo invalidan.
+
 ## Evidencia
 `docs/04` §7, `docs/05` RT-01/02, ADR-006, migración `20261108010300_f1_00_realtime.sql`, `_shared/realtime.ts`, `_shared/advance_phase.ts`.
