@@ -1,6 +1,6 @@
 -- F1-14 task-214 — pgTAP laboratorio/dictamen.
 begin;
-select plan(22);
+select plan(24);
 
 insert into public.organizations (id,name,org_type) values
   ('a7000000-0000-4000-8000-0000000000a1','Org LAB A','srhds'),
@@ -23,6 +23,8 @@ insert into public.project_members (diagnostic_id,user_id,organization_id,role) 
   ('d7000000-0000-4000-8000-000000000001','c7000000-0000-4000-8000-000000000001','a7000000-0000-4000-8000-0000000000a1','coordinador'),
   ('d7000000-0000-4000-8000-000000000001','c7000000-0000-4000-8000-000000000002','a7000000-0000-4000-8000-0000000000a1','equipo'),
   ('d7000000-0000-4000-8000-000000000001','c7000000-0000-4000-8000-000000000003','a7000000-0000-4000-8000-0000000000a1','observador');
+insert into public.water_balances (id,organization_id,diagnostic_id,periodo_anio,mes_inicio,estado,version) values ('e7000000-0000-4000-8000-000000000009','a7000000-0000-4000-8000-0000000000a1','d7000000-0000-4000-8000-000000000001',2026,1,'validado_r3',1);
+insert into public.quality_parameters(balance_id,param_code) values ('e7000000-0000-4000-8000-000000000009','DQO');
 insert into public.samples (id,diagnostic_id,punto,tipo_muestra,params_solicitados) values
   ('e7000000-0000-4000-8000-000000000001','d7000000-0000-4000-8000-000000000001','descarga_final','simple','["DQO"]'::jsonb),
   ('e7000000-0000-4000-8000-000000000002','d7000000-0000-4000-8000-000000000001','descarga_final','simple','["DQO"]'::jsonb),
@@ -50,6 +52,8 @@ select is((select p6_lab from public.v_diagnostic_completeness where diagnostic_
 select is((public.fn_register_lab_results('c7000000-0000-4000-8000-000000000001','e7000000-0000-4000-8000-000000000001','[{"param_code":"DQO","valor":10,"unidad":"mg/L","dictamen":true}]'))->>'code','CONFLICT_STATE','segundo dictamen 409');
 select is((public.fn_register_lab_results('c7000000-0000-4000-8000-000000000001','e7000000-0000-4000-8000-000000000001','[{"param_code":"DQO","valor":11,"unidad":"mg/L","dictamen":true}]',null,'h1','h1'))->>'replayed','true','idempotencia replay');
 select ok((select count(*) from public.audit_log where entity='samples' and action='approve')>0,'audit approve');
+select is((select count(*) from public.lab_results where id is null),0::bigint,'lab_results.id NOT NULL');
+select is((select count(*) from public.quality_parameters where lab_result_id is not null),1::bigint,'upsert quality_parameters');
 reset role;
 reset request.jwt.claims;
 
@@ -69,7 +73,7 @@ reset request.jwt.claims;
 
 select ok(not has_function_privilege('authenticated','public.fn_register_lab_results(uuid,uuid,jsonb,uuid,text,text)','EXECUTE'),'ACL authenticated');
 select ok((select proacl::text from pg_proc where proname='fn_register_lab_results') like '%service_role=X%','proacl service');
-select is((select count(*) from public.quality_parameters where lab_result_id is not null),0::bigint,'quality_parameters sin BHE no propaga');
+select is((select count(*) from public.quality_parameters where lab_result_id is not null),1::bigint,'quality_parameters upsert');
 select is((select count(*) from public.samples where dictaminado_por is not null),1::bigint,'dictaminado_por');
 select is((select count(*) from public.samples where dictamen_manual='cumple'),1::bigint,'dictamen cumple count');
 select * from finish();
