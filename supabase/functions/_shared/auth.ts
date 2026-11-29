@@ -373,6 +373,46 @@ export function isDiagnosticRole(value: string): value is DiagnosticRole {
  * @throws ApiError `AUTH_INVALID` (401) para todo token inválido; `INTERNAL_ERROR` (500)
  *   solo si la EF está mal configurada (sin secreto ni verificador).
  */
+/** Verifica firma ES256/RS256 con JWKS remoto (Supabase Auth asimétrico). */
+export async function verifyJwtWithJwks(
+  token: string,
+  jwksUrl: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<SupabaseJwtClaims> {
+  const decoded = decodeJwt(token);
+  const alg = decoded.header.alg;
+  if (alg !== "ES256" && alg !== "RS256") {
+    throw authInvalid({ reason: "algoritmo_no_soportado" });
+  }
+  const response = await fetchImpl(jwksUrl, {
+    headers: { accept: "application/json" },
+  });
+  if (!response.ok) throw authInvalid({ reason: "firma_invalida" });
+  const body = await response.json() as { keys?: Array<Record<string, unknown>> };
+  const kid = decoded.header.kid;
+  const jwk = (body.keys ?? []).find((key) => kid === undefined || key.kid === kid);
+  if (!jwk) throw authInvalid({ reason: "firma_invalida" });
+  const key = await crypto.subtle.importKey(
+    "jwk",
+    jwk as JsonWebKey,
+    alg === "ES256"
+      ? { name: "ECDSA", namedCurve: "P-256" }
+      : { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+    false,
+    ["verify"],
+  );
+  const valid = await crypto.subtle.verify(
+    alg === "ES256"
+      ? { name: "ECDSA", hash: "SHA-256" }
+      : { name: "RSASSA-PKCS1-v1_5" },
+    key,
+    decoded.signature.buffer.slice(decoded.signature.byteOffset, decoded.signature.byteOffset + decoded.signature.byteLength) as ArrayBuffer,
+    new TextEncoder().encode(decoded.signingInput),
+  );
+  if (!valid) throw authInvalid({ reason: "firma_invalida" });
+  return decoded.claims;
+}
+
 export async function authenticate(
   request: Request,
   options: AuthenticateOptions = {},

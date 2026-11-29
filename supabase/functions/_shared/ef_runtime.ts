@@ -10,7 +10,7 @@
  * Es inyectable (`env`, `fetchImpl`) para pruebas sin Supabase.
  */
 
-import type { AuthenticateOptions } from "./auth.ts";
+import { type AuthenticateOptions, verifyJwtWithJwks } from "./auth.ts";
 import { type CorsConfig, parseAllowedOrigins } from "./cors.ts";
 import {
   createServiceClient,
@@ -50,11 +50,13 @@ function requireEnv(env: RuntimeEnv, name: string): string {
 export function createEfRuntimeConfig(env: RuntimeEnv): EfRuntimeConfig {
   const supabaseUrl = trimTrailingSlashes(requireEnv(env, "SUPABASE_URL"));
   const serviceKey = requireEnv(env, "SUPABASE_SERVICE_ROLE_KEY");
-  const jwtSecret = requireEnv(env, "SUPABASE_JWT_SECRET");
+  const jwtSecret = env.SUPABASE_JWT_SECRET ?? requireEnv(env, "HIDRIA_JWT_SECRET");
   return {
     auth: {
       jwtSecret,
       expectedIssuer: `${supabaseUrl}/auth/v1`,
+      verify: (token) =>
+        verifyJwtWithJwks(token, `${supabaseUrl}/auth/v1/.well-known/jwks.json`, fetch),
     },
     cors: {
       allowedOrigins: parseAllowedOrigins(env.CORS_ALLOWED_ORIGINS),

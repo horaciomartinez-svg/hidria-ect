@@ -16,6 +16,7 @@ import {
   type AuthContext,
   type AuthenticateOptions,
   DIAGNOSTIC_ROLES,
+  verifyJwtWithJwks,
 } from "./auth.ts";
 import type { DiagnosticRole } from "./auth.ts";
 import { type CorsConfig, parseAllowedOrigins } from "./cors.ts";
@@ -57,7 +58,7 @@ export function createRuntimeDocumentsConfig(
   env: RuntimeEnv,
 ): DocumentsHandlerConfig {
   const supabaseUrl = requireSupabaseUrl(env);
-  const jwtSecret = env.SUPABASE_JWT_SECRET;
+  const jwtSecret = env.SUPABASE_JWT_SECRET ?? env.HIDRIA_JWT_SECRET;
   if (jwtSecret === undefined || jwtSecret.length === 0) {
     throw new ApiError(
       "INTERNAL_ERROR",
@@ -67,6 +68,8 @@ export function createRuntimeDocumentsConfig(
   const auth: AuthenticateOptions = {
     jwtSecret,
     expectedIssuer: `${supabaseUrl}/auth/v1`,
+    verify: (token) =>
+      verifyJwtWithJwks(token, `${supabaseUrl}/auth/v1/.well-known/jwks.json`, fetch),
   };
   const r2: R2Config = buildR2Config(env);
   const cors: CorsConfig = {
