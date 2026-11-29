@@ -19,25 +19,26 @@ jobs:
     name: Alcance de cambios
     runs-on: ubuntu-latest
     outputs:
-      code: ${{ steps.filter.outputs.code }}
+      code: ${{ steps.detect.outputs.code }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
-      # P2-02: los PRs exclusivamente documentales omiten contenedores pesados.
-      # Guardas y Cliente siguen ejecutándose siempre (secretos/docs02/lint/unit).
-      # Un job requerido saltado por `if` se reporta como Success en branch protection;
-      # el job sigue existiendo con el mismo nombre para no romper el ruleset.
-      - name: Detectar cambios de código
-        id: filter
-        uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3.0.4
-        with:
-          filters: |
-            code:
-              - '**'
-              - '!**/*.md'
-              - '!hidria_coding_team/**'
+      # P2-02: PRs exclusivamente documentales omiten contenedores pesados.
+      # Fail-safe: si el diff no se puede calcular, code=true y los tests corren.
+      - name: Detectar alcance (docs-only)
+        id: detect
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          out=$(bash scripts/ci/docs-only.sh)
+          echo "$out"
+          case "$out" in
+            *docs_only=true*) echo "code=false" >> "$GITHUB_OUTPUT" ;;
+            *) echo "code=true" >> "$GITHUB_OUTPUT" ;;
+          esac
 
   guardas:
     name: Guardas de repositorio
@@ -109,7 +110,7 @@ jobs:
   pgtap:
     name: pgTAP (Supabase local)
     needs: scope
-    if: needs.scope.outputs.code == 'true'
+    if: always() && needs.scope.outputs.code != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -133,7 +134,7 @@ jobs:
   e2e:
     name: E2E Playwright
     needs: scope
-    if: needs.scope.outputs.code == 'true'
+    if: always() && needs.scope.outputs.code != 'false'
     # Playwright 1.55 no soporta Chromium en ubuntu-26.04 (ubuntu-latest desde 2026-11);
     # se fija a la imagen 24.04 (noble), soportada por `playwright install --with-deps`.
     runs-on: ubuntu-24.04
@@ -172,7 +173,7 @@ jobs:
   m1-e2e-real:
     name: E2E real M1 (Supabase local)
     needs: scope
-    if: needs.scope.outputs.code == 'true'
+    if: always() && needs.scope.outputs.code != 'false'
     # Playwright 1.55 no soporta Chromium en ubuntu 26.04; se usa la imagen 24.04.
     runs-on: ubuntu-24.04
     timeout-minutes: 30
