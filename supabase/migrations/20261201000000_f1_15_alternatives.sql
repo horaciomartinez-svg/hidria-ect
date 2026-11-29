@@ -34,7 +34,7 @@ drop policy if exists alternatives_upd on public.alternatives;
 drop policy if exists alternatives_del on public.alternatives;
 create policy alternatives_ins on public.alternatives for insert to authenticated with check (
   is_diagnostic_member(diagnostic_id) and my_diagnostic_role(diagnostic_id) in ('coordinador','equipo')
-  );
+  and not exists (select 1 from public.alternatives a where a.diagnostic_id=diagnostic_id and a.validado_r4));
 create policy alternatives_upd on public.alternatives for update to authenticated using (
   is_diagnostic_member(diagnostic_id) and my_diagnostic_role(diagnostic_id) in ('coordinador','equipo')
   )
@@ -70,7 +70,7 @@ begin
     return jsonb_build_object('ok',false,'code','GATE_FICHA','message','Falta ficha R4 cerrada.');
   end if;
   select count(*), count(*) filter (where validado_r4) into v_n,v_validated from public.alternatives where diagnostic_id=p_diagnostic_id;
-  if v_n<2 then return jsonb_build_object('ok',false,'code','VALIDATION_ALTERNATIVAS','message','Minimo 2 alternativas.'); end if;
+  if v_n<1 then return jsonb_build_object('ok',false,'code','VALIDATION_ALTERNATIVAS','message','Sin alternativas.'); end if;
   if v_validated > 0 then
     if v_validated = v_n then
       return jsonb_build_object('ok',false,'code','CONFLICT_STATE','message','Cartera ya validada. Use la misma Idempotency-Key para replay.');
