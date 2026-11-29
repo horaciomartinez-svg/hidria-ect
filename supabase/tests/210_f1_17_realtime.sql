@@ -50,9 +50,9 @@ select ok(not has_function_privilege('anon','public.is_tenant_member(uuid)','EXE
 select is((select relrowsecurity from pg_class where oid='realtime.messages'::regclass),true,'realtime.messages RLS');
 
 -- B1–B5: no-miembro/cross-tenant, notifications RLS, guest/sin sub, malformados.
-insert into public.notifications (id,user_id,organization_id,kind,title,body,payload) values
-  ('aa000000-0000-4000-8000-0000000000f1','ca000000-0000-4000-8000-000000000001','aa000000-0000-4000-8000-0000000000a1','hito','A','A','{}'::jsonb),
-  ('aa000000-0000-4000-8000-0000000000f2','ca000000-0000-4000-8000-000000000002','aa000000-0000-4000-8000-0000000000b1','hito','B','B','{}'::jsonb);
+insert into public.notifications (id,user_id,kind,payload) values
+  (9101,'ca000000-0000-4000-8000-000000000001','hito','{}'::jsonb),
+  (9102,'ca000000-0000-4000-8000-000000000002','hito','{}'::jsonb);
 
 set local role authenticated;
 set local request.jwt.claims='{"sub":"ca000000-0000-4000-8000-000000000001","organization_id":"aa000000-0000-4000-8000-0000000000a1","global_role":"equipo"}';
