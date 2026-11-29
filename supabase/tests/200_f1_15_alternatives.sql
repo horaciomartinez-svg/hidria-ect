@@ -1,0 +1,71 @@
+-- F1-15 task-229 — pgTAP alternativas R4.
+begin;
+select plan(16);
+
+insert into public.organizations (id,name,org_type) values
+  ('a0000000-0000-4000-8000-0000000000a1','Org ALT A','srhds'),
+  ('a0000000-0000-4000-8000-0000000000b1','Org ALT B','empresa');
+insert into auth.users (id,aud,role,email,created_at,updated_at) values
+  ('c0000000-0000-4000-8000-000000000001','authenticated','authenticated','alt1@example.invalid',now(),now()),
+  ('c0000000-0000-4000-8000-000000000002','authenticated','authenticated','alt2@example.invalid',now(),now()),
+  ('c0000000-0000-4000-8000-000000000003','authenticated','authenticated','alt3@example.invalid',now(),now());
+insert into public.profiles (user_id,organization_id,full_name,email,global_role) values
+  ('c0000000-0000-4000-8000-000000000001','a0000000-0000-4000-8000-0000000000a1','Coord Alt','alt1@example.invalid','coordinador_srhds'),
+  ('c0000000-0000-4000-8000-000000000002','a0000000-0000-4000-8000-0000000000a1','Equipo Alt','alt2@example.invalid','equipo'),
+  ('c0000000-0000-4000-8000-000000000003','a0000000-0000-4000-8000-0000000000b1','Otro Alt','alt3@example.invalid','empresa');
+insert into public.companies (id,organization_id,razon_social,nombre_planta,giro,calle,colonia_parque,cp,municipio,organismo_operador) values
+  ('b0000000-0000-4000-8000-000000000001','a0000000-0000-4000-8000-0000000000a1','Empresa Alt','Planta','manufacturera','Calle','Parque','87000','Victoria','COMAPA');
+insert into public.diagnostics (id,organization_id,company_id,tipo,fecha_inicio,fecha_fin,fase_actual,index_version_id) values
+  ('d0000000-0000-4000-8000-000000000001','a0000000-0000-4000-8000-0000000000a1','b0000000-0000-4000-8000-000000000001','inicial','2026-01-01','2026-02-12',4,'00000000-0000-4000-8000-0000000000a1'),
+  ('d0000000-0000-4000-8000-000000000002','a0000000-0000-4000-8000-0000000000a1','b0000000-0000-4000-8000-000000000001','inicial','2026-01-01','2026-02-12',4,'00000000-0000-4000-8000-0000000000a1');
+insert into public.project_members (diagnostic_id,user_id,organization_id,role) values
+  ('d0000000-0000-4000-8000-000000000001','c0000000-0000-4000-8000-000000000001','a0000000-0000-4000-8000-0000000000a1','coordinador'),
+  ('d0000000-0000-4000-8000-000000000001','c0000000-0000-4000-8000-000000000002','a0000000-0000-4000-8000-0000000000a1','equipo');
+insert into public.water_balances (id,organization_id,diagnostic_id,periodo_anio,mes_inicio,estado,version) values
+  ('e0000000-0000-4000-8000-000000000001','a0000000-0000-4000-8000-0000000000a1','d0000000-0000-4000-8000-000000000001',2026,1,'validado_r3',1);
+insert into public.logbook_entries (id,organization_id,diagnostic_id,clave,folio,fecha,horario_inicio,responsable_sesion,estado,created_by) values
+  ('e0000000-0000-4000-8000-000000000002','a0000000-0000-4000-8000-0000000000a1','d0000000-0000-4000-8000-000000000001','R4','BIT-ALT-R4',current_date,'09:00','Coord','cerrada','c0000000-0000-4000-8000-000000000001');
+insert into public.alternatives (id,diagnostic_id,jerarquia,descripcion,factores_mejora,prioridad,verificado_v3) values
+  ('e0000000-0000-4000-8000-000000000003','d0000000-0000-4000-8000-000000000001',1,'Reducir consumo','["F1","F2"]'::jsonb,'alta',true),
+  ('e0000000-0000-4000-8000-000000000004','d0000000-0000-4000-8000-000000000001',2,'Reutilizar agua','["F3"]'::jsonb,'media',true),
+  ('e0000000-0000-4000-8000-000000000005','d0000000-0000-4000-8000-000000000002',1,'Solo una','["F1"]'::jsonb,'baja',true);
+
+select is((select p9_alternativas from public.v_diagnostic_completeness where diagnostic_id='d0000000-0000-4000-8000-000000000001'),false,'p9 false borrador');
+select is((select p9_alternativas from public.v_diagnostic_completeness where diagnostic_id='d0000000-0000-4000-8000-000000000002'),false,'p9 false sin BHE');
+
+set local role authenticated;
+set local request.jwt.claims='{"sub":"c0000000-0000-4000-8000-000000000001","organization_id":"a0000000-0000-4000-8000-0000000000a1","global_role":"coordinador_srhds"}';
+select is((public.fn_validate_alternatives_r4('d0000000-0000-4000-8000-000000000001'))->>'ok','true','validacion coordinador');
+select is((select count(*) from public.alternatives where diagnostic_id='d0000000-0000-4000-8000-000000000001' and validado_r4),2::bigint,'todas validadas');
+select is((select p9_alternativas from public.v_diagnostic_completeness where diagnostic_id='d0000000-0000-4000-8000-000000000001'),true,'p9 true');
+select ok((select validado_por='c0000000-0000-4000-8000-000000000001' and validado_en is not null from public.alternatives where id='e0000000-0000-4000-8000-000000000003'),'validado_por/en');
+select throws_ok($sql$ update public.alternatives set descripcion='X' where id='e0000000-0000-4000-8000-000000000003' $sql$,'42501',NULL,'validada UPDATE 42501');
+select throws_ok($sql$ delete from public.alternatives where id='e0000000-0000-4000-8000-000000000003' $sql$,'42501',NULL,'validada DELETE 42501');
+select throws_ok($sql$ insert into public.alternatives(diagnostic_id,jerarquia,descripcion,factores_mejora,prioridad) values ('d0000000-0000-4000-8000-000000000001',3,'Nueva','["F4"]'::jsonb,'alta') $sql$,'42501',NULL,'no insert tras validar');
+reset role;
+reset request.jwt.claims;
+
+set local role authenticated;
+set local request.jwt.claims='{"sub":"c0000000-0000-4000-8000-000000000002","organization_id":"a0000000-0000-4000-8000-0000000000a1","global_role":"equipo"}';
+select is((public.fn_validate_alternatives_r4('d0000000-0000-4000-8000-000000000001'))->>'code','FORBIDDEN_ROLE','equipo no valida');
+reset role;
+reset request.jwt.claims;
+
+set local role authenticated;
+set local request.jwt.claims='{"sub":"c0000000-0000-4000-8000-000000000001","organization_id":"a0000000-0000-4000-8000-0000000000a1","global_role":"coordinador_srhds"}';
+select throws_ok($sql$ insert into public.alternatives(diagnostic_id,jerarquia,descripcion,factores_mejora,prioridad,verificado_v3,validado_r4) values ('d0000000-0000-4000-8000-000000000002',2,'X','["F1"]'::jsonb,'alta',true,true) $sql$,'42501',NULL,'INSERT validado directo 42501');
+select throws_ok($sql$ update public.alternatives set validado_r4=true where id='e0000000-0000-4000-8000-000000000005' $sql$,'42501',NULL,'UPDATE validado directo 42501');
+reset role;
+reset request.jwt.claims;
+
+set local role authenticated;
+set local request.jwt.claims='{"sub":"c0000000-0000-4000-8000-000000000003","organization_id":"a0000000-0000-4000-8000-0000000000b1","global_role":"empresa"}';
+select is((select count(*) from public.alternatives),0::bigint,'cross-tenant 0');
+reset role;
+reset request.jwt.claims;
+
+select ok(not has_function_privilege('anon','public.fn_validate_alternatives_r4(uuid,text,text)','EXECUTE'),'ACL anon');
+select ok(has_function_privilege('authenticated','public.fn_validate_alternatives_r4(uuid,text,text)','EXECUTE'),'ACL authenticated');
+select ok((select count(*) from public.audit_log where entity='alternatives' and action='approve')>0,'audit approve');
+select * from finish();
+rollback;
