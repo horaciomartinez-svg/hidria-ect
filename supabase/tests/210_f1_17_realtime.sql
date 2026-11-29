@@ -78,6 +78,8 @@ reset role; reset request.jwt.claims;
 select ok(not has_function_privilege('anon','public.is_diagnostic_member(uuid)','EXECUTE'),'B5 anon sin helper diag');
 select ok(not has_function_privilege('anon','public.is_tenant_member(uuid)','EXECUTE'),'B5 anon sin helper org');
 select is(pg_input_is_valid('no-uuid','uuid'),false,'B5 topic uuid malformado no castea');
+select is(pg_input_is_valid('da000000-0000-4000-8000-000000000001','uuid'),true,'B7 topic uuid valido');
+select is(pg_input_is_valid('da000000-0000-4000-8000-000000000001:extra','uuid'),false,'B7 topic duplicado/malformado no castea');
 select ok((select qual from pg_policies where schemaname='realtime' and tablename='messages' and policyname='hidria_rt_diagnostic_read') like '%is_diagnostic_member%','B3 qual invoca helper diag');
 select ok((select qual from pg_policies where schemaname='realtime' and tablename='messages' and policyname='hidria_rt_org_read') like '%is_tenant_member%','B3 qual invoca helper org');
 select ok((select qual from pg_policies where schemaname='realtime' and tablename='messages' and policyname='hidria_rt_user_read') like '%auth.uid%','B3 qual invoca auth.uid');
