@@ -1,6 +1,6 @@
 -- F1-15 task-229 — pgTAP alternativas R4.
 begin;
-select plan(23);
+select plan(33);
 
 insert into public.organizations (id,name,org_type) values
   ('a0000000-0000-4000-8000-0000000000a1','Org ALT A','srhds'),
@@ -98,5 +98,38 @@ set local request.jwt.claims='{"sub":"c0000000-0000-4000-8000-000000000003","org
 select throws_ok($sql$ insert into public.alternatives(diagnostic_id,jerarquia,descripcion,factores_mejora,prioridad) values ('d0000000-0000-4000-8000-000000000001',3,'Emp','["F1"]'::jsonb,'alta') $sql$,'42501',NULL,'empresa insert 42501');
 reset role;
 reset request.jwt.claims;
+
+-- QA: DELETE borrador, roles, p9 parcial, gates, replay.
+insert into public.diagnostics (id,organization_id,company_id,tipo,fecha_inicio,fecha_fin,fase_actual,index_version_id) values
+  ('d0000000-0000-4000-8000-000000000003','a0000000-0000-4000-8000-0000000000a1','b0000000-0000-4000-8000-000000000001','inicial','2026-01-01','2026-02-12',4,'00000000-0000-4000-8000-0000000000a1');
+insert into public.project_members (diagnostic_id,user_id,organization_id,role) values
+  ('d0000000-0000-4000-8000-000000000003','c0000000-0000-4000-8000-000000000001','a0000000-0000-4000-8000-0000000000a1','coordinador'),
+  ('d0000000-0000-4000-8000-000000000001','c0000000-0000-4000-8000-000000000003','a0000000-0000-4000-8000-0000000000a1','observador');
+insert into public.alternatives (id,diagnostic_id,jerarquia,descripcion,factores_mejora,prioridad,verificado_v3) values
+  ('e0000000-0000-4000-8000-000000000020','d0000000-0000-4000-8000-000000000003',1,'Borrador','["F1"]'::jsonb,'baja',true);
+update public.alternatives set validado_r4=true where id='e0000000-0000-4000-8000-000000000005';
+select is((select p9_alternativas from public.v_diagnostic_completeness where diagnostic_id='d0000000-0000-4000-8000-000000000002'),false,'p9 parcial false');
+
+set local role authenticated;
+set local request.jwt.claims='{"sub":"c0000000-0000-4000-8000-000000000001","organization_id":"a0000000-0000-4000-8000-0000000000a1","global_role":"coordinador_srhds"}';
+select lives_ok($sql$ delete from public.alternatives where id='e0000000-0000-4000-8000-000000000020' $sql$,'DELETE borrador positivo');
+select is((public.fn_validate_alternatives_r4('d0000000-0000-4000-8000-000000000003'))->>'code','GATE_BHE_R3','gate BHE R3');
+select is((public.fn_validate_alternatives_r4('d0000000-0000-4000-8000-000000000001','k1','h1'))->>'replayed','true','replay misma key');
+select is((public.fn_validate_alternatives_r4('d0000000-0000-4000-8000-000000000001','k1','otro'))->>'code','CONFLICT_STATE','replay hash distinto 409');
+select is((public.fn_validate_alternatives_r4('d0000000-0000-4000-8000-000000000001'))->>'code','CONFLICT_STATE','validada sin key 409');
+reset role; reset request.jwt.claims;
+
+set local role authenticated;
+set local request.jwt.claims='{"sub":"c0000000-0000-4000-8000-000000000003","organization_id":"a0000000-0000-4000-8000-0000000000a1","global_role":"observador"}';
+select ok((select count(*) from public.alternatives where diagnostic_id='d0000000-0000-4000-8000-000000000001')>0,'observador SELECT');
+select throws_ok($sql$ insert into public.alternatives(diagnostic_id,jerarquia,descripcion,factores_mejora,prioridad) values ('d0000000-0000-4000-8000-000000000001',5,'X','["F1"]'::jsonb,'baja') $sql$,'42501',NULL,'observador INSERT 42501');
+reset role; reset request.jwt.claims;
+
+set local role authenticated;
+set local request.jwt.claims='{"sub":"c0000000-0000-4000-8000-000000000003","organization_id":"a0000000-0000-4000-8000-0000000000b1","global_role":"empresa"}';
+select is((select count(*) from public.alternatives),0::bigint,'empresa otro tenant 0');
+select throws_ok($sql$ insert into public.alternatives(diagnostic_id,jerarquia,descripcion,factores_mejora,prioridad) values ('d0000000-0000-4000-8000-000000000001',5,'X','["F1"]'::jsonb,'baja') $sql$,'42501',NULL,'empresa INSERT 42501');
+reset role; reset request.jwt.claims;
+
 select * from finish();
 rollback;
