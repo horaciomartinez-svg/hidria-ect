@@ -8,7 +8,7 @@ returns trigger language plpgsql security definer set search_path=public,pg_temp
 declare v_diag uuid; v_validated boolean;
 begin
   v_diag := coalesce(new.diagnostic_id, old.diagnostic_id);
-  if auth.uid() is not null then
+  if auth.uid() is not null and coalesce(current_setting('app.alternatives_validation',true),'') <> '1' then
     select exists(select 1 from public.alternatives a where a.diagnostic_id=v_diag and a.validado_r4) into v_validated;
     if v_validated then raise exception 'Alternativas: cartera ya validada.' using errcode='42501'; end if;
     if tg_op='INSERT' and (new.validado_r4 or new.validado_por is not null or new.validado_en is not null) then
@@ -88,7 +88,7 @@ begin
   perform set_config('app.alternatives_validation','0',true);
   select full_name into v_nombre from public.profiles where user_id=auth.uid();
   v_audit:=public.fn_audit_write(auth.uid(),'approve','alternatives',p_diagnostic_id::text,jsonb_build_object('diagnostic_id',p_diagnostic_id,'validadas',v_n,'validado_en',now()));
-  v_resp:=jsonb_build_object('ok',true,'replayed',false,'data',jsonb_build_object('diagnostic_id',p_diagnostic_id,'validadas',v_n,'validado_en',now(),'validador_nombre',v_nombre));
+  v_resp:=jsonb_build_object('ok',true,'replayed',false,'data',jsonb_build_object('diagnostic_id',p_diagnostic_id,'validadas',v_n,'validado_en',now()));
   if v_key is not null then
     insert into public.api_idempotency(user_id,endpoint,key,request_hash,status_code,response_body,response_ref,completed_at)
     values (auth.uid(),'EF-15.validate-r4',v_key,coalesce(p_request_hash,''),200,v_resp,'audit:'||v_audit,now());
