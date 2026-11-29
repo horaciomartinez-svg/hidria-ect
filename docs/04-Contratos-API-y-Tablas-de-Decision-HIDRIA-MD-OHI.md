@@ -223,6 +223,21 @@ Cada EF, al completar una operación mutante, inserta en `audit_log` (`action`, 
 | Respuesta (validate-r4) | `{ diagnostic_id, total, semaforo, semaforo_label, por_factor:[{factor_code,peso,puntaje,aportacion}] }` |
 | Errores | `GATE_BHE_R3` (409) · `VALIDATION_IVOH_INCOMPLETO` (422) · `CONFLICT_IVOH_VERSION` (409) · `GATE_R4_FICHA` (409) · `CONFLICT_STATE` (409 idempotencia/estado) · `FORBIDDEN_ROLE`/`FORBIDDEN_NOT_MEMBER` (403) · `INTERNAL_ERROR` (500 saneado) |
 
+## EF-15 — Validación R4 de la cartera de alternativas (M9)
+
+`POST /functions/v1/rpc/fn_validate_alternatives_r4` (RPC PostgREST; sin EF propia)
+
+| Campo | Valor |
+|---|---|
+| Propósito | Validar formalmente la cartera de alternativas en **R4** y habilitar `p9_alternativas` |
+| Cuerpo | `{ p_diagnostic_id uuid, p_idempotency_key text, p_request_hash text? }` |
+| Pre | Rol **coordinador** del diagnóstico (equipo ⇒ `FORBIDDEN_ROLE` 403); tenant; diagnóstico `activo` y fase ≥4; **BHE `validado_r3` vigente** (mayor versión); **ficha `R4` cerrada**; **≥1 alternativa**; todas con `jerarquia 1..5`, `descripcion` no vacía, `factores_mejora` F1..F6 sin duplicados, `prioridad` válida, montos ≥0 y `verificado_v3=true`; sin cartera validada previa |
+| Tx | `fn_validate_alternatives_r4` `SECURITY DEFINER`, `search_path=public,pg_temp`, `REVOKE public,anon`, `GRANT EXECUTE authenticated`; lock del diagnóstico; marca todas `validado_r4=true`, `validado_por=auth.uid()`, `validado_en=now()`; `audit_log('approve')`; `api_idempotency` (`EF-15.validate-r4`) atómica |
+| Post | Evento/notificación best-effort; no emite reporte (EF-07) |
+| Respuesta | `{ ok:true, replayed:boolean, data:{ diagnostic_id, validadas:int, validado_en } }`; errores `{ok:false,code,message}` |
+| Errores | `GATE_BHE_R3`/`GATE_FICHA`/`CONFLICT_STATE` (409) · `VALIDATION_ALTERNATIVAS` (422) · `FORBIDDEN_ROLE`/`FORBIDDEN_NOT_MEMBER` (403) · 401 · 500 saneado |
+| Inmutabilidad | Cartera validada: INSERT/UPDATE/DELETE 42501; validación directa de `validado_*` 42501; DELETE permitido solo en borrador; replay con misma clave devuelve original, payload distinto ⇒ `CONFLICT_STATE` |
+
 ## EF-07 — Emisión del Reporte de Diagnóstico (gate matriz 10/10)
 
 `POST /functions/v1/ef-07-report/diagnostics/{diagnostic_id}/emit-report` (alias `/diagnostics/{id}/emit-report`)

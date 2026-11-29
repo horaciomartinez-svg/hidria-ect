@@ -1,0 +1,22 @@
+ok 1 - p9 false borrador
+ok 2 - p9 false sin BHE
+ok 3 - p9 parcial false
+ok 4 - validacion coordinador
+ok 5 - todas validadas
+ok 6 - p9 true
+ok 7 - validado_por/en
+ok 8 - gate ficha R4
+ok 9 - replay sin key 409
+ok 10 - validada UPDATE 42501
+ok 11 - validada DELETE 42501
+ok 12 - no insert tras validar
+ok 13 - equipo no valida R4
+ok 14 - INSERT validado directo 42501
+ok 15 - UPDATE validado directo 42501
+ok 16 - DELETE borrador ok
+ok 17 - cross-tenant 0
+ok 18 - ACL anon
+ok 19 - ACL authenticated
+ok 20 - audit approve
+ok 21 - observador insert 42501
+ok 22 - empresa insert 42501

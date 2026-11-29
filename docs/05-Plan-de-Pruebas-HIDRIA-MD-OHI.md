@@ -142,6 +142,10 @@ Herramientas: **pgTAP** (SQL), **Vitest + React Testing Library** (unidad), **Pl
 | LAB-02 | Dictamen con 3/3 válidas | EF-10 con todos los `params_solicitados`, dictamen bool | 200; `lab_results` append-only con `id/created_by`; `samples.estado='resultados_recibidos'`, `dictamen_manual` cumple/parcial/no_cumple; `p6_lab=true`; upsert `quality_parameters` del balance `validado_r3` |
 | LAB-03 | Dictamen inválido | params extra/faltante/duplicado, valor no numérico, informe ajeno, EMA=false | 422 `VALIDATION_*`; rollback total |
 | LAB-04 | Inmutabilidad/replay | UPDATE/DELETE `lab_results`; segundo dictamen; misma Idempotency-Key | 42501/409; replay devuelve original; `audit_log approve` con hash; guard `samples.dictamen_*` 42501 |
+| ALT-01 | Cartera en borrador | coord/equipo CRUD; observador/empresa intenta INSERT/UPDATE/DELETE; cross-tenant | CRUD solo borrador; observador/empresa 42501; cross-tenant 0 filas |
+| ALT-02 | Validación R4 | coordinador con BHE R3 y ficha R4; equipo intenta validar | 200; todas `validado_r4`, `validado_por/en`, p9 true; equipo 403 `FORBIDDEN_ROLE` |
+| ALT-03 | Gates/validaciones | sin BHE R3, sin ficha R4, sin alternativas, factores fuera de F1–F6/duplicados, verificado_v3=false | 409 `GATE_BHE_R3`/`GATE_FICHA`/`CONFLICT_STATE`; 422 `VALIDATION_ALTERNATIVAS`; rollback |
+| ALT-04 | Inmutabilidad/auditoría | UPDATE/DELETE de validada; insert tras validar; replay misma key vs payload distinto | 42501; replay devuelve original; payload distinto 409; `audit_log approve`; p9 false 0/parcial y true todas |
 
 ## 3.5 Bitácora (LB)
 

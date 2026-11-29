@@ -296,7 +296,7 @@ Vistas calculadas (la «hoja 4 como tablero»):
 Vista `v_ivoh_score`: IVOH = Σ peso×puntaje (1 decimal), semáforo (`<5 rojo · 5–7.9 amarillo · ≥8 verde`) y serie para la gráfica radial. **Gate:** evaluación solo insertable si existe `water_balances.estado='validado_r3'` del diagnóstico (trigger).
 
 ## 4.9 Cartera y Plan de Acción (M9)
-`alternatives`: `jerarquia` smallint CHECK 1–5 (Reducir…Repensar), `descripcion`, `factores_mejora` jsonb, `ahorro_m3_anio`, `ahorro_financiero`, `capex`, `opex`, `retorno_simple`, `prioridad` CHECK (`alta · media · baja`), `verificado_v3` bool, `validado_r4` bool.
+`alternatives`: `jerarquia` smallint CHECK 1–5 (Reducir…Repensar), `descripcion`, `factores_mejora` jsonb (F1–F6, sin duplicados), `ahorro_m3_anio`, `ahorro_financiero`, `capex`, `opex`, `retorno_simple`, `prioridad` CHECK (`alta · media · baja`), `verificado_v3` bool, `validado_r4` bool, `validado_por` FK profiles, `validado_en` timestamptz. **Reglas:** CRUD solo `coordinador|equipo` y solo en borrador; validación R4 **solo coordinador** vía `fn_validate_alternatives_r4`; cartera validada inmutable (42501); DELETE solo borrador; `p9_alternativas` = ≥1 alternativa y **todas** `validado_r4`.
 `action_plans` + `action_plan_items`: objetivo; acción, responsable, `fecha_inicio/fin` (vista Gantt), `indicador_verificacion`, `estado`; `firmado` bool + `signature_flow_id`.
 `completeness_items` (config, 10 renglones sembrados) y vista `v_diagnostic_completeness`: un booleano por prerrequisito; `reporte_emitible = AND de todos` — el gate del generador del reporte (M9).
 
