@@ -94,7 +94,7 @@ begin
   end if;
   if exists (select 1 from jsonb_array_elements(p_resultados) e
     left join public.quality_parameters_catalog q on q.code=e->>'param_code'
-    where q.code is null or jsonb_typeof(e->'dictamen')<>'boolean' or (e->>'valor') is null
+    where q.code is null or coalesce(jsonb_typeof(e->'dictamen'),'null')<>'boolean' or (e->>'valor') is null
       or not ((e->>'valor') ~ '^-?[0-9]+([.][0-9]+)?$') or coalesce(btrim(e->>'unidad'),'')='') then
     return jsonb_build_object('ok',false,'code','VALIDATION_RESULTADOS','message','Resultado inválido.');
   end if;
