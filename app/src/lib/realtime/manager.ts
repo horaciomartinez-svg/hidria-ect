@@ -42,7 +42,8 @@ interface TopicEntry {
 export interface RealtimeManagerOptions {
   client: RealtimeClientLike;
   userId?: string | null;
-  log?: (message: string) => void;
+  /** Estado inicial de red; por defecto el del navegador (nunca asumir online). */
+  online?: boolean;
 }
 
 /**
@@ -57,9 +58,9 @@ export interface RealtimeManagerOptions {
 export class RealtimeManager {
   private readonly client: RealtimeClientLike;
   private readonly userId: string | null;
-  private readonly log: (message: string) => void;
   private readonly entries = new Map<string, TopicEntry>();
-  private online = true;
+  private online: boolean;
+  private ready = false;
   private destroyed = false;
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
   private idleClosed = false;
@@ -67,7 +68,9 @@ export class RealtimeManager {
   constructor(options: RealtimeManagerOptions) {
     this.client = options.client;
     this.userId = options.userId ?? null;
-    this.log = options.log ?? (() => {});
+    this.online =
+      options.online ??
+      (typeof navigator === 'undefined' ? true : navigator.onLine);
     this.armIdleTimer();
   }
 
@@ -98,8 +101,7 @@ export class RealtimeManager {
     entry.handlers.add(handlerEntry);
     entry.refs += 1;
     this.markActivity(entry);
-    if (entry.refs === 1) this.ensureChannel(entry);
-    else this.ensureChannel(entry);
+    this.ensureChannel(entry);
     return () => {
       const current = this.entries.get(topic);
       if (!current || !current.handlers.has(handlerEntry)) return;
@@ -116,6 +118,20 @@ export class RealtimeManager {
       for (const entry of this.entries.values()) this.closeChannel(entry);
       return;
     }
+    if (!this.ready) return;
+    for (const entry of this.entries.values()) {
+      if (entry.refs > 0) this.ensureChannel(entry);
+    }
+  }
+
+  setReady(ready: boolean): void {
+    if (this.destroyed || this.ready === ready) return;
+    this.ready = ready;
+    if (!ready) {
+      for (const entry of this.entries.values()) this.closeChannel(entry);
+      return;
+    }
+    if (!this.online) return;
     for (const entry of this.entries.values()) {
       if (entry.refs > 0) this.ensureChannel(entry);
     }
@@ -149,13 +165,13 @@ export class RealtimeManager {
     if (this.destroyed) return;
     if (this.idleClosed) {
       this.idleClosed = false;
-      if (this.online && entry.refs > 0) this.ensureChannel(entry);
+      if (this.online && this.ready && entry.refs > 0) this.ensureChannel(entry);
     }
     this.armIdleTimer();
   }
 
   private ensureChannel(entry: TopicEntry): void {
-    if (!this.online || this.destroyed || entry.channel || entry.refs === 0) return;
+    if (!this.ready || !this.online || this.destroyed || entry.channel || entry.refs === 0) return;
     if (entry.kind === 'unknown') return;
     const channel = this.client.channel(entry.topic, { config: { private: true } });
     const dispatch = (event: string, payload: unknown) => {
@@ -212,7 +228,6 @@ export class RealtimeManager {
       this.closeChannel(entry);
       this.ensureChannel(entry);
     }, delay);
-    this.log(`Realtime: reintento ${entry.topic} en ${delay} ms`);
   }
 
   private closeTopic(entry: TopicEntry): void {

@@ -25,6 +25,7 @@ export function NotificationBell() {
           <span
             className="rounded-full bg-semaforo-crit px-1.5 py-0.5 text-[10px] font-semibold text-white"
             data-testid="notifications-unread"
+            aria-live="polite"
           >
             {unread}
           </span>

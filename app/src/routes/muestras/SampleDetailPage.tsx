@@ -4,7 +4,7 @@ import { useAuth } from '../../lib/auth/AuthProvider';
 import { useOnline } from '../../lib/online';
 import { useRealtimeRefresh } from '../../lib/realtime/RealtimeProvider';
 import { DIAGNOSTIC_EVENTS } from '../../lib/realtime/manager';
-import { diagnosticTopic } from '../../lib/realtime/types';
+import { diagnosticTopicForSample } from '../../lib/realtime/topics';
 import { SampleApiError, addCustodyTransfer } from '../../features/samples/api';
 import { useSampleContext } from '../../features/samples/hooks';
 import { LaboratorySection } from './LaboratorySection';
@@ -39,7 +39,7 @@ export function SampleDetailPage() {
   const [reloadKey, setReloadKey] = useState(0);
   const { status, data, error } = useSampleContext(sampleId, claims?.sub, reloadKey);
   useRealtimeRefresh(
-    sampleId ? diagnosticTopic(sampleId) : null,
+    diagnosticTopicForSample(data?.sample),
     DIAGNOSTIC_EVENTS,
     () => setReloadKey((value) => value + 1),
   );

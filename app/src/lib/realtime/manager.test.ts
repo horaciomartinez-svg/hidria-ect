@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { RealtimeManager, INACTIVITY_MS } from './manager';
 import { mergeNotifications, type NotificationRow } from './notifications';
+import { diagnosticTopicForSample } from './topics';
+import { diagnosticTopic } from './types';
 import type { RealtimeChannelLike, RealtimeClientLike } from './types';
 
 function makeFakeClient() {
@@ -48,9 +50,20 @@ function makeFakeClient() {
 }
 
 describe('RealtimeManager', () => {
+  it('no abre canales hasta que auth/online estén listos (B2)', () => {
+    const { client, channels } = makeFakeClient();
+    const manager = new RealtimeManager({ client, userId: 'u1', online: true });
+    manager.subscribe('diagnostic:d1', ['phase_changed'], () => {});
+    expect(channels).toHaveLength(0);
+    manager.setReady(true);
+    expect(channels).toHaveLength(1);
+    manager.destroy();
+  });
+
   it('comparte un canal por topic y lo cierra al llegar a 0 (ref-count)', () => {
     const { client, channels } = makeFakeClient();
     const manager = new RealtimeManager({ client, userId: 'u1' });
+    manager.setReady(true);
     const a = manager.subscribe('diagnostic:d1', ['phase_changed'], () => {});
     const b = manager.subscribe('diagnostic:d1', ['phase_changed'], () => {});
     expect(channels).toHaveLength(1);
@@ -65,6 +78,7 @@ describe('RealtimeManager', () => {
   it('no se suscribe offline y lo hace al volver online', () => {
     const { client, channels } = makeFakeClient();
     const manager = new RealtimeManager({ client, userId: 'u1' });
+    manager.setReady(true);
     manager.setOnline(false);
     manager.subscribe('org:o1', ['kanban_refresh'], () => {});
     expect(channels).toHaveLength(0);
@@ -77,6 +91,7 @@ describe('RealtimeManager', () => {
     vi.useFakeTimers();
     const { client, channels } = makeFakeClient();
     const manager = new RealtimeManager({ client, userId: 'u1' });
+    manager.setReady(true);
     manager.subscribe('diagnostic:d1', ['phase_changed'], () => {});
     manager.subscribe('org:o1', ['kanban_refresh'], () => {});
     manager.subscribe('user:u1', ['notification'], () => {});
@@ -93,6 +108,7 @@ describe('RealtimeManager', () => {
     vi.useFakeTimers();
     const { client, channels } = makeFakeClient();
     const manager = new RealtimeManager({ client, userId: 'u1' });
+    manager.setReady(true);
     manager.subscribe('diagnostic:d1', ['phase_changed'], () => {});
     expect(channels).toHaveLength(1);
     channels[0].statusCallback?.('CHANNEL_ERROR');
@@ -109,6 +125,7 @@ describe('RealtimeManager', () => {
   it('filtra eventos y entrega payload sólo a los handlers suscritos', () => {
     const { client, channels } = makeFakeClient();
     const manager = new RealtimeManager({ client, userId: 'u1' });
+    manager.setReady(true);
     const received: string[] = [];
     manager.subscribe('diagnostic:d1', ['phase_changed'], (event) => received.push(event.event));
     const handler = channels[0].handlers.find((item) => item.filter.event === 'phase_changed');
@@ -120,6 +137,7 @@ describe('RealtimeManager', () => {
   it('usa postgres_changes filtrado por user_id y canal privado', () => {
     const { client, channels } = makeFakeClient();
     const manager = new RealtimeManager({ client, userId: 'u1' });
+    manager.setReady(true);
     manager.subscribe('user:u1', ['notification'], () => {});
     const change = channels[0].handlers.find((item) => item.type === 'postgres_changes');
     expect(change?.filter).toMatchObject({
@@ -129,6 +147,13 @@ describe('RealtimeManager', () => {
     });
     expect(channels[0].options?.config?.private).toBe(true);
     manager.destroy();
+  });
+});
+
+describe('topics', () => {
+  it('usa diagnostic_id de la muestra, no el sampleId (B1/B4)', () => {
+    expect(diagnosticTopicForSample({ diagnostic_id: 'diag-1' })).toBe(diagnosticTopic('diag-1'));
+    expect(diagnosticTopicForSample(null)).toBeNull();
   });
 });
 

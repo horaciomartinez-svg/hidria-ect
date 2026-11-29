@@ -20,7 +20,6 @@ const RealtimeContext = createContext<RealtimeContextValue>({ manager: null });
 export interface RealtimeProviderProps {
   children: ReactNode;
   userId: string | null;
-  organizationId: string | null;
   accessToken: string | null;
   online: boolean;
   /** Inyectable en pruebas unitarias; en producción se usa el cliente Supabase. */
@@ -28,13 +27,13 @@ export interface RealtimeProviderProps {
 }
 
 /**
- * Un único provider por shell (ADR-021). No crea canales si no hay cliente,
- * sesión/claims u online; el gestor mantiene ref-count, inactividad y reconexión.
+ * Un único provider por shell (ADR-021/B2). El gestor no abre canales hasta que
+ * `setAuth` termina (token listo) y el estado online está resuelto; los hooks
+ * pueden suscribirse antes: el manager conserva refs y crea el canal al estar ready.
  */
 export function RealtimeProvider({
   children,
   userId,
-  organizationId,
   accessToken,
   online,
   client,
@@ -47,14 +46,8 @@ export function RealtimeProvider({
 
   const manager = useMemo(() => {
     if (!realClient) return null;
-    return new RealtimeManager({
-      client: realClient,
-      userId,
-      log: (message) => {
-        if (import.meta.env.DEV) console.info(message);
-      },
-    });
-  }, [realClient, userId]);
+    return new RealtimeManager({ client: realClient, userId, online });
+  }, [realClient, userId, online]);
 
   useEffect(() => {
     if (!manager) return;
@@ -62,28 +55,35 @@ export function RealtimeProvider({
   }, [manager, online]);
 
   useEffect(() => {
-    if (!realClient) return;
-    try {
-      const result = realClient.setAuth(accessToken);
-      if (result && typeof (result as Promise<unknown>).catch === 'function') {
-        void (result as Promise<unknown>).catch(() => {});
+    if (!manager || !realClient) return;
+    let cancelled = false;
+    manager.setReady(false);
+    const prepare = async () => {
+      try {
+        const result = realClient.setAuth(accessToken);
+        if (result && typeof (result as Promise<unknown>).then === 'function') {
+          await (result as Promise<unknown>);
+        }
+      } catch {
+        /* setAuth puede fallar sin sesión; se libera ready para no bloquear la UI */
+      } finally {
+        if (!cancelled) {
+          manager.setOnline(online);
+          manager.setReady(true);
+        }
       }
-    } catch {
-      /* setAuth puede fallar sin sesión; el provider no rompe la UI */
-    }
-  }, [realClient, accessToken]);
+    };
+    void prepare();
+    return () => {
+      cancelled = true;
+    };
+  }, [manager, realClient, accessToken, online]);
 
   useEffect(() => {
     return () => {
       manager?.destroy();
     };
   }, [manager]);
-
-  // organizationId forma parte del contrato del shell aunque los canales org se
-  // suscriben desde las vistas que los consumen; evita quedar sin provider si cambia.
-  useEffect(() => {
-    void organizationId;
-  }, [organizationId]);
 
   return <RealtimeContext.Provider value={{ manager }}>{children}</RealtimeContext.Provider>;
 }

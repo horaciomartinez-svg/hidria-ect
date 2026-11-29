@@ -38,6 +38,7 @@ const CORS_HEADERS = {
   'access-control-allow-origin': '*',
   'access-control-allow-methods': 'GET,POST,OPTIONS',
   'access-control-allow-headers': 'authorization,apikey,content-type,prefer',
+  'access-control-expose-headers': 'content-range',
 };
 
 function json(route: Route, body: unknown) {
@@ -70,7 +71,26 @@ async function mockBase(page: Page) {
   await page.route('**/rest/v1/project_members**', (route) => json(route, []));
   await page.route('**/rest/v1/diagnostics**', (route) => json(route, []));
   await page.route('**/rest/v1/notifications**', (route) => {
-    if (route.request().method() === 'GET') return json(route, NOTIFICATIONS);
+    const method = route.request().method();
+    if (method === 'HEAD') {
+      return route.fulfill({
+        status: 200,
+        headers: { ...CORS_HEADERS, 'content-range': '0-1/2' },
+        body: '',
+      });
+    }
+    if (method === 'GET') {
+      const prefer = route.request().headers()['prefer'] ?? '';
+      if (prefer.includes('count=exact')) {
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          headers: { ...CORS_HEADERS, 'content-range': '0-1/2' },
+          body: '[]',
+        });
+      }
+      return json(route, NOTIFICATIONS);
+    }
     return json(route, []);
   });
 }

@@ -7,7 +7,7 @@
 | **Rama** | `feature/F1-17a-realtime-ui` |
 | **Base** | `main` = `473df7e`; ADR-021 `f0d6d7e` |
 | **Alcance** | Provider único, topics `diagnostic/org/user`, ref-count/cleanup, reconexión online, inactividad 10 min, notificaciones del titular, `useRealtimeRefresh` en vistas, Vitest + Playwright UI |
-| **Conclusión** | **VERDE local** — `lint` 0 · `typecheck` 0 · `build` 0 · **unit 7/7** · E2E **117 passed + 6 skipped** (2 casos RT); CI 7/7 en el PR |
+| **Conclusión** | **VERDE local** — `lint` 0 · `typecheck` 0 · `build` 0 · **unit 9/9** · E2E **117 passed + 6 skipped** (2 casos RT); CI 7/7 en el PR |
 
 ---
 
@@ -49,7 +49,7 @@
 - `app/src/lib/realtime/manager.ts` — ref-count, canales privados, backoff, inactividad.
 - `app/src/lib/realtime/RealtimeProvider.tsx` — provider único + `useRealtimeRefresh`.
 - `app/src/lib/realtime/notifications.ts` — fetch/merge/dedupe y hook de notificaciones.
-- `app/src/lib/realtime/manager.test.ts` — 7 tests unitarios (Vitest).
+- `app/src/lib/realtime/manager.test.ts` — 9 tests unitarios (Vitest, incluye ready/topic B1/B2/B4).
 - `app/src/components/layout/NotificationBell.tsx` — contador/lista.
 - `app/src/components/layout/AppShell.tsx` — bell + suscripción org; cleanup de sesión.
 - `app/src/routes/{muestras,reporte,alternativas}/**` — `useRealtimeRefresh` en listas/detalles.
@@ -65,7 +65,7 @@ npm run lint       → eslint src ..................................... EXIT 0
 npm run typecheck  → tsc --noEmit && tsc -p tsconfig.sw.json --noEmit  EXIT 0
 npm run build      → … vite build ................................... EXIT 0
                      PWA v2.0.0 · injectManifest · precache 11 entries (861.80 KiB)
-npm run test:unit  → Vitest 7 passed ................................ EXIT 0
+npm run test:unit  → Vitest 9 passed ................................ EXIT 0
 npm run test:e2e   → 117 passed + 6 skipped (incluye 2 casos RT) ..... EXIT 0
 ```
 

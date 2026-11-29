@@ -47,10 +47,22 @@ export async function fetchNotifications(userId: string): Promise<NotificationRo
     .from('notifications')
     .select('id, kind, payload, read_at, created_at')
     .eq('user_id', userId)
+    .is('read_at', null)
     .order('created_at', { ascending: false })
     .limit(20);
   if (error) throw error;
   return (data ?? []) as unknown as NotificationRow[];
+}
+
+export async function fetchUnreadNotificationCount(userId: string): Promise<number> {
+  if (!isSupabaseConfigured || !supabase) return 0;
+  const { count, error } = await supabase
+    .from('notifications')
+    .select('id', { count: 'exact', head: true })
+    .eq('user_id', userId)
+    .is('read_at', null);
+  if (error) throw error;
+  return count ?? 0;
 }
 
 export interface NotificationsState {
@@ -81,9 +93,10 @@ export function useNotifications(userId: string | null): NotificationsState {
       return;
     }
     setLoading(true);
-    void fetchNotifications(userId)
-      .then((next) => {
+    void Promise.all([fetchNotifications(userId), fetchUnreadNotificationCount(userId)])
+      .then(([next, unreadCount]) => {
         setRows((previous) => mergeNotifications(previous, next));
+        setUnread(unreadCount);
         setError(null);
       })
       .catch(() => {
@@ -95,10 +108,6 @@ export function useNotifications(userId: string | null): NotificationsState {
   useEffect(() => {
     refresh();
   }, [refresh]);
-
-  useEffect(() => {
-    setUnread(rows.filter((row) => row.read_at === null).length);
-  }, [rows]);
 
   useRealtimeRefresh(userId ? userTopic(userId) : null, ['notification'], () => {
     refresh();

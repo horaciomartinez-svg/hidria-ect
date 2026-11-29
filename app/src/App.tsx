@@ -12,7 +12,6 @@ export default function App() {
   return (
     <RealtimeProvider
       userId={claims?.sub ?? null}
-      organizationId={claims?.organizationId ?? null}
       accessToken={session?.access_token ?? null}
       online={online}
     >

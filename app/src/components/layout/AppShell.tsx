@@ -278,6 +278,8 @@ export function AppShell() {
   const module = moduleByPath(location.pathname);
   const { claims } = useAuth();
 
+  // El shell mantiene `org:{organizationId}` caliente (ADR-021) y las vistas que
+  // consumen `kanban_refresh` refrescan sus propias queries; el callback es no-op.
   useRealtimeRefresh(
     claims?.organizationId ? orgTopic(claims.organizationId) : null,
     ORG_EVENTS,
