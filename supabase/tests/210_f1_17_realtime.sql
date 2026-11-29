@@ -50,14 +50,14 @@ select ok(not has_function_privilege('anon','public.is_tenant_member(uuid)','EXE
 select is((select relrowsecurity from pg_class where oid='realtime.messages'::regclass),true,'realtime.messages RLS');
 
 -- B1–B5: no-miembro/cross-tenant, notifications RLS, guest/sin sub, malformados.
-insert into public.notifications (id,user_id,kind,payload) values
-  (9101,'ca000000-0000-4000-8000-000000000001','hito','{}'::jsonb),
-  (9102,'ca000000-0000-4000-8000-000000000002','hito','{}'::jsonb);
+insert into public.notifications (user_id,kind,payload) values
+  ('ca000000-0000-4000-8000-000000000001','hito','{}'::jsonb),
+  ('ca000000-0000-4000-8000-000000000002','hito','{}'::jsonb);
 
 set local role authenticated;
 set local request.jwt.claims='{"sub":"ca000000-0000-4000-8000-000000000001","organization_id":"aa000000-0000-4000-8000-0000000000a1","global_role":"equipo"}';
 select is(public.is_diagnostic_member('da000000-0000-4000-8000-000000000001'),true,'B1 member propio');
-select is(public.is_diagnostic_member('da000000-0000-4000-8000-000000000001'),true,'B1 member repetible');
+select is(public.is_diagnostic_member('da000000-0000-4000-8000-000000000009'),false,'B1 diag inexistente false');
 select is((select count(*) from public.notifications where user_id='ca000000-0000-4000-8000-000000000001'),1::bigint,'B2 A ve su notificacion');
 select is((select count(*) from public.notifications where user_id='ca000000-0000-4000-8000-000000000002'),0::bigint,'B2 A no ve B');
 reset role; reset request.jwt.claims;
