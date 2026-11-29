@@ -4,7 +4,6 @@ import { OfflineQueue } from './queue';
 import type { QueuedOp } from './db';
 import { fetchCatResponse, saveCatAnswer } from '../../features/cat/api';
 import type { AnswerState } from '../../features/cat/types';
-import { mergeLww, type FieldMap } from './lww';
 
 /** Adaptador Dexie para la cola persistente. */
 export const dexieQueueStore: QueueStore = {
@@ -18,28 +17,6 @@ export const dexieQueueStore: QueueStore = {
     await offlineDatabase().opsQueue.delete(clientOpId);
   },
 };
-
-function localFieldMap(payload: {
-  answer: AnswerState;
-  updatedAt?: number;
-}, op: QueuedOp): FieldMap {
-  const updatedAt = payload.updatedAt ?? op.createdAt;
-  return {
-    valor: { value: payload.answer.valor, updatedAt },
-    no_se: { value: payload.answer.no_se, updatedAt },
-    na: { value: payload.answer.na, updatedAt },
-  };
-}
-
-function serverFieldMap(response: Awaited<ReturnType<typeof fetchCatResponse>>): FieldMap | null {
-  if (!response) return null;
-  const updatedAt = Date.parse(response.updated_at);
-  return {
-    valor: { value: response.valor, updatedAt },
-    no_se: { value: response.no_se, updatedAt },
-    na: { value: response.na, updatedAt },
-  };
-}
 
 /**
  * Ejecutor de una respuesta CAT en cola.
@@ -57,16 +34,13 @@ export async function executeCatOp(op: QueuedOp): Promise<void> {
   };
   const server = await fetchCatResponse(payload.diagnosticId, payload.itemId);
   if (server) {
-    const local = localFieldMap(payload, op);
-    const remote = serverFieldMap(server);
-    if (remote) {
-      const merged = mergeLww(local, remote);
-      const serverWins = merged.merged.valor.value === remote.valor.value
-        && merged.merged.no_se.value === remote.no_se.value
-        && merged.merged.na.value === remote.na.value;
-      if (merged.conflicts.length > 0 && serverWins) {
-        throw new Error('lww_conflict');
-      }
+    const localUpdated = payload.updatedAt ?? op.createdAt;
+    const remoteUpdated = Date.parse(server.updated_at);
+    const differs = JSON.stringify(server.valor) !== JSON.stringify(payload.answer.valor) ||
+      server.no_se !== payload.answer.no_se || server.na !== payload.answer.na;
+    // LWW: si el servidor es más nuevo y difiere, no se pisa; dead-letter visible.
+    if (Number.isFinite(remoteUpdated) && remoteUpdated > localUpdated && differs) {
+      throw new Error('lww_conflict');
     }
   }
   await saveCatAnswer({

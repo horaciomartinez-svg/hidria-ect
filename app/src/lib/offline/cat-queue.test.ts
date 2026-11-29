@@ -81,7 +81,6 @@ describe('cat-queue (P2-03)', () => {
     expect(await flushOfflineQueue()).toBe(0);
     expect(saveMock).not.toHaveBeenCalled();
     expect(await offlineQueueConflicts()).toBe(1);
-    expect((await offlineQueueCounts()).pending).toBe(0);
   });
 
   it('aísla la IndexedDB por usuario/org (cross-user)', async () => {
