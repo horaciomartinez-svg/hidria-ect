@@ -69,7 +69,7 @@ begin
   if not exists (select 1 from public.logbook_entries le where le.diagnostic_id=p_diagnostic_id and le.clave='R4' and le.estado='cerrada') then
     return jsonb_build_object('ok',false,'code','GATE_FICHA','message','Falta ficha R4 cerrada.');
   end if;
-  select count(*), count(*) filter (where not validado_r4) into v_n,v_validated from public.alternatives where diagnostic_id=p_diagnostic_id;
+  select count(*), count(*) filter (where validado_r4) into v_n,v_validated from public.alternatives where diagnostic_id=p_diagnostic_id;
   if v_n=0 then return jsonb_build_object('ok',false,'code','VALIDATION_ALTERNATIVAS','message','Sin alternativas.'); end if;
   if v_validated > 0 then
     if v_validated = v_n then
