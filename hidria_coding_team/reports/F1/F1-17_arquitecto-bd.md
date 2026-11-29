@@ -16,5 +16,5 @@
 
 ## Tests
 
-`210_f1_17_realtime.sql` plan 22: policies (nombre/comando/roles/topic/helper), publicaciones, member/cross-tenant/anon, RLS `realtime.messages`.
+`210_f1_17_realtime.sql` plan 39: policies (nombre/comando/roles/topic/helper), publicaciones, member/cross-tenant/anon, RLS `realtime.messages`.
 BD=repo=50; CI 7/7. Sin migración nueva.
