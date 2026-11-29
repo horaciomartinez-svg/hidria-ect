@@ -77,6 +77,14 @@ function catError(status: number, body: unknown): CatApiError {
 
 function postgresError(error: { code?: string; message?: string } | null): CatApiError {
   const code = error?.code;
+  const message = (error?.message ?? '').toLowerCase();
+  if (/failed to fetch|networkerror|network request failed|load failed|fetch/.test(message)) {
+    return new CatApiError(
+      'network',
+      'No fue posible contactar el servidor de HIDRIA. Revisa tu conexión.',
+      { code },
+    );
+  }
   if (code === '42501' || code === 'PGRST301') {
     return new CatApiError(
       'forbidden',
@@ -244,11 +252,19 @@ export async function saveCatAnswer(input: {
   if (input.clientOpId) {
     query = query.setHeader('Idempotency-Key', input.clientOpId);
   }
-  const { data, error } = await query
-    .select('item_id, valor, no_se, na, document_id, updated_at')
-    .single();
-  if (error) throw postgresError(error);
-  return data as unknown as CatResponse;
+  try {
+    const { data, error } = await query
+      .select('item_id, valor, no_se, na, document_id, updated_at')
+      .single();
+    if (error) throw postgresError(error);
+    return data as unknown as CatResponse;
+  } catch (failure: unknown) {
+    if (failure instanceof CatApiError) throw failure;
+    throw new CatApiError(
+      'network',
+      'No fue posible contactar el servidor de HIDRIA. Revisa tu conexión.',
+    );
+  }
 }
 
 /** Lectura puntual para LWW al sincronizar una respuesta en cola. */

@@ -36,7 +36,7 @@
 | Suite | Resultado |
 |---|---|
 | Vitest | **26/26** (9 Realtime + 8 queue + 5 LWW/gates + 4 cat-queue con fake-indexeddb) |
-| Playwright | `p2-03-offline.spec.ts` **1 passed** (estado offline, cola, gates, sync disabled) |
+| Playwright | `p2-03-offline.spec.ts` **1 passed** + `cat.spec.ts` fallo de red/cola/sync con **Idempotency-Key** **1 passed** |
 | `npm run typecheck` / `lint` / `build` | verdes |
 
 ## 4.b Correcciones de revisión
