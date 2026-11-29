@@ -16,6 +16,8 @@ import { ReportDetailPage } from './routes/reporte/ReportDetailPage';
 import { ReportListPage } from './routes/reporte/ReportListPage';
 import { SampleDetailPage } from './routes/muestras/SampleDetailPage';
 import { SamplesListPage } from './routes/muestras/SamplesListPage';
+import { AlternativesDetailPage } from './routes/alternativas/AlternativesDetailPage';
+import { AlternativesListPage } from './routes/alternativas/AlternativesListPage';
 import { IihInventoryPage } from './routes/iih/IihInventoryPage';
 import { IihListPage } from './routes/iih/IihListPage';
 import { EmpresaDetailPage } from './routes/empresas/EmpresaDetailPage';
@@ -129,6 +131,9 @@ export const router = createBrowserRouter([
       { path: 'muestras', element: <SamplesListPage /> },
       { path: 'muestras/:sampleId', element: <SampleDetailPage /> },
       { path: 'muestreo', element: <Navigate to="/muestras" replace /> },
+      // M9 — Alternativas (F1-15a): cartera y validación R4.
+      { path: 'alternativas', element: <AlternativesListPage /> },
+      { path: 'alternativas/:diagnosticId', element: <AlternativesDetailPage /> },
       ...placeholderRoutes,
       { path: 'sincronizacion', element: <SincronizacionPage /> },
       { path: 'acerca', element: <AboutPage /> },
