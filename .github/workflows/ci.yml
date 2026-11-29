@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -22,11 +23,15 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       # P2-02: los PRs exclusivamente documentales omiten contenedores pesados.
       # Guardas y Cliente siguen ejecutándose siempre (secretos/docs02/lint/unit).
+      # Un job requerido saltado por `if` se reporta como Success en branch protection;
+      # el job sigue existiendo con el mismo nombre para no romper el ruleset.
       - name: Detectar cambios de código
         id: filter
-        uses: dorny/paths-filter@v3
+        uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3.0.4
         with:
           filters: |
             code:
@@ -40,6 +45,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Guardas (secretos, .env, migraciones, nomenclatura)
         run: bash scripts/ci/guardas.sh
 
@@ -49,6 +56,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Node 22
         uses: actions/setup-node@v4
         with:
@@ -71,6 +80,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Deno 2.9.6
         uses: denoland/setup-deno@v2
         with:
@@ -104,6 +115,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Supabase CLI 3.0.0
         uses: supabase/setup-cli@v1
         with:
@@ -128,6 +141,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Node 22
         uses: actions/setup-node@v4
         with:
@@ -164,6 +179,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Node 22
         uses: actions/setup-node@v4
         with:
@@ -234,6 +251,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Node 22
         uses: actions/setup-node@v4
         with:
