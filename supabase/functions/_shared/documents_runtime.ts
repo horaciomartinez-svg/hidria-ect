@@ -69,7 +69,11 @@ export function createRuntimeDocumentsConfig(
     jwtSecret,
     expectedIssuer: `${supabaseUrl}/auth/v1`,
     verify: (token) =>
-      verifyJwtWithJwks(token, `${supabaseUrl}/auth/v1/.well-known/jwks.json`, fetch),
+      verifyJwtWithJwks(
+        token,
+        `${supabaseUrl}/auth/v1/.well-known/jwks.json`,
+        fetch,
+      ),
   };
   const r2: R2Config = buildR2Config(env);
   const cors: CorsConfig = {

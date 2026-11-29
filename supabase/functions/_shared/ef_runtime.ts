@@ -50,13 +50,18 @@ function requireEnv(env: RuntimeEnv, name: string): string {
 export function createEfRuntimeConfig(env: RuntimeEnv): EfRuntimeConfig {
   const supabaseUrl = trimTrailingSlashes(requireEnv(env, "SUPABASE_URL"));
   const serviceKey = requireEnv(env, "SUPABASE_SERVICE_ROLE_KEY");
-  const jwtSecret = env.SUPABASE_JWT_SECRET ?? requireEnv(env, "HIDRIA_JWT_SECRET");
+  const jwtSecret = env.SUPABASE_JWT_SECRET ??
+    requireEnv(env, "HIDRIA_JWT_SECRET");
   return {
     auth: {
       jwtSecret,
       expectedIssuer: `${supabaseUrl}/auth/v1`,
       verify: (token) =>
-        verifyJwtWithJwks(token, `${supabaseUrl}/auth/v1/.well-known/jwks.json`, fetch),
+        verifyJwtWithJwks(
+          token,
+          `${supabaseUrl}/auth/v1/.well-known/jwks.json`,
+          fetch,
+        ),
     },
     cors: {
       allowedOrigins: parseAllowedOrigins(env.CORS_ALLOWED_ORIGINS),

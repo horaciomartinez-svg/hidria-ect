@@ -388,9 +388,13 @@ export async function verifyJwtWithJwks(
     headers: { accept: "application/json" },
   });
   if (!response.ok) throw authInvalid({ reason: "firma_invalida" });
-  const body = await response.json() as { keys?: Array<Record<string, unknown>> };
+  const body = await response.json() as {
+    keys?: Array<Record<string, unknown>>;
+  };
   const kid = decoded.header.kid;
-  const jwk = (body.keys ?? []).find((key) => kid === undefined || key.kid === kid);
+  const jwk = (body.keys ?? []).find((key) =>
+    kid === undefined || key.kid === kid
+  );
   if (!jwk) throw authInvalid({ reason: "firma_invalida" });
   const key = await crypto.subtle.importKey(
     "jwk",
@@ -406,7 +410,10 @@ export async function verifyJwtWithJwks(
       ? { name: "ECDSA", hash: "SHA-256" }
       : { name: "RSASSA-PKCS1-v1_5" },
     key,
-    decoded.signature.buffer.slice(decoded.signature.byteOffset, decoded.signature.byteOffset + decoded.signature.byteLength) as ArrayBuffer,
+    decoded.signature.buffer.slice(
+      decoded.signature.byteOffset,
+      decoded.signature.byteOffset + decoded.signature.byteLength,
+    ) as ArrayBuffer,
     new TextEncoder().encode(decoded.signingInput),
   );
   if (!valid) throw authInvalid({ reason: "firma_invalida" });
