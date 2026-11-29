@@ -178,6 +178,24 @@ npm ci && npm run build            # dist/ con service worker + manifest
 ---
 
 
+## 5.6 Activación del perímetro (staging/piloto)
+
+Parametrizado por entorno (`ENV=staging|piloto`); **sin `CLOUDFLARE_ZONE` no se activan DNS/WAF/headers** y se opera en `*.pages.dev`.
+
+1. Variables (sin valores en repo): `${SUPABASE_PROJECT_REF_${ENV}}`, `${PAGES_PROJECT}`, `${PAGES_HOST}`, `${R2_ACCOUNT_ID}`, `${R2_BUCKET_*}`; secretos en Supabase secrets/Vault o CI secrets.
+2. Supabase: migraciones **50 forward-only**, seeds sintéticos (staging) o autorizados (piloto solo tras E2+E4), auth hook/JWKS y 11 EF; smoke de EF-08/EF-07.
+3. R2: buckets privados por entorno, CORS solo origen PWA, versionado/lifecycle; sin dominio público.
+4. Cloudflare (cuando exista zone): Pages proxied, WAF managed en modo `log` → `block`, reglas de rutas sensibles y rate limit per-IP **solo** si `API_HOST` está proxied; Transform Rule HSTS/CSP/Referrer/Permissions.
+5. Verificación: `curl -I` de headers, preflight CORS, 401 sin token, EF-08 presign/PUT/register, EF-07 `-R1`; rollback por regla y redeploy de versión previa.
+6. **E2/E4:** sin proyecto dedicado ni acta, staging sigue siendo sintético y el piloto no se habilita.
+
+## 5.7 `api_rate_limit` (100 req/min por usuario)
+
+- Contrato: **100 req/min por usuario autenticado** (ADR-006; `docs/04` §8). `docs/05` API-04 se alinea a 100.
+- Diseño: middleware en `_shared` con tabla/RPC de contadores por `user_id` y ventana de 60 s; respuesta 429 `RATE_LIMIT` con `Retry-After`; feature flag para activarlo cuando exista el entorno dedicado; pruebas Deno/pgTAP.
+- WAF per-IP **no sustituye** el límite por usuario y no cubre el tráfico directo a `<ref>.supabase.co`; solo es refuerzo del host proxied.
+- Rate limit per-IP solo confía en header de proxy si el peer está en `TRUSTED_PROXIES`; nunca `X-Forwarded-For`/`CF-Connecting-IP` crudo; retención/redacción de IP.
+
 ## 5.8 Reconciliación de objetos R2 huérfanos (P2-01/B3)
 
 Job **dry-run** (no borra) y runbook operativo; nunca toca objetos `registered`/referenciados.
@@ -190,6 +208,7 @@ Job **dry-run** (no borra) y runbook operativo; nunca toca objetos `registered`/
 4. Revisar `candidates` (solo layout `org/{org}/diag/{diag}/{uuid}.ext`, >24 h y sin referencias). El job **no borra**.
 5. Borrado operativo **solo** tras revisión humana y auditoría `r2_delete` con hash de key; nunca de objetos referenciados. Repetir dry-run tras la limpieza.
 6. EF-08/evidencias: mismo criterio; si una operación falla tras el `PUT`, no se compensa automáticamente (B7) y el objeto queda como candidato para este job.
+
 
 # 6. Respaldo, recuperación y continuidad
 
