@@ -25,6 +25,8 @@ insert into public.diagnostics (id,organization_id,company_id,tipo,fecha_inicio,
 insert into public.project_members (diagnostic_id,user_id,organization_id,role) values
   ('d0000000-0000-4000-8000-000000000001','c0000000-0000-4000-8000-000000000001','a0000000-0000-4000-8000-0000000000a1','coordinador'),
   ('d0000000-0000-4000-8000-000000000002','c0000000-0000-4000-8000-000000000001','a0000000-0000-4000-8000-0000000000a1','coordinador'),
+  ('d0000000-0000-4000-8000-000000000003','c0000000-0000-4000-8000-000000000001','a0000000-0000-4000-8000-0000000000a1','coordinador'),
+  ('d0000000-0000-4000-8000-000000000004','c0000000-0000-4000-8000-000000000001','a0000000-0000-4000-8000-0000000000a1','coordinador'),
   ('d0000000-0000-4000-8000-000000000001','c0000000-0000-4000-8000-000000000002','a0000000-0000-4000-8000-0000000000a1','equipo'),
   ('d0000000-0000-4000-8000-000000000001','c0000000-0000-4000-8000-000000000004','a0000000-0000-4000-8000-0000000000a1','observador');
 insert into public.water_balances (id,organization_id,diagnostic_id,periodo_anio,mes_inicio,estado,version) values
@@ -109,8 +111,8 @@ select is((select p9_alternativas from public.v_diagnostic_completeness where di
 
 set local role authenticated;
 set local request.jwt.claims='{"sub":"c0000000-0000-4000-8000-000000000001","organization_id":"a0000000-0000-4000-8000-0000000000a1","global_role":"coordinador_srhds"}';
-select lives_ok($sql$ delete from public.alternatives where id='e0000000-0000-4000-8000-000000000020' $sql$,'DELETE borrador positivo');
 select is((public.fn_validate_alternatives_r4('d0000000-0000-4000-8000-000000000009'))->>'code','GATE_BHE_R3','gate BHE R3');
+select lives_ok($sql$ delete from public.alternatives where id='e0000000-0000-4000-8000-000000000020' $sql$,'DELETE borrador positivo');
 select is((public.fn_validate_alternatives_r4('d0000000-0000-4000-8000-000000000001','k1','h1'))->>'replayed','true','replay misma key');
 select is((public.fn_validate_alternatives_r4('d0000000-0000-4000-8000-000000000001','k1','otro'))->>'code','CONFLICT_STATE','replay hash distinto 409');
 select is((public.fn_validate_alternatives_r4('d0000000-0000-4000-8000-000000000001'))->>'code','CONFLICT_STATE','validada sin key 409');
