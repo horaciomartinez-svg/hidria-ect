@@ -1,4 +1,5 @@
 import { useOnline } from '../lib/online';
+import { useOfflineSync } from '../lib/offline/useOfflineSync';
 
 /**
  * Estado de sincronización offline (F1-02).
@@ -9,6 +10,7 @@ import { useOnline } from '../lib/online';
  */
 export function SincronizacionPage() {
   const online = useOnline();
+  const { counts, syncing, flush } = useOfflineSync(online);
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -37,29 +39,38 @@ export function SincronizacionPage() {
         <div className="rounded-lg border border-line bg-panel p-4">
           <dt className="text-xs uppercase tracking-wide text-slate-500">Operaciones en cola</dt>
           <dd
-            className="mt-1 text-sm font-semibold text-slate-500"
-            data-placeholder="true"
-            title="Sin implementar en F1-02a: la cola Dexie ops_queue se habilita con M4/M6/M10"
+            className="mt-1 text-sm font-semibold text-slate-800"
+            data-testid="offline-queue-count"
           >
-            — no implementado
+            {counts.total === 0
+              ? 'Sin operaciones pendientes'
+              : `${counts.pending} pendientes · ${counts.error} con error`}
           </dd>
           <dd className="mt-1 text-[11px] text-slate-500">
-            La cola Dexie <code>ops_queue</code> se habilita con M4/M6/M10; en F1-02a no
-            existe y no se simulan valores.
+            Cola persistente IndexedDB (Dexie) con <code>client_op_id</code> idempotente y
+            reintentos con backoff al recuperar conexión.{' '}
+            <button
+              type="button"
+              className="underline disabled:opacity-50"
+              disabled={!online || syncing || counts.total === 0}
+              onClick={() => void flush()}
+              data-testid="offline-sync-now"
+            >
+              {syncing ? 'Sincronizando…' : 'Sincronizar ahora'}
+            </button>
           </dd>
         </div>
         <div className="rounded-lg border border-line bg-panel p-4">
           <dt className="text-xs uppercase tracking-wide text-slate-500">Conflictos por campo</dt>
           <dd
-            className="mt-1 text-sm font-semibold text-slate-500"
-            data-placeholder="true"
-            title="Sin implementar en F1-02a: el merge LWW llega con la cola offline"
+            className="mt-1 text-sm font-semibold text-slate-800"
+            data-testid="offline-lww-status"
           >
-            — no implementado
+            LWW por campo activo
           </dd>
           <dd className="mt-1 text-[11px] text-slate-500">
-            LWW por campo cuando exista la cola: un conflicto se muestra, nunca se pisa en
-            silencio.
+            Cada campo conserva su marca de tiempo; gana el mayor y un empate se marca como
+            conflicto visible. Nunca se pisa en silencio.
           </dd>
         </div>
       </dl>

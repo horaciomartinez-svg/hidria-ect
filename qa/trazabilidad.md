@@ -415,3 +415,15 @@ equivalente sobre la capa BD, no ejecución de los casos `docs/05` ni de las sui
 | CI-SEC-01 | Guardas de secretos y `docs/02` intactas en todos los PRs | job `Guardas de repositorio` |
 
 Sin Supabase real; los flujos con datos siguen cubiertos por las suites por módulo y staging.
+
+## Actualización P2-03 — offline-first (2026-11-29)
+
+| Caso | Cobertura | Evidencia |
+|---|---|---|
+| OFF-01 | Captura no-gate offline: borrador + cola persistente Dexie con `client_op_id` | `app/src/lib/offline/queue.test.ts` |
+| OFF-02 | Deduplicación por `client_op_id`; reintentos con backoff y estado error | Vitest queue (5) |
+| OFF-03 | LWW por campo (gana timestamp mayor; empate local determinista/conflicto visible) | `lww_gates.test.ts` |
+| OFF-04 | Gates EF-01…07/10/12, R1–R4 y custodia **no encolables** offline | `gates.ts` + Vitest; E2E `/sincronizacion` |
+| UI-OFF-01 | Estado de conexión, cola y sync deshabilitado offline en UI | `tests/e2e/p2-03-offline.spec.ts` (1 passed) |
+
+Sin cambios de esquema; `docs/02` intacto.
