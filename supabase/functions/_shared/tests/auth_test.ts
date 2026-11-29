@@ -37,6 +37,7 @@ import {
   requireDiagnosticRole,
   requireGlobalRole,
   requireTenant,
+  resetJwksCacheForTests,
   type ResourceScope,
   verifyHs256Signature,
   verifyJwtWithJwks,
@@ -1161,6 +1162,7 @@ async function es256Fixture() {
 }
 
 Deno.test("JWKS: ES256 válido devuelve claims", async () => {
+  resetJwksCacheForTests();
   const { token, jwks } = await es256Fixture();
   const claims = await verifyJwtWithJwks(
     token,
@@ -1185,6 +1187,7 @@ Deno.test("JWKS: HS256 se rechaza (no se acepta legacy con JWKS)", async () => {
 });
 
 Deno.test("JWKS: kid desconocido y firma inválida fallan cerrado", async () => {
+  resetJwksCacheForTests();
   const { token, jwks } = await es256Fixture();
   const { token: otherToken } = await es256Fixture();
   const wrongKid = jwks;

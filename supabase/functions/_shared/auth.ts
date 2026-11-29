@@ -108,8 +108,8 @@ export type JwtVerifier = (
 
 export interface AuthenticateOptions {
   /**
-   * Secreto HMAC del proyecto (`SUPABASE_JWT_SECRET`). Se inyecta desde la EF; este módulo
-   * no lee `Deno.env` para poder probarse sin permisos.
+   * Fallback HS256 **solo para pruebas locales aisladas**; los runtimes de producción usan
+   * JWKS (`verify`) y no inyectan este secreto. Nunca se acepta HS con una clave pública.
    */
   jwtSecret?: string;
   /**
@@ -379,6 +379,8 @@ export interface JwksVerifyOptions {
   expectedOrigin?: string;
   /** Reloj inyectable para pruebas de TTL. */
   now?: () => number;
+  /** Timeout de fetch JWKS (default 5 s; inyectable en pruebas). */
+  timeoutMs?: number;
 }
 
 interface JwksKey {
@@ -462,9 +464,10 @@ function normalizeJwksKeys(body: unknown): JwksKey[] {
 async function fetchJwks(
   url: string,
   fetchImpl: typeof fetch,
+  timeoutMs: number,
 ): Promise<JwksKey[]> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), JWKS_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetchImpl(url, {
       headers: { accept: "application/json" },
@@ -485,6 +488,7 @@ async function loadJwks(
   fetchImpl: typeof fetch,
   now: number,
   force: boolean,
+  timeoutMs: number,
 ): Promise<JwksKey[]> {
   const cached = JWKS_CACHE.get(url);
   if (!force && cached !== undefined && cached.expiresAt > now) {
@@ -498,7 +502,7 @@ async function loadJwks(
     expiresAt: cached?.expiresAt ?? 0,
     inflight: null,
   };
-  const request = fetchJwks(url, fetchImpl).then((keys) => {
+  const request = fetchJwks(url, fetchImpl, timeoutMs).then((keys) => {
     const current = JWKS_CACHE.get(url);
     if (current !== undefined && current.inflight === request) {
       JWKS_CACHE.set(url, {
@@ -556,11 +560,12 @@ export async function verifyJwtWithJwks(
   }
   assertJwksUrl(jwksUrl, options.expectedOrigin);
   const now = options.now?.() ?? Date.now();
-  let keys = await loadJwks(jwksUrl, fetchImpl, now, false);
+  const timeoutMs = options.timeoutMs ?? JWKS_TIMEOUT_MS;
+  let keys = await loadJwks(jwksUrl, fetchImpl, now, false, timeoutMs);
   let jwk = selectJwksKey(keys, kid, alg);
   if (jwk === null) {
     // Rotación: refresco forzado una sola vez si el kid no está en cache.
-    keys = await loadJwks(jwksUrl, fetchImpl, now, true);
+    keys = await loadJwks(jwksUrl, fetchImpl, now, true, timeoutMs);
     jwk = selectJwksKey(keys, kid, alg);
   }
   if (jwk === null) throw authInvalid({ reason: "firma_invalida" });

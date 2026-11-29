@@ -2,7 +2,7 @@
  * HIDRIA — wiring de runtime compartido por EF-01/EF-12 (F1-04).
  *
  * Lee `Deno.env` una sola vez por invocación fría y construye:
- * - `auth`: secreto JWT + emisor esperado (`/auth/v1`).
+ * - `auth`: emisor esperado (`/auth/v1`) + JWKS (ES256/RS256; sin secreto obligatorio).
  * - `cors`: allowlist `CORS_ALLOWED_ORIGINS`.
  * - `realtime`: URL/servicio para el broadcast post-commit.
  * - `client`: cliente `service_role` (PostgREST/RPC) de `_shared/db.ts`.
@@ -47,20 +47,22 @@ function requireEnv(env: RuntimeEnv, name: string): string {
 }
 
 /** Configuración de EF-01/EF-12 a partir del entorno. Falla cerrado si falta algo. */
-export function createEfRuntimeConfig(env: RuntimeEnv): EfRuntimeConfig {
+export function createEfRuntimeConfig(
+  env: RuntimeEnv,
+  fetchImpl: typeof fetch = fetch,
+): EfRuntimeConfig {
   const supabaseUrl = trimTrailingSlashes(requireEnv(env, "SUPABASE_URL"));
   const serviceKey = requireEnv(env, "SUPABASE_SERVICE_ROLE_KEY");
-  const jwtSecret = env.SUPABASE_JWT_SECRET ??
-    requireEnv(env, "HIDRIA_JWT_SECRET");
+  // SEC-PR99-01/02: JWKS-only; no se exige `SUPABASE_JWT_SECRET`.
   return {
     auth: {
-      jwtSecret,
       expectedIssuer: `${supabaseUrl}/auth/v1`,
       verify: (token) =>
         verifyJwtWithJwks(
           token,
           `${supabaseUrl}/auth/v1/.well-known/jwks.json`,
-          fetch,
+          fetchImpl,
+          { expectedOrigin: supabaseUrl },
         ),
     },
     cors: {
@@ -79,7 +81,7 @@ export function createEfRuntime(
   fetchImpl: typeof fetch = fetch,
 ): EfRuntime {
   return {
-    config: createEfRuntimeConfig(env),
+    config: createEfRuntimeConfig(env, fetchImpl),
     client: createServiceClient(env, fetchImpl),
   };
 }
