@@ -4,6 +4,7 @@ import { useAuth } from '../../lib/auth/AuthProvider';
 import { useOnline } from '../../lib/online';
 import { SampleApiError, addCustodyTransfer } from '../../features/samples/api';
 import { useSampleContext } from '../../features/samples/hooks';
+import { LaboratorySection } from './LaboratorySection';
 import {
   ESTADO_LABEL,
   ETAPAS,
@@ -321,6 +322,17 @@ export function SampleDetailPage() {
           Sólo coordinación/equipo pueden registrar transferencias; tu rol es de lectura.
         </p>
       )}
+
+      <LaboratorySection
+        key={`${sample.id}-${sample.dictamen_manual ?? 'open'}-${data?.labResults.length ?? 0}`}
+        sample={sample}
+        transfers={transfers}
+        labResults={data?.labResults ?? []}
+        catalog={data?.catalog ?? []}
+        role={diagnostic.diagnosticRole}
+        online={online}
+        onChanged={() => setReloadKey((value) => value + 1)}
+      />
 
       {transfers.length > 0 && (
         <section className="mt-4 rounded-lg border border-line bg-panel p-4" aria-labelledby="custody-history-title">
