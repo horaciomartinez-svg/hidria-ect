@@ -138,6 +138,10 @@ Herramientas: **pgTAP** (SQL), **Vitest + React Testing Library** (unidad), **Pl
 | CUS-07 | Firma personal | 3 usuarios autenticados distintos firman 1/2/3 | 3 `recorded_by` distintos, `firma` SHA-256 server-side; mismo usuario en 2ª etapa ⇒ 42501; 3/3 ⇒ `p4_custodia=true` y estados `colectada`/`enviada` |
 | CUS-08 | Recepción | Secuencia 3 sin temperatura/integridad | 23514; p4 false; gate no habilita dictamen |
 | CUS-09 | Append-only/RLS | UPDATE/DELETE de transferencia; observador/empresa inserta; cross-tenant | 42501/0 filas; `docs/02` intacto; auditoría `sign` con `prev_hash` encadenado |
+| LAB-01 | Dictamen con custodia 2/3 | EF-10 con resultados | 409 `GATE_CUSTODIA`; sin `lab_results` |
+| LAB-02 | Dictamen con 3/3 válidas | EF-10 con todos los `params_solicitados`, dictamen bool | 200; `lab_results` append-only con `id/created_by`; `samples.estado='resultados_recibidos'`, `dictamen_manual` cumple/parcial/no_cumple; `p6_lab=true`; upsert `quality_parameters` del balance `validado_r3` |
+| LAB-03 | Dictamen inválido | params extra/faltante/duplicado, valor no numérico, informe ajeno, EMA=false | 422 `VALIDATION_*`; rollback total |
+| LAB-04 | Inmutabilidad/replay | UPDATE/DELETE `lab_results`; segundo dictamen; misma Idempotency-Key | 42501/409; replay devuelve original; `audit_log approve` con hash; guard `samples.dictamen_*` 42501 |
 
 ## 3.5 Bitácora (LB)
 
