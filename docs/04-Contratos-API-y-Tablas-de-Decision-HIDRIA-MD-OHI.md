@@ -516,7 +516,7 @@ Reglas:
 
 # 7. Eventos Realtime
 
-Canales por tenant y por diagnóstico (suscripción solo si `is_diagnostic_member`):
+Canales **privados** por tenant y por diagnóstico. La autorización del `phx_join` la aplica RLS de `realtime.messages` **por canal**: `diagnostic:{id}` ⇒ `is_diagnostic_member(id)`; `org:{id}` ⇒ `is_tenant_member(id)`; `user:{id}` ⇒ `auth.uid()=id`. Observador e invitado son **fail-closed** (solo si la membresía/tenant los incluye; sin membresía no reciben eventos). El cliente usa `config.private=true` y `setAuth(access_token)`; las EF emiten con `private:true` vía `service_role`.
 
 | Canal | Evento | Payload mínimo | Emisor |
 |---|---|---|---|
