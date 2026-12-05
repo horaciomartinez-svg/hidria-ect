@@ -40,6 +40,8 @@ function makeFake(options: {
   rpc?: RpcResult;
   badge?: boolean;
   badgeValid?: boolean;
+  saveFails?: boolean;
+  deleted?: boolean;
 } = {}): { deps: Parameters<typeof createAulaHandler>[1]; recorded: Recorded } {
   const recorded: Recorded = { sessions: [], rpc: [], banks: 0 };
   const client: AulaClient = {
@@ -69,8 +71,14 @@ function makeFake(options: {
         },
         sha256: "a".repeat(64),
       }),
-    saveBadge: () => Promise.resolve(),
-    deleteUnsignedBadge: () => Promise.resolve(),
+    saveBadge: () => {
+      if (options.saveFails) return Promise.reject(new Error("save"));
+      return Promise.resolve();
+    },
+    deleteUnsignedBadge: () => {
+      options.deleted = true;
+      return Promise.resolve();
+    },
     issuerJwks: () =>
       Promise.resolve({ keys: [{ kid: "k1", kty: "EC", crv: "P-256" }] }),
     fetchBadgeByFolio: (folio) =>
@@ -238,6 +246,56 @@ Deno.test("EF-11 route: ruta desconocida ⇒ 404", async () => {
     await makeRequest({}, { path: "/quiz/otra", token: null }, "/quiz/otra"),
   );
   assertEquals(response.status, 404);
+});
+
+Deno.test("EF-11 jwks público: GET /quiz/issuer/jwks", async () => {
+  const { deps } = makeFake();
+  const handler = createAulaHandler(CONFIG, deps);
+  const response = await handler(
+    await makeRequest({}, {
+      path: "/quiz/issuer/jwks",
+      method: "GET",
+      token: null,
+    }, "/quiz/issuer/jwks"),
+  );
+  assertEquals(response.status, 200);
+  const payload = await response.json() as {
+    keys: Array<Record<string, unknown>>;
+  };
+  assertEquals(payload.keys[0].kid, "k1");
+});
+
+Deno.test("EF-11 submit: si falla la firma, compensa y no deja badge unsigned", async () => {
+  const options = {
+    saveFails: true,
+    deleted: false,
+    rpc: {
+      ok: true,
+      data: {
+        attempt_id: 9,
+        score: 100,
+        passed: true,
+        retroalimentacion: [],
+        badge: {
+          id: "b1000000-0000-4000-8000-000000000001",
+          folio: "F",
+          json_ld: { id: "urn:x" },
+          sha256: "",
+        },
+      },
+    } as RpcResult,
+  };
+  const { deps } = makeFake(options);
+  const { response } = await call(
+    {
+      session_id: SESSION_ID,
+      answers: [{ question_id: 1, opcion: 0 }],
+    },
+    { path: "/quiz/submit" },
+    deps,
+  );
+  assertEquals(response.status, 500);
+  assertEquals(options.deleted, true);
 });
 
 Deno.test("EF-11 no lee correcta por el cliente: el banco inyectado no la incluye", async () => {

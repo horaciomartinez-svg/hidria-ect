@@ -108,6 +108,9 @@ export function matchAulaRoute(
   if (method.toUpperCase() === "POST" && segments.at(-1) === "submit") {
     return { kind: "submit" };
   }
+  if (method.toUpperCase() === "GET" && segments.at(-1) === "jwks") {
+    return { kind: "jwks" };
+  }
   const marker = segments.lastIndexOf("credentials");
   if (
     method.toUpperCase() === "GET" && marker >= 0 &&
@@ -286,13 +289,20 @@ async function handleSubmit(
     const signed = await deps.client.signBadge(
       badge.json_ld as Record<string, unknown>,
     );
-    await deps.client.saveBadge(
-      badge.id,
-      context.userId,
-      signed.jsonLd,
-      signed.sha256,
-      deps.kid ?? "k1",
-    );
+    try {
+      await deps.client.saveBadge(
+        badge.id,
+        context.userId,
+        signed.jsonLd,
+        signed.sha256,
+        deps.kid ?? "k1",
+      );
+    } catch (failure) {
+      await deps.client.deleteUnsignedBadge(badge.id, context.userId).catch(
+        () => undefined,
+      );
+      throw failure;
+    }
     data.badge = { ...badge, json_ld: signed.jsonLd, sha256: signed.sha256 };
   }
   return json(request, config, data);
@@ -370,6 +380,9 @@ export function createAulaHandler(
       }
       if (route.kind === "verify") {
         return await handleVerify(request, config, deps, route.folio);
+      }
+      if (route.kind === "jwks") {
+        return json(request, config, await deps.client.issuerJwks());
       }
       return json(request, config, {
         error: { code: "NOT_FOUND", message: "Ruta no disponible." },

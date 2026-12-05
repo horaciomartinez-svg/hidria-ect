@@ -27,7 +27,7 @@
 
 | Suite | Resultado |
 |---|---|
-| Deno | **320/320** (`aula_actions` 9/9 + `aula_runtime` 2/2; suite completa) |
+| Deno | **322/322** (`aula_actions` 11/11 + `aula_runtime` 2/2; suite completa) |
 | pgTAP | `230` **19/19**; candado del banco, RLS, score 100/0, badge, replay, expirado/ajeno |
 | Vitest | 26/26 |
 | Playwright | `aula` 3/3 (flujo, offline, sin acceso a `quiz_questions`) |
