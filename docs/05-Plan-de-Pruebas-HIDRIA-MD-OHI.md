@@ -345,7 +345,7 @@ Reglas de datos: nada de datos reales del Programa en `local`/`staging`; en `pil
 
 | Suite | Evidencia |
 |---|---|
-| pgTAP | 27 archivos `010`–`230`, **860** aserciones (pgTAP en CI 7/7) |
+| pgTAP | 28 archivos `010`–`240`, **872** aserciones (pgTAP en CI 7/7) |
 | Deno (`_shared` + EFs) | **285** tests |
 | Vitest UI | **9** tests (`npm run test:unit`) |
 | Playwright E2E | **117 passed + 6 skipped** |
@@ -389,3 +389,16 @@ Los límites son de referencia MVP (`normative_limits.fuente`); validarlos contr
 | AUL-10 | Folio válido | `GET /quiz/credentials/{folio}` sin JWT | `verified=true`, JSON-LD OB3 y SHA-256 |
 | AUL-11 | UI offline | Abrir `/aula` e intentar examen | Examen deshabilitado con aviso; no se persiste intento |
 | AUL-12 | UI autenticada | Recorrer módulos → examen → resultado | Badge visible, enlace a verificación pública |
+
+## 14. F2-04 — EF-12 reprogramación y semáforo de atraso
+
+| ID | Pre | Pasos | Esperado |
+|---|---|---|---|
+| REP-01 | Diagnóstico activo, coordinador | Reprogramar hito con justificación ≥20 y fecha dentro de 6 semanas | 200; historial + hallazgo + audit; `proximo_hito` actualizado |
+| REP-02 | Sin justificación/causa/fecha inválida | Enviar | 422 `VALIDATION_REPROGRAMACION` |
+| REP-03 | Rol equipo/observador | Intentar reprogramar | 403 `FORBIDDEN_ROLE`; sin escritura |
+| REP-04 | Hito sin ficha cerrada | Reprogramar | 422 `VALIDATION_HITO_SIN_FICHA` |
+| REP-05 | Misma `Idempotency-Key` | Reintentar | `replayed=true` sin duplicar |
+| REP-06 | Próximo hito en +30/+3/pasado | Consultar vista/estado | `en_tiempo` / `riesgo_atraso` / `atrasado` server-side |
+| REP-07 | UI offline | Abrir reprogramación | Botón deshabilitado con aviso; sin cola offline |
+| REP-08 | UI coordinador | Ver plan | Historial, semáforo y formulario; equipo solo lectura |
