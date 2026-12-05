@@ -370,13 +370,13 @@ equivalente sobre la capa BD, no ejecución de los casos `docs/05` ni de las sui
 
 ## Actualización F1-18 — Gate G1 (2026-11-29)
 
-> Esta sección **refresca** la matriz anterior; sustituye las notas de F0/F1 tempranas para el cierre de G1. Base `main@231ecc0`, BD=repo=50. Sin secretos.
+> Esta sección **refresca** la matriz anterior; sustituye las notas de F0/F1 tempranas para el cierre de G1. Base `main@231ecc0`, BD=repo=50 (histórico G1). Sin secretos.
 
 ### Suites ejecutadas
 
 | Suite | Resultado | Evidencia |
 |---|---|---|
-| pgTAP | **25 archivos `010`–`210`, 818 aserciones**; CI 7/7 | CI runs F1-16/F1-17; `supabase/tests/` |
+| pgTAP | **26 archivos `010`–`220`, 840 aserciones**; CI 7/7 | CI runs F1-16/F1-17; `supabase/tests/` |
 | Deno | **285 tests** (`_shared` + EFs) | CI job Edge Functions |
 | Vitest UI | **9 tests** | `app` `test:unit`; PR #102 QA |
 | Playwright E2E | **117 passed + 6 skipped** | CI job E2E Playwright |

@@ -57,7 +57,7 @@
 
 | ID | Tarea | Dueño | Fase |
 |---|---|---|---|
-| F2-01 | EF-10 — dictamen de laboratorio y cierre de custodia | dev-edge-functions + arquitecto-bd | F2 |
+| F2-01 | EF-10 — dictamen automático NOM y cierre de custodia | dev-edge-functions + arquitecto-bd | F2 | **hecha** (`0324acd`, BD=51) |
 | F2-02 | M7 completo — muestreo y cadena de custodia (UI completa) | dev-frontend-pwa | F2 |
 | F2-03 | EF-11 + M12 — Aula MD-OHI, examen server-side e insignia OB3 | dev-edge-functions + dev-frontend-pwa | F2 |
 | F2-04 | EF-12 — reprogramación de hitos y semáforo de atraso | dev-edge-functions + dev-frontend-pwa | F2 |
@@ -99,4 +99,4 @@
 
 **F1-18 cerrada documentalmente.** No hay tarea F1 pendiente. El Product Owner decide el arranque de **Fase 2 / Ola P2** (ver inventario arriba); datos reales siguen bloqueados por **E2/E4**.
 
-**Estado final:** `main` limpio, BD=repo=50, CI 7/7, staging verificado; report22/checkpoint G1 en `reports/`.
+**Estado F2-01:** `main`=`0324acd`, BD=repo=**51**, CI 7/7, migración aplicada en staging; report26/checkpoint F2-01 en `reports/`.
