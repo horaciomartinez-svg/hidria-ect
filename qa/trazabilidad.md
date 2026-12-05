@@ -441,3 +441,13 @@ Sin cambios de esquema; `docs/02` intacto.
 | UI-LAB-01 | UI captura valor/unidad, muestra cálculo EF-10 y bloqueo offline | `laboratorio.spec.ts` (9) |
 
 Los límites sembrados son referencia MVP (`normative_limits.fuente`); validar contra texto vigente/condiciones particulares antes de piloto (E4).
+
+## Actualización F2-02 — M7 completo (2026-12-05)
+
+| Caso | Cobertura | Evidencia |
+|---|---|---|
+| M7-01 filtros estado/punto | E2E `muestras` (F2-02) | `samples-filters`, contador y limpiar |
+| M7-02 timeline/hashes | E2E `muestras` detalle | `custody-hash-1..3`, `custody-history-hash-*` |
+| M7-03 informe R2 EF-08 | E2E `laboratorio` + Deno `presign` download | presign→PUT→register→EF-10→download |
+| M7-04 offline | E2E muestras/laboratorio | avisos y acciones deshabilitadas |
+| M7-05 multi-tenant | Deno download | 403 sin `r2_key` |

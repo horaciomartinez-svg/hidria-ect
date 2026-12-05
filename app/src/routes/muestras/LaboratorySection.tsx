@@ -1,5 +1,7 @@
 import { useState } from 'react';
+import { downloadDocument } from '../../features/checklist/api';
 import { SampleApiError, emitLabDictamen } from '../../features/samples/api';
+import { uploadLabReport, type LabReportUpload } from '../../features/documents/labReport';
 import {
   DICTAMEN_GLOBAL_LABEL,
   LAB_CAPTURE_ESTADOS,
@@ -65,6 +67,9 @@ export function LaboratorySection({
   const [error, setError] = useState<SampleApiError | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [report, setReport] = useState<LabReportUpload | null>(null);
+  const [reportBusy, setReportBusy] = useState(false);
+  const [reportError, setReportError] = useState<string | null>(null);
 
   const custodyComplete = isComplete(transfers);
   const dictaminated = isDictaminated(sample);
@@ -74,6 +79,36 @@ export function LaboratorySection({
   const globalLabel = sample.dictamen_manual
     ? DICTAMEN_GLOBAL_LABEL[sample.dictamen_manual]
     : null;
+
+  const existingReportId = labResults.find((row) => row.informe_document_id)?.informe_document_id ?? null;
+
+  const attachReport = async (file: File | null) => {
+    if (!file) return;
+    setReportError(null);
+    if (!online) {
+      setReportError('El informe requiere conexión; no se sube offline.');
+      return;
+    }
+    setReportBusy(true);
+    try {
+      const uploaded = await uploadLabReport({ diagnosticId: sample.diagnostic_id, file });
+      setReport(uploaded);
+    } catch (failure: unknown) {
+      setReportError(failure instanceof Error ? failure.message : 'No fue posible subir el informe.');
+    } finally {
+      setReportBusy(false);
+    }
+  };
+
+  const openReport = async (documentId: string) => {
+    setReportError(null);
+    try {
+      const link = await downloadDocument(documentId);
+      window.open(link.download_url, '_blank', 'noopener,noreferrer');
+    } catch (failure: unknown) {
+      setReportError(failure instanceof Error ? failure.message : 'No fue posible abrir el informe.');
+    }
+  };
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -92,7 +127,7 @@ export function LaboratorySection({
     }
     setBusy(true);
     try {
-      const response = await emitLabDictamen(sample.id, ordered);
+      const response = await emitLabDictamen(sample.id, ordered, report?.documentId ?? null);
       setNotice(
         `Dictamen registrado: ${DICTAMEN_GLOBAL_LABEL[response.dictamen_manual]}. La muestra quedó en resultados recibidos.`,
       );
@@ -181,6 +216,7 @@ export function LaboratorySection({
                 valor: '—',
                 unidad: '—',
                 metodo: null,
+                informe_document_id: null,
                 dictamen: null,
                 dictamen_estado: null,
                 limite_aplicable: null,
@@ -230,7 +266,57 @@ export function LaboratorySection({
         </p>
       )}
 
+      {existingReportId && !canCapture && (
+        <div className="mt-3 rounded border border-line bg-surface p-3 text-xs" data-testid="lab-report-readonly">
+          <p className="font-semibold text-slate-700">Informe de laboratorio adjunto</p>
+          <p className="mt-1 text-[11px] text-slate-500">Documento registrado en R2 (EF-08), lectura bajo RLS.</p>
+          <button
+            type="button"
+            onClick={() => void openReport(existingReportId)}
+            className="mt-2 font-semibold text-hidria-700 underline"
+            data-testid="lab-report-download"
+          >
+            Descargar informe
+          </button>
+        </div>
+      )}
+
       {canCapture && (
+        <>
+        <div className="mt-3 rounded border border-line bg-surface p-3" data-testid="lab-report">
+          <p className="text-xs font-semibold text-slate-700">Informe de laboratorio (R2, EF-08)</p>
+          <p className="mt-1 text-[11px] text-slate-500">
+            PDF/imagen firmado por el laboratorio. Se adjunta al dictamen; el archivo nunca pasa por la EF.
+          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <input
+              type="file"
+              accept="application/pdf,image/png,image/jpeg"
+              disabled={!online || reportBusy || busy}
+              onChange={(event) => void attachReport(event.target.files?.[0] ?? null)}
+              className="text-xs"
+              data-testid="lab-report-file"
+            />
+            {reportBusy && <span className="text-[11px] text-slate-500">Subiendo…</span>}
+            {report && (
+              <span className="text-[11px] text-emerald-700" data-testid="lab-report-ready">
+                Adjunto listo · {sanitizeText(report.filename)} · SHA-256 {report.sha256.slice(0, 12)}…
+              </span>
+            )}
+            {(report?.documentId || existingReportId) && (
+              <button
+                type="button"
+                onClick={() => void openReport(report?.documentId ?? existingReportId ?? '')}
+                className="text-[11px] font-semibold text-hidria-700 underline"
+                data-testid="lab-report-download"
+              >
+                Descargar informe
+              </button>
+            )}
+          </div>
+          {reportError && <p className="mt-1 text-[11px] text-semaforo-crit" role="alert">{reportError}</p>}
+        </div>
+
         <form className="mt-3" onSubmit={(event) => void submit(event)} data-testid="lab-form">
           <p className="text-[11px] text-slate-500">
             Debes capturar exactamente todos los parámetros solicitados; el dictamen global se deriva en
@@ -320,6 +406,7 @@ export function LaboratorySection({
             </p>
           )}
         </form>
+        </>
       )}
 
       {error && (

@@ -234,7 +234,7 @@ export function SampleDetailPage() {
                       {sanitizeText(transfer.person_name)} · {sanitizeText(transfer.person_role)}
                     </p>
                     <p className="mt-1 text-[11px] text-slate-500">
-                      Firmado {formatDateTime(transfer.ts)} · firma SHA-256 registrada
+                      Firmado {formatDateTime(transfer.ts)} · firma SHA-256 <code className="break-all font-mono text-[10px]" title={transfer.firma} data-testid={`custody-hash-${sequenceNumber}`}>{transfer.firma.slice(0, 16)}…</code>
                     </p>
                     {signedByMe && (
                       <span
@@ -350,7 +350,7 @@ export function SampleDetailPage() {
               <li key={transfer.secuencia} className="border-t border-line py-1">
                 <span className="font-mono">{transfer.secuencia}</span> · {ETAPA_LABEL[transfer.etapa]} ·{' '}
                 {sanitizeText(transfer.person_name)} ({sanitizeText(transfer.person_role)}, {sanitizeText(transfer.person_org)}) ·{' '}
-                {formatDateTime(transfer.ts)} · firma SHA-256 registrada
+                {formatDateTime(transfer.ts)} · firma SHA-256 <code className="break-all font-mono text-[10px]" title={transfer.firma} data-testid={`custody-history-hash-${transfer.secuencia}`}>{transfer.firma.slice(0, 16)}…</code>
                 {transfer.secuencia === 3 && transfer.temperatura_recepcion !== null && (
                   <span> · temp. {transfer.temperatura_recepcion} °C · integridad {transfer.integridad_recipiente ? 'sí' : 'no'}</span>
                 )}

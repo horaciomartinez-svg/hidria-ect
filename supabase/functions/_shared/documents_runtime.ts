@@ -23,6 +23,7 @@ import { type CorsConfig, parseAllowedOrigins } from "./cors.ts";
 import { ApiError } from "./errors.ts";
 import type {
   DiagnosticScope,
+  DocumentScope,
   DocumentsDeps,
   DocumentsHandlerConfig,
   RegisterDocumentArgs,
@@ -182,6 +183,36 @@ export function createSupabaseDocumentsDeps(
     };
   };
 
+  const fetchDocument = async (
+    documentId: string,
+  ): Promise<DocumentScope | null> => {
+    const query = `id=eq.${encodeURIComponent(documentId)}` +
+      `&select=id,diagnostic_id,organization_id,r2_key,mime,title&limit=1`;
+    const payload = await requestJson(
+      `${supabaseUrl}/rest/v1/documents?${query}`,
+      { method: "GET", headers },
+    );
+    if (!Array.isArray(payload) || payload.length === 0) return null;
+    const row = payload[0] as Record<string, unknown>;
+    if (
+      typeof row.id !== "string" ||
+      typeof row.diagnostic_id !== "string" ||
+      typeof row.organization_id !== "string" ||
+      typeof row.r2_key !== "string" ||
+      typeof row.mime !== "string"
+    ) {
+      return null;
+    }
+    return {
+      id: row.id,
+      diagnosticId: row.diagnostic_id,
+      organizationId: row.organization_id,
+      r2Key: row.r2_key,
+      mime: row.mime,
+      title: typeof row.title === "string" ? row.title : "",
+    };
+  };
+
   // SEC-PR8-01: perfil existente y del mismo tenant que el claim (`401` si no).
   const verifyProfile = async (context: AuthContext): Promise<boolean> => {
     const query = `user_id=eq.${encodeURIComponent(context.userId)}` +
@@ -212,7 +243,13 @@ export function createSupabaseDocumentsDeps(
     return payload as RegisterDocumentResult;
   };
 
-  return { resolveRole, fetchDiagnostic, verifyProfile, registerDocument };
+  return {
+    resolveRole,
+    fetchDiagnostic,
+    fetchDocument,
+    verifyProfile,
+    registerDocument,
+  };
 }
 
 /**

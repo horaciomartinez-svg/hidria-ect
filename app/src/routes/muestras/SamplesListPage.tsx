@@ -8,6 +8,7 @@ import { orgTopic } from '../../lib/realtime/types';
 import { createSample, listQualityParameters } from '../../features/samples/api';
 import { useSamplesList } from '../../features/samples/hooks';
 import {
+  ESTADOS,
   ESTADO_LABEL,
   PUNTOS,
   PUNTO_LABEL,
@@ -19,6 +20,7 @@ import {
   validateSampleInput,
   type Punto,
   type QualityParameter,
+  type SampleEstado,
   type SampleCreateInput,
   type TipoMuestra,
 } from '../../features/samples/types';
@@ -86,6 +88,8 @@ export function SamplesListPage() {
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [estadoFilter, setEstadoFilter] = useState<SampleEstado | ''>('');
+  const [puntoFilter, setPuntoFilter] = useState<Punto | ''>('');
 
   useEffect(() => {
     if (!online) return;
@@ -100,6 +104,22 @@ export function SamplesListPage() {
     () => data.filter((row) => canWrite(row.diagnosticRole)),
     [data],
   );
+
+  const filteredData = useMemo(
+    () =>
+      data
+        .map((row) => ({
+          ...row,
+          samples: row.samples.filter(
+            (sample) =>
+              (!estadoFilter || sample.estado === estadoFilter) &&
+              (!puntoFilter || sample.punto === puntoFilter),
+          ),
+        }))
+        .filter((row) => row.samples.length > 0 || (!estadoFilter && !puntoFilter)),
+    [data, estadoFilter, puntoFilter],
+  );
+  const filtersActive = estadoFilter !== '' || puntoFilter !== '';
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -395,7 +415,48 @@ export function SamplesListPage() {
         </div>
       ) : (
         <div className="mt-5 space-y-4">
-          {data.map((row) => (
+          <div className="mb-3 flex flex-wrap items-end gap-3 rounded-lg border border-line bg-panel p-3" data-testid="samples-filters">
+            <div>
+              <label htmlFor="filter-estado" className="block text-[11px] font-medium text-slate-700">Estado</label>
+              <select
+                id="filter-estado"
+                value={estadoFilter}
+                onChange={(event) => setEstadoFilter(event.target.value as SampleEstado | '')}
+                className="mt-1 rounded-md border border-line px-2 py-1 text-xs"
+                data-testid="filter-estado"
+              >
+                <option value="">Todos</option>
+                {ESTADOS.map((estado) => <option key={estado} value={estado}>{ESTADO_LABEL[estado]}</option>)}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="filter-punto" className="block text-[11px] font-medium text-slate-700">Punto de muestreo</label>
+              <select
+                id="filter-punto"
+                value={puntoFilter}
+                onChange={(event) => setPuntoFilter(event.target.value as Punto | '')}
+                className="mt-1 rounded-md border border-line px-2 py-1 text-xs"
+                data-testid="filter-punto"
+              >
+                <option value="">Todos</option>
+                {PUNTOS.map((punto) => <option key={punto} value={punto}>{PUNTO_LABEL[punto]}</option>)}
+              </select>
+            </div>
+            <button
+              type="button"
+              onClick={() => { setEstadoFilter(''); setPuntoFilter(''); }}
+              className="rounded-md border border-line px-2 py-1 text-xs font-semibold text-slate-600 disabled:opacity-40"
+              disabled={!filtersActive}
+              data-testid="filter-clear"
+            >
+              Limpiar filtros
+            </button>
+            <span className="text-[11px] text-slate-500" data-testid="filter-count">
+              {filteredData.reduce((total, row) => total + row.samples.length, 0)} muestra(s)
+            </span>
+          </div>
+
+          {filteredData.map((row) => (
             <section key={row.id} className="rounded-lg border border-line bg-panel p-4" data-testid="samples-diagnostic">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -423,7 +484,7 @@ export function SamplesListPage() {
                   </li>
                 ))}
                 {row.samples.length === 0 && (
-                  <li className="text-xs text-slate-500">Sin muestras registradas.</li>
+                  <li className="text-xs text-slate-500">Sin muestras con estos filtros.</li>
                 )}
               </ul>
             </section>

@@ -261,7 +261,7 @@ Cada EF, al completar una operación mutante, inserta en `audit_log` (`action`, 
 
 ## EF-08 — Subida de documentos a R2 (URL prefirmada + registro)
 
-`POST /functions/v1/documents/presign` — `POST /functions/v1/documents/register`
+`POST /functions/v1/documents/presign` — `POST /functions/v1/documents/register` — `POST /functions/v1/documents/download`
 
 > **Estado (ADR-012 / task-39 / task-86 / task-106):** `presign` y `register` implementados en Fase 1
 > (F1-05: RPC atómica `fn_register_document` + EF-08 `register`; `upload_status='registered'`).
@@ -278,6 +278,7 @@ Cada EF, al completar una operación mutante, inserta en `audit_log` (`action`, 
 | Pre (register) | JWT válido; roles **`coordinador`/`equipo`/`empresa`** (observador/invitado ⇒ 403); tenant/membresía fail-closed; **HEAD a R2 con credenciales de la EF** verifica existencia, `Content-Length` y `Content-Type`; fallo ⇒ `422 VALIDATION_FILE` sin rutas/credenciales; `Idempotency-Key` opcional. |
 | Tx (register, F1-05) | Una sola transacción (RPC `fn_register_document`, `service_role`): valida `document_id`/`r2_key` derivada/`sha256`/`size_bytes`/`mime`/`doc_type`/`exposure_level`; `INSERT documents` (`upload_status='registered'`, `uploaded_by`) + `audit_log(action='create')` + `api_idempotency`; replay mismo hash ⇒ 200 sin duplicar efectos; hash distinto ⇒ 409. |
 | Post | El cliente ejecuta el `PUT` a R2 con la URL de (1) y el `Content-Type` del `mime`; si el registro se vincula a checklist, el cliente invoca EF-03 (F1-06). |
+| Descarga (F2-02) | `{ "document_id": uuid }`; JWT + miembro `coordinador|equipo|empresa` + tenant fail-closed; responde `{ document_id, download_url, expira_en_seg:300, mime, titulo }`. Nunca devuelve `r2_key`, bucket ni credenciales. |
 | Respuesta (presign) | `{ upload_url, document_id, expira_en_seg: 300, metodo: "PUT" }`. `upload_url` es una URL S3 prefirmada de R2 (`PUT`) con vigencia **300 s** (máximo duro **300 s**, no configurable por el cliente; la descarga futura usará 900 s). La respuesta **no** incluye `r2_key`, bucket, credenciales ni rutas internas: solo la URL firmada, el `document_id` y el TTL; `register` deriva la clave server-side desde `document_id`. |
 | Respuesta (register, F1-05) | `{ document_id, sha256 }` |
 | Errores (presign) | `AUTH_INVALID` (401) · `FORBIDDEN_NOT_MEMBER` (403; incluye diagnóstico inexistente o de otro tenant, sin filtrar su existencia) · `FORBIDDEN_ROLE` (403) · `VALIDATION_PARAMETRO_REQUERIDO` (422) · `VALIDATION_FILE` (422; tamaño/mime/filename) · `VALIDATION_DOC_TYPE` (422) · `VALIDATION_EXPOSURE_LEVEL` (422) · `INTERNAL_ERROR` (500; configuración R2/JWT ausente, sin detalles) |

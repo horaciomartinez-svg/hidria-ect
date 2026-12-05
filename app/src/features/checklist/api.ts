@@ -335,6 +335,13 @@ export async function registerDocument(input: {
   );
 }
 
+/** EF-08 download: URL GET prefirmada temporal (R2 privado; el cliente no recibe credenciales). */
+export async function downloadDocument(
+  documentId: string,
+): Promise<{ document_id: string; download_url: string; expira_en_seg: number; mime: string; titulo: string }> {
+  return callFunction('ef-08-documents/download', { document_id: documentId });
+}
+
 /** SHA-256 hex del archivo en el navegador (el registro lo declara; la EF valida tamaño/HEAD). */
 export async function sha256OfFile(file: File): Promise<string> {
   const buffer = await file.arrayBuffer();
