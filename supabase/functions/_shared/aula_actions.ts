@@ -317,6 +317,7 @@ async function handleVerify(
   }
   const signatureValid = await deps.client.verifyBadge({
     jsonLd: badge.jsonLd,
+    sha256: badge.sha256,
   });
   return json(request, config, {
     verified: badge.revokedAt === null && signatureValid,
