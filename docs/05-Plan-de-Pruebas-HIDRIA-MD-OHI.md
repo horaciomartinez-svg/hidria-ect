@@ -365,3 +365,13 @@ Los IDs sin fila individual en la matriz R-01…R-31 se mapean en `qa/trazabilid
 | LAB-10 | Cliente authenticated intenta UPDATE `lab_results` | PostgREST | 42501 (append-only) |
 
 Los límites son de referencia MVP (`normative_limits.fuente`); validarlos contra el texto vigente y condiciones particulares antes del piloto (E4).
+
+## 12. F2-02 — M7 completo (muestreo/custodia/informe)
+
+| ID | Pre | Pasos | Esperado |
+|---|---|---|---|
+| M7-01 | Lista con muestras | Filtrar por estado y punto; limpiar | Solo filas coincidentes; contador 0/N; “Limpiar” restaura |
+| M7-02 | Detalle con transferencias | Revisar línea de tiempo | 3 etapas, firmante/rol/org/fecha, hash SHA-256 visible y completo en `title` |
+| M7-03 | Muestra 3/3 con PDF | Adjuntar informe (EF-08) y dictaminar | Presign→PUT R2→register; `informe_document_id` en EF-10; descarga GET prefirmada |
+| M7-04 | Sin conexión | Intentar firma/dictamen/adjunto | Bloqueado con aviso; sin cola durable para firmas |
+| M7-05 | Documento de otro tenant/no miembro | EF-08 download | 403 anti-enumeración; sin `r2_key` en respuesta |

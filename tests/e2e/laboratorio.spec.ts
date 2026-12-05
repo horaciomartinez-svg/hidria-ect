@@ -126,6 +126,7 @@ interface MockState {
   labResults: Array<Record<string, unknown>>;
   efError?: { status: number; body: unknown };
   efCalls: Array<Record<string, unknown>>;
+  reportCalls: Array<Record<string, unknown>>;
 }
 
 async function mockLab(page: Page, overrides: Partial<MockState> = {}): Promise<MockState> {
@@ -135,6 +136,7 @@ async function mockLab(page: Page, overrides: Partial<MockState> = {}): Promise<
     sample: sampleFixture(),
     labResults: [],
     efCalls: [],
+    reportCalls: [],
     ...overrides,
   };
   const transfers = Array.from({ length: state.transferCount }, (_, index) => transfer(index + 1));
@@ -168,6 +170,36 @@ async function mockLab(page: Page, overrides: Partial<MockState> = {}): Promise<
   await page.route('**/rest/v1/custody_transfers**', (route) => json(route, 200, transfers));
   await page.route('**/rest/v1/lab_results**', (route) => json(route, 200, state.labResults));
 
+  const REPORT_DOC = 'd1000000-0000-4000-8000-0000000000aa';
+  await page.route('**/functions/v1/ef-08-documents/presign', async (route) => {
+    state.reportCalls.push({ step: 'presign', body: JSON.parse(route.request().postData() ?? '{}') });
+    return json(route, 200, {
+      upload_url: 'https://r2.test/upload/lab-report',
+      document_id: REPORT_DOC,
+      expira_en_seg: 300,
+      metodo: 'PUT',
+    });
+  });
+  await page.route('https://r2.test/**', (route) =>
+    route.request().method() === 'PUT'
+      ? route.fulfill({ status: 200, body: '' })
+      : route.fulfill({ status: 200, body: '%PDF-1.4' }),
+  );
+  await page.route('**/functions/v1/ef-08-documents/register', async (route) => {
+    state.reportCalls.push({ step: 'register', body: JSON.parse(route.request().postData() ?? '{}') });
+    return json(route, 200, { document_id: REPORT_DOC, sha256: 'a'.repeat(64) });
+  });
+  await page.route('**/functions/v1/ef-08-documents/download', async (route) => {
+    state.reportCalls.push({ step: 'download', body: JSON.parse(route.request().postData() ?? '{}') });
+    return json(route, 200, {
+      document_id: REPORT_DOC,
+      download_url: 'https://r2.test/download/lab-report',
+      expira_en_seg: 300,
+      mime: 'application/pdf',
+      titulo: 'informe',
+    });
+  });
+
   await page.route('**/functions/v1/ef-10-dictamen/samples/**', async (route) => {
     const body = JSON.parse(route.request().postData() ?? '{}') as Record<string, unknown>;
     state.efCalls.push(body);
@@ -179,6 +211,7 @@ async function mockLab(page: Page, overrides: Partial<MockState> = {}): Promise<
       valor: String(row.valor),
       unidad: row.unidad,
       metodo: row.metodo ?? null,
+      informe_document_id: (body.informe_document_id as string | undefined) ?? null,
       dictamen: row.dictamen,
       created_by: CLAIMS_EQUIPO.sub,
       created_at: '2026-11-28T18:00:00Z',
@@ -354,4 +387,27 @@ test.describe('M7 — Laboratorio y dictamen', () => {
     await expect(page.getByTestId('lab-form')).toHaveCount(0);
     await page.context().setOffline(false);
   });
+
+  test('F2-02: adjunta informe R2 vía EF-08 y lo envía al dictamen', async ({ page }) => {
+    const state = await mockLab(page);
+    await seedSession(page, CLAIMS_EQUIPO);
+    await page.goto(`/muestras/${SAMPLE}`);
+
+    await page.getByTestId('lab-report-file').setInputFiles({
+      name: 'informe.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('%PDF-1.4 informe'),
+    });
+    await expect(page.getByTestId('lab-report-ready')).toBeVisible();
+    expect(state.reportCalls.map((call) => call.step)).toEqual(['presign', 'register']);
+    expect(state.reportCalls[0].body).toMatchObject({ doc_type: 'informe_laboratorio' });
+
+    await page.getByTestId('lab-valor-pH').fill('7.1');
+    await page.getByTestId('lab-valor-SST').fill('20');
+    await page.getByTestId('lab-submit').click();
+    await expect(page.getByTestId('lab-readonly')).toBeVisible();
+    expect(state.efCalls[0].informe_document_id).toBe('d1000000-0000-4000-8000-0000000000aa');
+    await expect(page.getByTestId('lab-report-download')).toBeVisible();
+  });
+
 });

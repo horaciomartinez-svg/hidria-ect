@@ -31,6 +31,7 @@ import {
   deterministicUuid,
   headObject,
   PRESIGN_TTL_SECONDS,
+  presignGetObject,
   presignPutObject,
   type R2Config,
   sha256Hex,
@@ -40,11 +41,12 @@ import {
 /** Endpoints del catálogo `_shared/auth.ts` que sirve esta función. */
 export const PRESIGN_ENDPOINT = "EF-08.presign";
 export const REGISTER_ENDPOINT = "EF-08.register";
+export const DOWNLOAD_ENDPOINT = "EF-08.download";
 
 /** Cuerpo máximo aceptado (los bytes del archivo van directo a R2, nunca por la EF). */
 const MAX_BODY_BYTES = 16 * 1024;
 
-export type DocumentsRoute = "presign" | "register";
+export type DocumentsRoute = "presign" | "register" | "download";
 
 /** Diagnóstico mínimo necesario para firmar (se consulta con `service_role`). */
 export interface DiagnosticScope {
@@ -53,16 +55,74 @@ export interface DiagnosticScope {
   readonly companyId: string | null;
 }
 
+/** Documento mínimo para presign GET (el r2_key nunca se devuelve al cliente). */
+export interface DocumentScope {
+  readonly id: string;
+  readonly diagnosticId: string;
+  readonly organizationId: string;
+  readonly r2Key: string;
+  readonly mime: string;
+  readonly title: string;
+  readonly uploadStatus: string;
+  readonly docType: string;
+  readonly exposureLevel: string;
+}
+
+/** SEC-PR120-03: allowlist de descarga por rol (empresa solo su informe de laboratorio). */
+const DOWNLOAD_DOC_TYPES_BY_ROLE: Record<string, readonly string[]> = {
+  coordinador: [
+    "layout",
+    "planos_hidrosanitarios",
+    "parametros_calidad",
+    "balance_basico",
+    "concesion",
+    "permiso_descarga",
+    "recibos",
+    "lab_previo",
+    "informe_laboratorio",
+    "reporte",
+    "plan_accion",
+    "bitacora_firmada",
+    "otro",
+  ],
+  equipo: [
+    "layout",
+    "planos_hidrosanitarios",
+    "parametros_calidad",
+    "balance_basico",
+    "concesion",
+    "permiso_descarga",
+    "recibos",
+    "lab_previo",
+    "informe_laboratorio",
+    "reporte",
+    "plan_accion",
+    "bitacora_firmada",
+    "otro",
+  ],
+  empresa: ["informe_laboratorio"],
+};
+const DOWNLOAD_EXPOSURES = new Set([
+  "publico",
+  "anonimizado",
+  "sintetico",
+  "restringido_nda",
+]);
+
 /** Dependencias inyectables (DB/RPC) para pruebas sin red ni Supabase. */
 export interface DocumentsDeps {
   readonly resolveRole: ResolveDiagnosticRole;
   readonly fetchDiagnostic: (
     diagnosticId: string,
   ) => Promise<DiagnosticScope | null>;
+  /** Documento registrado para descarga (r2_key solo server-side). */
+  readonly fetchDocument?: (
+    documentId: string,
+  ) => Promise<DocumentScope | null>;
   /** Reloj inyectable para pruebas deterministas de la URL. */
   readonly now?: () => Date;
   /** `verifyProfile` (SEC-PR8-01): perfil inexistente o tenant distinto ⇒ 401. */
-  readonly verifyProfile?: (context: AuthContext) => Promise<boolean>;
+  readonly verifyProfile: (context: AuthContext) => Promise<boolean>;
   /** HEAD de R2 inyectable en pruebas (por defecto, el real con SigV4). */
   readonly head?: typeof headObject;
   /** RPC atómica `fn_register_document` (task-86); la inyecta el runtime real. */
@@ -124,6 +184,7 @@ export function matchDocumentsRoute(
   ).pop();
   if (lastSegment === "presign") return "presign";
   if (lastSegment === "register") return "register";
+  if (lastSegment === "download") return "download";
   return null;
 }
 
@@ -490,6 +551,78 @@ async function handleRegister(
   });
 }
 
+async function handleDownload(
+  request: Request,
+  config: DocumentsHandlerConfig,
+  deps: DocumentsDeps,
+): Promise<Response> {
+  const context = await authenticate(request, config.auth);
+  const body = await readJsonObject(request);
+  const rawId = body.document_id;
+  if (typeof rawId !== "string" || !isUuid(rawId)) {
+    throw new ApiError(
+      "VALIDATION_PARAMETRO_REQUERIDO",
+      "document_id debe ser un UUID.",
+      { field: "document_id" },
+    );
+  }
+  if (!deps.fetchDocument) {
+    throw new ApiError("INTERNAL_ERROR", "Descarga no configurada.");
+  }
+  // SEC-PR120-02: perfil actual (no solo claims/membresía histórica).
+  if (!(await deps.verifyProfile(context))) {
+    throw new ApiError("AUTH_INVALID");
+  }
+  const document = await deps.fetchDocument(rawId);
+  if (document === null || document.organizationId !== context.organizationId) {
+    throw new ApiError("FORBIDDEN_NOT_MEMBER", undefined, {
+      document_id: rawId,
+    });
+  }
+  // SEC-PR120-01: solo documentos registrados (pendiente/cancelado no obtiene URL).
+  if (document.uploadStatus !== "registered") {
+    throw new ApiError("FORBIDDEN_NOT_MEMBER", undefined, {
+      document_id: rawId,
+    });
+  }
+  const role = await deps.resolveRole(context.userId, document.diagnosticId);
+  if (role === null || !["coordinador", "equipo", "empresa"].includes(role)) {
+    throw new ApiError("FORBIDDEN_NOT_MEMBER", undefined, {
+      document_id: rawId,
+    });
+  }
+  // SEC-PR120-02/B2: la key debe pertenecer a este tenant/diagnóstico/documento.
+  const expectedPrefix =
+    `org/${document.organizationId}/diag/${document.diagnosticId}/${document.id}.`;
+  if (!document.r2Key.startsWith(expectedPrefix)) {
+    throw new ApiError("FORBIDDEN_NOT_MEMBER", undefined, {
+      document_id: rawId,
+    });
+  }
+  // SEC-PR120-03: allowlist por rol/tipo/exposure.
+  const allowedTypes = DOWNLOAD_DOC_TYPES_BY_ROLE[role] ?? [];
+  if (
+    !allowedTypes.includes(document.docType) ||
+    !DOWNLOAD_EXPOSURES.has(document.exposureLevel)
+  ) {
+    throw new ApiError("FORBIDDEN_ROLE", undefined, {
+      document_id: rawId,
+    });
+  }
+  const downloadUrl = await presignGetObject(
+    config.r2,
+    document.r2Key,
+    PRESIGN_TTL_SECONDS,
+  );
+  return jsonResponse(request, config, {
+    document_id: document.id,
+    download_url: downloadUrl,
+    expira_en_seg: PRESIGN_TTL_SECONDS,
+    mime: document.mime,
+    titulo: document.title,
+  });
+}
+
 /**
  * Handler de EF-08: `presign` (URL PUT prefirmada) y `register` (metadatos tras la subida).
  */
@@ -513,6 +646,9 @@ export function createDocumentsHandler(
       }
       if (route === "register") {
         return await handleRegister(request, config, deps);
+      }
+      if (route === "download") {
+        return await handleDownload(request, config, deps);
       }
       return await handlePresign(request, config, deps);
     } catch (error) {

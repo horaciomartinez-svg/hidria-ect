@@ -287,12 +287,16 @@ export async function presignDocument(input: UploadDocumentInput): Promise<Presi
   });
 }
 
-export async function putToPresignedUrl(uploadUrl: string, file: File): Promise<void> {
+export async function putToPresignedUrl(
+  uploadUrl: string,
+  file: File,
+  contentType: string = file.type,
+): Promise<void> {
   let response: Response;
   try {
     response = await fetch(uploadUrl, {
       method: 'PUT',
-      headers: { 'content-type': file.type },
+      headers: { 'content-type': contentType },
       body: file,
     });
   } catch {
@@ -333,6 +337,13 @@ export async function registerDocument(input: {
       sha256: input.sha256,
     },
   );
+}
+
+/** EF-08 download: URL GET prefirmada temporal (R2 privado; el cliente no recibe credenciales). */
+export async function downloadDocument(
+  documentId: string,
+): Promise<{ document_id: string; download_url: string; expira_en_seg: number; mime: string; titulo: string }> {
+  return callFunction('ef-08-documents/download', { document_id: documentId });
 }
 
 /** SHA-256 hex del archivo en el navegador (el registro lo declara; la EF valida tamaño/HEAD). */

@@ -235,6 +235,23 @@ test.describe('M7 — Muestras y custodia', () => {
     expect(state.createCalls[0]).not.toHaveProperty('colecta_ts');
   });
 
+  test('filtros por estado y punto de muestreo (F2-02)', async ({ page }) => {
+    await mockSamples(page);
+    await seedSession(page, CLAIMS_EQUIPO);
+    await page.goto('/muestras');
+
+    await expect(page.getByTestId('samples-filters')).toBeVisible();
+    await expect(page.getByTestId('sample-row')).toHaveCount(1);
+    await page.getByTestId('filter-estado').selectOption('descartada');
+    await expect(page.getByTestId('sample-row')).toHaveCount(0);
+    await expect(page.getByTestId('filter-count')).toHaveText('0 muestra(s)');
+    await page.getByTestId('filter-clear').click();
+    await expect(page.getByTestId('sample-row')).toHaveCount(1);
+    await page.getByTestId('filter-punto').selectOption('corriente_interna');
+    await expect(page.getByTestId('sample-row')).toHaveCount(0);
+    await expect(page.getByTestId('filter-clear')).toBeEnabled();
+  });
+
   test('detalle: progreso, transferencia 1 y bloqueo de la 2/3', async ({ page }) => {
     const state = await mockSamples(page);
     await seedSession(page, CLAIMS_EQUIPO);
@@ -265,6 +282,7 @@ test.describe('M7 — Muestras y custodia', () => {
     await expect(page.getByTestId('custody-progress')).toHaveText('1/3 transferencias');
     await expect(page.getByTestId('custody-step-2')).toContainText('Pendiente');
     await expect(page.getByTestId('custody-step-2')).toHaveAttribute('aria-current', 'step');
+    await expect(page.getByTestId('custody-hash-1')).toContainText('aaaaaaaaaaaaaaaa');
     await expect(page.getByTestId('custody-signed-current')).toBeVisible();
     await expect(page.getByTestId('custody-already-signed')).toBeVisible();
     await expect(page.getByTestId('custody-form')).toHaveCount(0);

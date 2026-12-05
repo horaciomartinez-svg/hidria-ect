@@ -65,6 +65,7 @@ function deps(
           : null,
       ),
     now: () => new Date("2026-11-12T20:00:00.000Z"),
+    verifyProfile: () => Promise.resolve(true),
     ...overrides,
   };
 }
@@ -451,4 +452,77 @@ Deno.test("presign B1: extensión canónica por MIME (.jpeg ⇒ .jpg en la clave
   const path = new URL(body.upload_url).pathname;
   assert(path.endsWith(".jpg"), `clave canónica .jpg, recibido ${path}`);
   assert(!path.endsWith(".jpeg"));
+});
+Deno.test("download F2-02: URL GET prefirmada temporal sin r2_key; tenant/rol fail-closed", async () => {
+  const document = {
+    id: "d1000000-0000-4000-8000-0000000000aa",
+    diagnosticId: DIAG_ID,
+    organizationId: ORG_ID,
+    r2Key:
+      "org/00000000-0000-4000-8000-000000000001/diag/c1000000-0000-4000-8000-000000000001/d1000000-0000-4000-8000-0000000000aa.pdf",
+    mime: "application/pdf",
+    title: "Informe",
+    uploadStatus: "registered",
+    docType: "informe_laboratorio",
+    exposureLevel: "restringido_nda",
+  };
+  const handler = createDocumentsHandler(
+    CONFIG,
+    deps({ fetchDocument: () => Promise.resolve(document) }),
+  );
+  const response = await handler(
+    await request(
+      { document_id: document.id },
+      { path: "/download" },
+    ),
+  );
+  assertEquals(response.status, 200);
+  const body = await bodyOf(response);
+  assertEquals(body.document_id, document.id);
+  assertEquals(body.expira_en_seg, 300);
+  assertEquals(body.mime, "application/pdf");
+  assert(typeof body.download_url === "string");
+  assertMatch(body.download_url as string, /X-Amz-Signature=/);
+  assertNotIncludes(JSON.stringify(body), "r2_key");
+
+  const nonMember = createDocumentsHandler(
+    CONFIG,
+    deps({
+      fetchDocument: () =>
+        Promise.resolve({ ...document, organizationId: OTHER_ORG_ID }),
+    }),
+  );
+  await expectError(
+    nonMember(
+      await request({ document_id: document.id }, { path: "/download" }),
+    ),
+    403,
+    "FORBIDDEN_NOT_MEMBER",
+  );
+});
+Deno.test("download F2-02: allowlist por rol deniega doc_type fuera de alcance", async () => {
+  const document = {
+    id: "d1000000-0000-4000-8000-0000000000aa",
+    diagnosticId: DIAG_ID,
+    organizationId: ORG_ID,
+    r2Key:
+      "org/00000000-0000-4000-8000-000000000001/diag/c1000000-0000-4000-8000-000000000001/d1000000-0000-4000-8000-0000000000aa.pdf",
+    mime: "application/pdf",
+    title: "Layout",
+    uploadStatus: "registered",
+    docType: "layout",
+    exposureLevel: "restringido_nda",
+  };
+  const handler = createDocumentsHandler(
+    CONFIG,
+    deps({
+      fetchDocument: () => Promise.resolve(document),
+      resolveRole: () => Promise.resolve("empresa"),
+    }),
+  );
+  await expectError(
+    handler(await request({ document_id: document.id }, { path: "/download" })),
+    403,
+    "FORBIDDEN_ROLE",
+  );
 });

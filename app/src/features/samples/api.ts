@@ -102,7 +102,7 @@ const SAMPLE_COLUMNS =
 const TRANSFER_COLUMNS =
   'sample_id, secuencia, etapa, person_name, person_role, person_org, ts, firma, temperatura_recepcion, integridad_recipiente, observaciones, recorded_by';
 const LAB_COLUMNS =
-  'sample_id, param_code, valor, unidad, metodo, dictamen, dictamen_estado, limite_aplicable, norma_ref, created_by, created_at';
+  'sample_id, param_code, valor, unidad, metodo, informe_document_id, dictamen, dictamen_estado, limite_aplicable, norma_ref, created_by, created_at';
 
 interface RawDiagnostic {
   id: string;
@@ -384,6 +384,7 @@ export interface LabDictamenResponse {
 export async function emitLabDictamen(
   sampleId: string,
   resultados: LabResultInput[],
+  informeDocumentId?: string | null,
 ): Promise<LabDictamenResponse> {
   const token = await accessToken();
   let response: Response;
@@ -399,6 +400,7 @@ export async function emitLabDictamen(
           'idempotency-key': globalThis.crypto?.randomUUID?.() ?? '',
         },
         body: JSON.stringify({
+          ...(informeDocumentId ? { informe_document_id: informeDocumentId } : {}),
           resultados: resultados.map((row) => ({
             param_code: row.param_code,
             valor: Number(row.valor),

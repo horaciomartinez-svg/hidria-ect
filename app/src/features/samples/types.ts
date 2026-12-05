@@ -65,6 +65,7 @@ export interface LabResult {
   valor: string;
   unidad: string;
   metodo: string | null;
+  informe_document_id: string | null;
   dictamen: boolean | null;
   dictamen_estado: 'cumple' | 'fuera_de_norma' | 'no_aplica' | null;
   limite_aplicable: string | number | null;
