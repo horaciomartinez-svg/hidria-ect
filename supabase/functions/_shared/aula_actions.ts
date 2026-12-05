@@ -261,12 +261,30 @@ async function handleSubmit(
   return json(request, config, (result.data ?? {}) as Record<string, unknown>);
 }
 
+const VERIFY_WINDOW_MS = 60_000;
+const VERIFY_MAX_PER_WINDOW = 30;
+const verifyHits = new Map<string, { count: number; resetAt: number }>();
+
+function enforceVerifyRateLimit(request: Request): void {
+  const key = request.headers.get("cf-connecting-ip") ??
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+  const now = Date.now();
+  const current = verifyHits.get(key);
+  if (current === undefined || current.resetAt <= now) {
+    verifyHits.set(key, { count: 1, resetAt: now + VERIFY_WINDOW_MS });
+    return;
+  }
+  if (current.count >= VERIFY_MAX_PER_WINDOW) throw new ApiError("RATE_LIMIT");
+  current.count += 1;
+}
+
 async function handleVerify(
   request: Request,
   config: AulaConfig,
   deps: AulaDeps,
   folio: string,
 ): Promise<Response> {
+  enforceVerifyRateLimit(request);
   if (folio.length < 6 || folio.length > 120) {
     throw new ApiError("VALIDATION_PARAMETRO_REQUERIDO", "Folio inválido.", {
       field: "folio",

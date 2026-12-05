@@ -157,7 +157,11 @@ export function createSupabaseAulaClient(
         {
           method: "POST",
           headers,
-          body: JSON.stringify(args),
+          body: JSON.stringify({
+            ...args,
+            p_badge_key: badgeKey,
+            p_badge_kid: badgeKid,
+          }),
         },
       );
       if (typeof payload !== "object" || payload === null) {
@@ -171,13 +175,37 @@ export function createSupabaseAulaClient(
     verifyBadge: async (badge: { jsonLd: Record<string, unknown> }) => {
       const proof = badge.jsonLd.proof;
       if (typeof proof !== "object" || proof === null) return false;
-      const record = proof as Record<string, unknown>;
-      const proofValue = record.proofValue;
+      const proofRecord = proof as Record<string, unknown>;
+      const proofValue = proofRecord.proofValue;
       if (typeof proofValue !== "string") return false;
-      const withoutProofValue = { ...record };
-      delete withoutProofValue.proofValue;
-      const canonical = { ...badge.jsonLd, proof: withoutProofValue };
-      const expected = await hmacSha256Hex(badgeKey, JSON.stringify(canonical));
+      const subject = badge.jsonLd.credentialSubject as
+        | Record<string, unknown>
+        | undefined;
+      const achievement = subject?.achievement as
+        | Record<string, unknown>
+        | undefined;
+      const evidence = Array.isArray(badge.jsonLd.evidence)
+        ? badge.jsonLd.evidence[0] as Record<string, unknown> | undefined
+        : undefined;
+      const credentialId = badge.jsonLd.id;
+      const folio = typeof credentialId === "string"
+        ? credentialId.replace(/^urn:hidria:credential:/, "")
+        : "";
+      const validFrom = badge.jsonLd.validFrom;
+      if (
+        !subject || typeof subject.id !== "string" ||
+        !achievement || typeof achievement.id !== "string" ||
+        !evidence || typeof evidence.id !== "string" ||
+        typeof validFrom !== "string"
+      ) return false;
+      const canonical = [
+        folio,
+        subject.id,
+        achievement.id,
+        evidence.id,
+        validFrom,
+      ].join("|");
+      const expected = await hmacSha256Hex(badgeKey, canonical);
       if (expected.length !== proofValue.length) return false;
       let diff = 0;
       for (let i = 0; i < expected.length; i += 1) {

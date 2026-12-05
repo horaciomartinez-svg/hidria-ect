@@ -79,12 +79,17 @@ declare
   v_folio text;
   v_json jsonb;
   v_hash text;
+  v_canonical text;
   v_resp jsonb;
   v_audit text;
 begin
   if p_user_id is null or p_session_id is null or p_answers is null
      or jsonb_typeof(p_answers) <> 'array' then
     return jsonb_build_object('ok', false, 'code', 'VALIDATION_ANSWERS', 'message', 'Respuestas incompletas.');
+  end if;
+
+  if p_badge_key is null or length(p_badge_key) < 32 then
+    return jsonb_build_object('ok', false, 'code', 'INTERNAL_ERROR', 'message', 'Firma de insignia no configurada.');
   end if;
 
   if v_key is not null then
@@ -172,11 +177,15 @@ begin
       'evidence', jsonb_build_array(jsonb_build_object('id', 'urn:hidria:evidence:' || encode(digest('evidence:' || v_attempt_id::text, 'sha256'), 'hex'), 'type', jsonb_build_array('Evidence'), 'name', 'Intento de examen')),
       'proof', jsonb_build_object('type', 'DataIntegrityProof', 'cryptosuite', 'sha256', 'created', now(), 'proofPurpose', 'assertionMethod', 'verificationMethod', 'https://hidria-staging.pages.dev/issuer#hmac-sha256-' || p_badge_kid)
     );
-    if p_badge_key is null or length(p_badge_key) < 32 then
-      return jsonb_build_object('ok', false, 'code', 'INTERNAL_ERROR', 'message', 'Firma de insignia no configurada.');
-    end if;
+    -- Canonicalización explícita compartida con EF (sin JSON.stringify/jsonb::text):
+    -- folio|subject|achievement|evidence|validFrom.
+    v_canonical := v_folio || '|' ||
+      (v_json->'credentialSubject'->>'id') || '|' ||
+      (v_json->'credentialSubject'->'achievement'->>'id') || '|' ||
+      (v_json->'evidence'->0->>'id') || '|' ||
+      (v_json->>'validFrom');
     v_json := v_json || jsonb_build_object('proof', (v_json->'proof') || jsonb_build_object(
-      'proofValue', encode(hmac(v_json::text, p_badge_key, 'sha256'), 'hex'),
+      'proofValue', encode(hmac(v_canonical, p_badge_key, 'sha256'), 'hex'),
       'cryptosuite', 'hmac-sha256'
     ));
     -- SEC-PR121-03: sha256 cubre el JSON-LD final (incluye proofValue).
