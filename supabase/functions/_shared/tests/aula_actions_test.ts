@@ -153,7 +153,12 @@ Deno.test("EF-11 submit: califica server-side y devuelve badge OB3", async () =>
         score: 90,
         passed: true,
         retroalimentacion: [{ question_id: 1, acerto: true }],
-        badge: { folio: "HIDRIA-MDOHI-2026-000007", sha256: "a".repeat(64) },
+        badge: {
+          id: "b1000000-0000-4000-8000-000000000001",
+          folio: "HIDRIA-MDOHI-2026-000007",
+          json_ld: { id: "urn:hidria:credential:HIDRIA-MDOHI-2026-000007" },
+          sha256: "",
+        },
       },
     },
   });
@@ -167,6 +172,16 @@ Deno.test("EF-11 submit: califica server-side y devuelve badge OB3", async () =>
   assertEquals(response.status, 200);
   assertEquals(payload.score, 90);
   assertEquals(payload.passed, true);
+  const badge = payload.badge as Record<string, unknown>;
+  assertEquals(typeof badge.sha256, "string");
+  assertEquals((badge.sha256 as string).length, 64);
+  assertEquals(
+    ((badge.json_ld as Record<string, unknown>).proof as Record<
+      string,
+      unknown
+    >).type,
+    "DataIntegrityProof",
+  );
   assertEquals(recorded.rpc.length, 1);
   assertEquals(recorded.rpc[0].p_session_id, SESSION_ID);
   assertEquals(

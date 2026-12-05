@@ -72,7 +72,7 @@ export function createSupabaseAulaClient(
   const badgePublicKey = requireEnv(env, "BADGE_SIGNING_PUBLIC_KEY");
   const badgeKid = env.BADGE_SIGNING_KID?.trim() || "k1";
   const badgeIssuer = env.BADGE_ISSUER?.trim() ||
-    "https://hidria-staging.pages.dev/issuer";
+    "https://hidria-staging.pages.dev";
   const headers = {
     apikey: serviceKey,
     authorization: `Bearer ${serviceKey}`,

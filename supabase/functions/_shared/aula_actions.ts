@@ -297,6 +297,7 @@ async function handleSubmit(
         signed.sha256,
         deps.kid ?? "k1",
       );
+      data.badge = { ...badge, json_ld: signed.jsonLd, sha256: signed.sha256 };
     } catch (failure) {
       await deps.client.deleteUnsignedBadge(badge.id, context.userId).catch(
         () => undefined,
