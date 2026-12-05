@@ -59,7 +59,7 @@
 |---|---|---|---|
 | F2-01 | EF-10 — dictamen automático NOM y cierre de custodia | dev-edge-functions + arquitecto-bd | F2 | **hecha** (`0324acd`, BD=51) |
 | F2-02 | M7 completo — muestreo y cadena de custodia (UI completa) | dev-frontend-pwa | F2 |
-| F2-03 | EF-11 + M12 — Aula MD-OHI, examen server-side e insignia OB3 | dev-edge-functions + dev-frontend-pwa | F2 |
+| F2-03 | EF-11 + M12 — Aula MD-OHI, examen server-side e insignia OB3 | dev-edge-functions + dev-frontend-pwa | F2 | **hecha** (`0b01646`, BD=52) |
 | F2-04 | EF-12 — reprogramación de hitos y semáforo de atraso | dev-edge-functions + dev-frontend-pwa | F2 |
 | F2-05 | M9 completo — reportes y Plan de Acción (Gantt) | dev-edge-functions + dev-frontend-pwa | F2 |
 | F2-06 | M5 — IIH y EF-09 (`kind='iih'`, XLS-01/02) — movida desde F1-08 | dev-edge-functions + dev-frontend-pwa | F2 |
