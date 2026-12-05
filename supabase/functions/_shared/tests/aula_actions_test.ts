@@ -70,6 +70,9 @@ function makeFake(options: {
         sha256: "a".repeat(64),
       }),
     saveBadge: () => Promise.resolve(),
+    deleteUnsignedBadge: () => Promise.resolve(),
+    issuerJwks: () =>
+      Promise.resolve({ keys: [{ kid: "k1", kty: "EC", crv: "P-256" }] }),
     fetchBadgeByFolio: (folio) =>
       Promise.resolve(
         options.badge === false ? null : {

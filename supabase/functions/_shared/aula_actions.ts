@@ -57,6 +57,11 @@ export interface AulaClient {
     sha256: string,
     kid: string,
   ) => Promise<void>;
+  readonly deleteUnsignedBadge: (
+    badgeId: string,
+    userId: string,
+  ) => Promise<void>;
+  readonly issuerJwks: () => Promise<Record<string, unknown>>;
   readonly fetchBadgeByFolio: (folio: string) => Promise<
     {
       id: string;
@@ -84,6 +89,7 @@ export interface AulaDeps {
 
 type Route =
   | { kind: "start" }
+  | { kind: "jwks" }
   | { kind: "submit" }
   | { kind: "verify"; folio: string };
 
@@ -362,7 +368,12 @@ export function createAulaHandler(
       if (route.kind === "submit") {
         return await handleSubmit(request, config, deps);
       }
-      return await handleVerify(request, config, deps, route.folio);
+      if (route.kind === "verify") {
+        return await handleVerify(request, config, deps, route.folio);
+      }
+      return json(request, config, {
+        error: { code: "NOT_FOUND", message: "Ruta no disponible." },
+      }, 404);
     } catch (error) {
       return errorResponse(error, {
         headers: buildCorsHeaders(request, config.cors),

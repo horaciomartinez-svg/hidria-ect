@@ -80,6 +80,7 @@ declare
   v_json jsonb;
   v_hash text;
   v_canonical text;
+  v_existing_badge jsonb;
   v_resp jsonb;
   v_audit text;
 begin
@@ -107,7 +108,18 @@ begin
     return jsonb_build_object('ok', false, 'code', 'FORBIDDEN_NOT_MEMBER', 'message', 'Intento inexistente o de otro usuario.');
   end if;
   if v_session.submitted_at is not null then
-    return jsonb_build_object('ok', false, 'code', 'CONFLICT_STATE', 'message', 'El intento ya fue enviado.');
+    -- Recuperación de firma: si el intento ya se envió, devolver el badge existente
+    -- (posiblemente unsigned) para que EF-11 complete la firma ES256.
+    select jsonb_build_object('id', b.id, 'folio', b.folio, 'json_ld', b.json_ld, 'sha256', b.sha256)
+      into v_existing_badge
+      from public.open_badges b where b.attempt_id = v_session.attempt_id limit 1;
+    return jsonb_build_object('ok', true, 'replayed', true, 'data', jsonb_build_object(
+      'attempt_id', v_session.attempt_id,
+      'score', v_session.score,
+      'passed', v_session.passed,
+      'retroalimentacion', '[]'::jsonb,
+      'badge', v_existing_badge
+    ));
   end if;
   if v_session.expires_at < now() then
     return jsonb_build_object('ok', false, 'code', 'CONFLICT_STATE', 'message', 'El tiempo del examen expiró.');
@@ -226,3 +238,20 @@ end; $$;
 
 revoke all on function public.fn_set_badge_signature(uuid,uuid,jsonb,text,text) from public, anon, authenticated;
 grant execute on function public.fn_set_badge_signature(uuid,uuid,jsonb,text,text) to service_role;
+
+-- B2: compensación si la firma ES256 no se puede persistir (no dejar badge emitido).
+create or replace function public.fn_delete_unsigned_badge(
+  p_badge_id uuid,
+  p_user_id uuid
+) returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
+begin
+  delete from public.open_badges
+   where id = p_badge_id and user_id = p_user_id and signed_at is null;
+  if not found then
+    return jsonb_build_object('ok', false, 'code', 'CONFLICT_STATE', 'message', 'Insignia ya firmada o inexistente.');
+  end if;
+  return jsonb_build_object('ok', true);
+end; $$;
+
+revoke all on function public.fn_delete_unsigned_badge(uuid,uuid) from public, anon, authenticated;
+grant execute on function public.fn_delete_unsigned_badge(uuid,uuid) to service_role;

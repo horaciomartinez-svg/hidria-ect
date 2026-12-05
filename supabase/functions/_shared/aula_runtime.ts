@@ -257,7 +257,7 @@ export function createSupabaseAulaClient(
           cryptosuite: "ecdsa-jcs-2019",
           created: new Date().toISOString(),
           proofPurpose: "assertionMethod",
-          verificationMethod: `${badgeIssuer}#${badgeKid}`,
+          verificationMethod: `${badgeIssuer}/jwks#${badgeKid}`,
           proofValue: bytesToBase64Url(signature),
         },
       };
@@ -298,6 +298,34 @@ export function createSupabaseAulaClient(
           "No se pudo persistir la firma de la insignia.",
         );
       }
+    },
+    deleteUnsignedBadge: async (badgeId: string, userId: string) => {
+      const payload = await requestJson(
+        `${supabaseUrl}/rest/v1/rpc/fn_delete_unsigned_badge`,
+        {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ p_badge_id: badgeId, p_user_id: userId }),
+        },
+      );
+      const result = payload as Record<string, unknown>;
+      if (result.ok !== true) {
+        throw new ApiError(
+          "INTERNAL_ERROR",
+          "No se pudo compensar la insignia.",
+        );
+      }
+    },
+    issuerJwks: async () => {
+      const key = await crypto.subtle.importKey(
+        "spki",
+        base64ToBytes(badgePublicKey) as unknown as BufferSource,
+        { name: "ECDSA", namedCurve: "P-256" },
+        true,
+        ["verify"],
+      );
+      const jwk = await crypto.subtle.exportKey("jwk", key);
+      return { keys: [{ ...jwk, kid: badgeKid, use: "sig", alg: "ES256" }] };
     },
     fetchBadgeByFolio: async (folio) => {
       const query = `folio=eq.${encodeURIComponent(folio)}` +
