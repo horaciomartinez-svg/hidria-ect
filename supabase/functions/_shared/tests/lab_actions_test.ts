@@ -207,7 +207,9 @@ Deno.test("EF-10 F2-01: omite dictamen y el cálculo queda en la RPC", async () 
   );
   assertEquals(response.status, 200);
   assertEquals(payload.dictamen_manual, "cumple");
-  const rows = recorded.rpcCalls[0].args.p_resultados as Array<Record<string, unknown>>;
+  const rows = recorded.rpcCalls[0].args.p_resultados as Array<
+    Record<string, unknown>
+  >;
   assertEquals(rows[0].dictamen, undefined);
   assertEquals(rows[1].dictamen, undefined);
 });
