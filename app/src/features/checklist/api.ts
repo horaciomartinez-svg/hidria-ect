@@ -287,12 +287,16 @@ export async function presignDocument(input: UploadDocumentInput): Promise<Presi
   });
 }
 
-export async function putToPresignedUrl(uploadUrl: string, file: File): Promise<void> {
+export async function putToPresignedUrl(
+  uploadUrl: string,
+  file: File,
+  contentType: string = file.type,
+): Promise<void> {
   let response: Response;
   try {
     response = await fetch(uploadUrl, {
       method: 'PUT',
-      headers: { 'content-type': file.type },
+      headers: { 'content-type': contentType },
       body: file,
     });
   } catch {

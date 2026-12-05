@@ -63,7 +63,51 @@ export interface DocumentScope {
   readonly r2Key: string;
   readonly mime: string;
   readonly title: string;
+  readonly uploadStatus: string;
+  readonly docType: string;
+  readonly exposureLevel: string;
 }
+
+/** SEC-PR120-03: allowlist de descarga por rol (empresa solo su informe de laboratorio). */
+const DOWNLOAD_DOC_TYPES_BY_ROLE: Record<string, readonly string[]> = {
+  coordinador: [
+    "layout",
+    "planos_hidrosanitarios",
+    "parametros_calidad",
+    "balance_basico",
+    "concesion",
+    "permiso_descarga",
+    "recibos",
+    "lab_previo",
+    "informe_laboratorio",
+    "reporte",
+    "plan_accion",
+    "bitacora_firmada",
+    "otro",
+  ],
+  equipo: [
+    "layout",
+    "planos_hidrosanitarios",
+    "parametros_calidad",
+    "balance_basico",
+    "concesion",
+    "permiso_descarga",
+    "recibos",
+    "lab_previo",
+    "informe_laboratorio",
+    "reporte",
+    "plan_accion",
+    "bitacora_firmada",
+    "otro",
+  ],
+  empresa: ["informe_laboratorio"],
+};
+const DOWNLOAD_EXPOSURES = new Set([
+  "publico",
+  "anonimizado",
+  "sintetico",
+  "restringido_nda",
+]);
 
 /** Dependencias inyectables (DB/RPC) para pruebas sin red ni Supabase. */
 export interface DocumentsDeps {
@@ -525,8 +569,18 @@ async function handleDownload(
   if (!deps.fetchDocument) {
     throw new ApiError("INTERNAL_ERROR", "Descarga no configurada.");
   }
+  // SEC-PR120-02: perfil actual (no solo claims/membresía histórica).
+  if (deps.verifyProfile && !(await deps.verifyProfile(context))) {
+    throw new ApiError("AUTH_INVALID");
+  }
   const document = await deps.fetchDocument(rawId);
   if (document === null || document.organizationId !== context.organizationId) {
+    throw new ApiError("FORBIDDEN_NOT_MEMBER", undefined, {
+      document_id: rawId,
+    });
+  }
+  // SEC-PR120-01: solo documentos registrados (pendiente/cancelado no obtiene URL).
+  if (document.uploadStatus !== "registered") {
     throw new ApiError("FORBIDDEN_NOT_MEMBER", undefined, {
       document_id: rawId,
     });
@@ -534,6 +588,24 @@ async function handleDownload(
   const role = await deps.resolveRole(context.userId, document.diagnosticId);
   if (role === null || !["coordinador", "equipo", "empresa"].includes(role)) {
     throw new ApiError("FORBIDDEN_NOT_MEMBER", undefined, {
+      document_id: rawId,
+    });
+  }
+  // SEC-PR120-02/B2: la key debe pertenecer a este tenant/diagnóstico/documento.
+  const expectedPrefix =
+    `org/${document.organizationId}/diag/${document.diagnosticId}/${document.id}.`;
+  if (!document.r2Key.startsWith(expectedPrefix)) {
+    throw new ApiError("FORBIDDEN_NOT_MEMBER", undefined, {
+      document_id: rawId,
+    });
+  }
+  // SEC-PR120-03: allowlist por rol/tipo/exposure.
+  const allowedTypes = DOWNLOAD_DOC_TYPES_BY_ROLE[role] ?? [];
+  if (
+    !allowedTypes.includes(document.docType) ||
+    !DOWNLOAD_EXPOSURES.has(document.exposureLevel)
+  ) {
+    throw new ApiError("FORBIDDEN_ROLE", undefined, {
       document_id: rawId,
     });
   }

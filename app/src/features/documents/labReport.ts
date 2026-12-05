@@ -38,7 +38,7 @@ export async function uploadLabReport(params: {
     sizeBytes: file.size,
     exposureLevel: 'restringido_nda',
   });
-  await putToPresignedUrl(presign.upload_url, file);
+  await putToPresignedUrl(presign.upload_url, file, mime);
   const registered = await registerDocument({
     diagnosticId,
     documentId: presign.document_id,

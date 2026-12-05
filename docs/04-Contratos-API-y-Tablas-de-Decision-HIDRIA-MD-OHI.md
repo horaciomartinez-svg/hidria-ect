@@ -310,9 +310,11 @@ Cada EF, al completar una operación mutante, inserta en `audit_log` (`action`, 
 }
 ```
 
-> El cliente **jamás** recibe credenciales de R2 ni URLs de descarga permanentes: la descarga
-> pedirá `GET /documents/{id}/download` (Edge Function fuera del MVP) que emite URL prefirmada
-> de lectura de 15 min (900 s) tras verificar RLS.
+> El cliente **jamás** recibe credenciales de R2 ni URLs de descarga permanentes. F2-02 implementa
+> `POST /documents/download` (`{document_id}`) que emite una URL GET prefirmada de **300 s** solo si
+> `upload_status='registered'`, el `r2_key` pertenece a `org/{org}/diag/{diag}/{document_id}.ext`,
+> el perfil/tenant/membresía están vigentes y el `doc_type`/`exposure_level` están en la allowlist
+> por rol (empresa: solo `informe_laboratorio`).
 
 ## EF-09 — Importación XLSX (BHE e IIH)
 

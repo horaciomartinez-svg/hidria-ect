@@ -187,7 +187,7 @@ export function createSupabaseDocumentsDeps(
     documentId: string,
   ): Promise<DocumentScope | null> => {
     const query = `id=eq.${encodeURIComponent(documentId)}` +
-      `&select=id,diagnostic_id,organization_id,r2_key,mime,title&limit=1`;
+      `&select=id,diagnostic_id,organization_id,r2_key,mime,title,upload_status,doc_type,exposure_level&limit=1`;
     const payload = await requestJson(
       `${supabaseUrl}/rest/v1/documents?${query}`,
       { method: "GET", headers },
@@ -210,6 +210,13 @@ export function createSupabaseDocumentsDeps(
       r2Key: row.r2_key,
       mime: row.mime,
       title: typeof row.title === "string" ? row.title : "",
+      uploadStatus: typeof row.upload_status === "string"
+        ? row.upload_status
+        : "",
+      docType: typeof row.doc_type === "string" ? row.doc_type : "",
+      exposureLevel: typeof row.exposure_level === "string"
+        ? row.exposure_level
+        : "",
     };
   };
 

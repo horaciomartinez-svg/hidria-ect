@@ -457,9 +457,13 @@ Deno.test("download F2-02: URL GET prefirmada temporal sin r2_key; tenant/rol fa
     id: "d1000000-0000-4000-8000-0000000000aa",
     diagnosticId: DIAG_ID,
     organizationId: ORG_ID,
-    r2Key: "org/diag/doc.pdf",
+    r2Key:
+      "org/00000000-0000-4000-8000-000000000001/diag/c1000000-0000-4000-8000-000000000001/d1000000-0000-4000-8000-0000000000aa.pdf",
     mime: "application/pdf",
     title: "Informe",
+    uploadStatus: "registered",
+    docType: "informe_laboratorio",
+    exposureLevel: "restringido_nda",
   };
   const handler = createDocumentsHandler(
     CONFIG,
@@ -493,5 +497,31 @@ Deno.test("download F2-02: URL GET prefirmada temporal sin r2_key; tenant/rol fa
     ),
     403,
     "FORBIDDEN_NOT_MEMBER",
+  );
+});
+Deno.test("download F2-02: allowlist por rol deniega doc_type fuera de alcance", async () => {
+  const document = {
+    id: "d1000000-0000-4000-8000-0000000000aa",
+    diagnosticId: DIAG_ID,
+    organizationId: ORG_ID,
+    r2Key:
+      "org/00000000-0000-4000-8000-000000000001/diag/c1000000-0000-4000-8000-000000000001/d1000000-0000-4000-8000-0000000000aa.pdf",
+    mime: "application/pdf",
+    title: "Layout",
+    uploadStatus: "registered",
+    docType: "layout",
+    exposureLevel: "restringido_nda",
+  };
+  const handler = createDocumentsHandler(
+    CONFIG,
+    deps({
+      fetchDocument: () => Promise.resolve(document),
+      resolveRole: () => Promise.resolve("empresa"),
+    }),
+  );
+  await expectError(
+    handler(await request({ document_id: document.id }, { path: "/download" })),
+    403,
+    "FORBIDDEN_ROLE",
   );
 });
