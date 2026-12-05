@@ -27,6 +27,8 @@ import { LoginPage } from './routes/LoginPage';
 import { ModulePlaceholderPage } from './routes/ModulePlaceholderPage';
 import { PanelPage } from './routes/PanelPage';
 import { SincronizacionPage } from './routes/SincronizacionPage';
+import { AulaPage } from './routes/aula/AulaPage';
+import { VerifyBadgePage } from './routes/aula/VerifyBadgePage';
 import { AboutPage, NotFoundPage, PrivacyPage, RouteErrorPage } from './routes/StatePages';
 
 /**
@@ -47,7 +49,8 @@ const placeholderRoutes: RouteObject[] = MODULES.filter(
     module.id !== 'M7' &&
     module.id !== 'M8' &&
     module.id !== 'M9' &&
-    module.id !== 'M10',
+    module.id !== 'M10' &&
+    module.id !== 'M12',
 ).map((module) => ({
   path: module.path.slice(1),
   element: (
@@ -96,6 +99,11 @@ export const router = createBrowserRouter([
     errorElement: <RouteErrorPage />,
   },
   {
+    path: '/verificar/:folio',
+    element: <VerifyBadgePage />,
+    errorElement: <RouteErrorPage />,
+  },
+  {
     path: '/',
     element: (
       <RequireAuth>
@@ -131,6 +139,8 @@ export const router = createBrowserRouter([
       { path: 'muestras', element: <SamplesListPage /> },
       { path: 'muestras/:sampleId', element: <SampleDetailPage /> },
       { path: 'muestreo', element: <Navigate to="/muestras" replace /> },
+      // M12 — Aula MD-OHI (F2-03): módulos, examen server-side e insignias OB3.
+      { path: 'aula', element: <AulaPage /> },
       // M9 — Alternativas (F1-15a): cartera y validación R4.
       { path: 'alternativas', element: <AlternativesListPage /> },
       { path: 'alternativas/:diagnosticId', element: <AlternativesDetailPage /> },

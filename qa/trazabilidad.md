@@ -451,3 +451,14 @@ Los límites sembrados son referencia MVP (`normative_limits.fuente`); validar c
 | M7-03 informe R2 EF-08 | E2E `laboratorio` + Deno `presign` download | presign→PUT→register→EF-10→download |
 | M7-04 offline | E2E muestras/laboratorio | avisos y acciones deshabilitadas |
 | M7-05 multi-tenant | Deno download | 403 sin `r2_key` |
+
+## Actualización F2-03 — Aula MD-OHI y OB3 (2026-12-05)
+
+| Caso | Cobertura | Evidencia |
+|---|---|---|
+| AUL-04 candado banco | pgTAP `230` | authenticated/anon sin SELECT; vista sin `correcta` |
+| AUL-05/AUL-09 start/sesión | Deno `aula_actions` + pgTAP | 10 preguntas barajadas, expiración/ajena |
+| AUL-06/AUL-07 calificación | pgTAP `230` + Deno | 100 aprueba con badge; 0 reprueba sin badge |
+| AUL-08 idempotencia | pgTAP `230` | replay sin duplicar intento/insignia |
+| AUL-10 verificación pública | Deno + E2E `aula` | GET por folio, `verified`, SHA-256 |
+| AUL-11/AUL-12 UI | E2E `aula` | offline deshabilitado; flujo examen→badge→verificar |
