@@ -286,10 +286,10 @@ async function handleSubmit(
     badge && typeof badge.id === "string" &&
     typeof badge.json_ld === "object" && badge.json_ld !== null
   ) {
-    const signed = await deps.client.signBadge(
-      badge.json_ld as Record<string, unknown>,
-    );
     try {
+      const signed = await deps.client.signBadge(
+        badge.json_ld as Record<string, unknown>,
+      );
       await deps.client.saveBadge(
         badge.id,
         context.userId,
@@ -303,7 +303,6 @@ async function handleSubmit(
       );
       throw failure;
     }
-    data.badge = { ...badge, json_ld: signed.jsonLd, sha256: signed.sha256 };
   }
   return json(request, config, data);
 }

@@ -257,7 +257,7 @@ export function createSupabaseAulaClient(
           cryptosuite: "ecdsa-jcs-2019",
           created: new Date().toISOString(),
           proofPurpose: "assertionMethod",
-          verificationMethod: `${badgeIssuer}/jwks#${badgeKid}`,
+          verificationMethod: `${badgeIssuer}/quiz/issuer/jwks#${badgeKid}`,
           proofValue: bytesToBase64Url(signature),
         },
       };

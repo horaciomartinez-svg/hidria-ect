@@ -169,7 +169,7 @@ begin
       '@context', jsonb_build_array('https://www.w3.org/ns/credentials/v2', 'https://purl.imsglobal.org/spec/ob/v3p0/context-3.0.3.json'),
       'id', 'urn:hidria:credential:' || v_folio,
       'type', jsonb_build_array('VerifiableCredential', 'OpenBadgeCredential'),
-      'issuer', jsonb_build_object('id', 'https://hidria-staging.pages.dev/issuer', 'type', jsonb_build_array('Profile'), 'name', 'SDFI/UCI — Programa EHR'),
+      'issuer', jsonb_build_object('id', 'https://hidria-staging.pages.dev', 'type', jsonb_build_array('Profile'), 'name', 'SDFI/UCI — Programa EHR'),
       'validFrom', now(),
       'credentialSubject', jsonb_build_object(
         'id', 'urn:hidria:subject:' || encode(digest('hidria-subject:' || p_user_id::text, 'sha256'), 'hex'),

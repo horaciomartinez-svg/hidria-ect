@@ -41,6 +41,7 @@ function makeFake(options: {
   badge?: boolean;
   badgeValid?: boolean;
   saveFails?: boolean;
+  signFails?: boolean;
   deleted?: boolean;
 } = {}): { deps: Parameters<typeof createAulaHandler>[1]; recorded: Recorded } {
   const recorded: Recorded = { sessions: [], rpc: [], banks: 0 };
@@ -64,7 +65,7 @@ function makeFake(options: {
     },
     verifyBadge: () => Promise.resolve(options.badgeValid ?? true),
     signBadge: (jsonLd) =>
-      Promise.resolve({
+      options.signFails ? Promise.reject(new Error("sign")) : Promise.resolve({
         jsonLd: {
           ...jsonLd,
           proof: { type: "DataIntegrityProof", proofValue: "firma" },
@@ -280,6 +281,39 @@ Deno.test("EF-11 submit: si falla la firma, compensa y no deja badge unsigned", 
           id: "b1000000-0000-4000-8000-000000000001",
           folio: "F",
           json_ld: { id: "urn:x" },
+          sha256: "",
+        },
+      },
+    } as RpcResult,
+  };
+  const { deps } = makeFake(options);
+  const { response } = await call(
+    {
+      session_id: SESSION_ID,
+      answers: [{ question_id: 1, opcion: 0 }],
+    },
+    { path: "/quiz/submit" },
+    deps,
+  );
+  assertEquals(response.status, 500);
+  assertEquals(options.deleted, true);
+});
+
+Deno.test("EF-11 submit: si falla signBadge, compensa y no deja badge unsigned", async () => {
+  const options = {
+    signFails: true,
+    deleted: false,
+    rpc: {
+      ok: true,
+      data: {
+        attempt_id: 10,
+        score: 100,
+        passed: true,
+        retroalimentacion: [],
+        badge: {
+          id: "b1000000-0000-4000-8000-000000000002",
+          folio: "F2",
+          json_ld: { id: "urn:y" },
           sha256: "",
         },
       },
