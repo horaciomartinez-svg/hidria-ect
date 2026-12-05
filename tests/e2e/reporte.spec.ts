@@ -254,6 +254,11 @@ test.describe('M9 — Reporte', () => {
     await expect(page.getByTestId('report-missing')).toContainText('Cartera de alternativas');
     await expect(page.getByTestId('report-emit')).toBeDisabled();
     await expect(page.getByTestId('report-nom-legend')).toContainText('NOM-151');
+    await expect(page.getByTestId('report-consolidado')).toBeVisible();
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByTestId('report-export-csv').click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toContain('reporte-consolidado');
   });
 
   test('10/10: emitir EF-07, folio -R1 y descarga', async ({ page }) => {

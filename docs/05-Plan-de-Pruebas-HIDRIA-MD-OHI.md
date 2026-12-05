@@ -345,7 +345,7 @@ Reglas de datos: nada de datos reales del Programa en `local`/`staging`; en `pil
 
 | Suite | Evidencia |
 |---|---|
-| pgTAP | 28 archivos `010`–`240`, **874** aserciones (pgTAP en CI 7/7) |
+| pgTAP | 29 archivos `010`–`250`, **886** aserciones (pgTAP en CI 7/7) |
 | Deno (`_shared` + EFs) | **285** tests |
 | Vitest UI | **9** tests (`npm run test:unit`) |
 | Playwright E2E | **117 passed + 6 skipped** |
@@ -402,3 +402,14 @@ Los límites son de referencia MVP (`normative_limits.fuente`); validarlos contr
 | REP-06 | Próximo hito en +30/+3/pasado | Consultar vista/estado | `en_tiempo` / `riesgo_atraso` / `atrasado` server-side |
 | REP-07 | UI offline | Abrir reprogramación | Botón deshabilitado con aviso; sin cola offline |
 | REP-08 | UI coordinador | Ver plan | Historial, semáforo y formulario; equipo solo lectura |
+
+## 15. F2-05 — M9 Plan de Acción Gantt y reporte consolidado
+
+| ID | Pre | Pasos | Esperado |
+|---|---|---|---|
+| GAN-01 | Plan con 2 acciones y dependencia | Abrir `/plan/:id` | Barras base/actual, dependencia FS/SS, avance calculado |
+| GAN-02 | Acción con hito reprogramado EF-12 | Ver Gantt | Fecha actual desplazada y duración preservada |
+| GAN-03 | Rol miembro vs otro tenant | Consultar vista/RPC avance | RLS: propio 100 %, ajeno 0 / sin filas |
+| GAN-04 | Coordinador | Exportar CSV/JSON | Descarga con acciones y fechas |
+| GAN-05 | Offline | Abrir plan/exportar | Export deshabilitado, aviso; sin cola |
+| GAN-06 | Reporte M9 | Ver consolidado por marco | NOM/BHE/ISO/IVOH/alternativas/ODS + export CSV/JSON |

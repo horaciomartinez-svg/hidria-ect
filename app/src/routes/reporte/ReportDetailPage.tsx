@@ -24,6 +24,12 @@ import {
 
 const inputClass = 'w-full rounded-md border border-line px-3 py-2 text-sm disabled:bg-slate-50';
 
+function csvCell(value: string): string {
+  const text = String(value);
+  const guarded = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+  return `"${guarded.replace(/"/g, '""')}"`;
+}
+
 export function ReportDetailPage() {
   const { diagnosticId } = useParams();
   const { claims } = useAuth();
@@ -64,6 +70,34 @@ export function ReportDetailPage() {
   const photoCount = data?.photos.length ?? 0;
   const photoEntries = data?.photoEntries ?? [];
   const matrixOk = useMemo(() => matrix.filter((row) => row.ok).length, [matrix]);
+  const matrixRow = (needle: string) => matrix.find((row) => row.nombre.toLowerCase().includes(needle));
+  const frameworkRows = useMemo(() => [
+    {
+      marco: 'NOM-001/002/003',
+      estado: matrix.length === 0 ? 'Sin datos' : matrixOk === matrix.length ? 'Completo' : 'Parcial',
+      evidencia: `Matriz ${matrixOk}/${matrix.length}`,
+    },
+    {
+      marco: 'BHE / ISO 46001',
+      estado: matrixRow('bhe')?.ok ? 'Validado' : 'Pendiente',
+      evidencia: 'Balance R3',
+    },
+    {
+      marco: 'IVOH',
+      estado: matrixRow('ivoh')?.ok ? 'Validado' : 'Pendiente',
+      evidencia: 'Factores R4',
+    },
+    {
+      marco: 'Alternativas R4',
+      estado: matrixRow('cartera')?.ok ? 'Registradas' : 'Pendientes',
+      evidencia: 'Cartera M9',
+    },
+    {
+      marco: 'ODS 6/9/12/17',
+      estado: reported ? 'Reportado' : 'Pendiente',
+      evidencia: 'Reporte ejecutivo',
+    },
+  ], [matrix, matrixOk, reported]);
   const requiredOpen = matrix.filter((row) => !row.ok);
 
   const submitEmit = async () => {
@@ -166,6 +200,77 @@ export function ReportDetailPage() {
           {NOM_LEGEND}
         </p>
       </header>
+
+      <section className="mt-4 rounded-lg border border-line bg-panel p-4" aria-labelledby="report-consolidado-title" data-testid="report-consolidado">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 id="report-consolidado-title" className="text-sm font-semibold text-hidria-900">
+              Reporte consolidado por marco
+            </h2>
+            <p className="mt-1 text-[11px] text-slate-500">
+              NOM-001/002/003 · BHE/ISO 46001 · IVOH · alternativas R4 · ODS 6/9/12/17. El PDF se emite con EF-07.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={!online}
+              onClick={() => {
+                const rows = [['marco', 'estado', 'evidencia'], ...frameworkRows.map((row) => [row.marco, row.estado, row.evidencia])];
+                const csv = rows.map((row) => row.map((value) => csvCell(String(value))).join(',')).join('\n');
+                const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `reporte-consolidado-${diagnostic.folio ?? diagnostic.id}.csv`;
+                a.click();
+                URL.revokeObjectURL(url);
+              }}
+              className="rounded border border-line px-3 py-1.5 text-xs font-semibold text-slate-700 disabled:opacity-50"
+              data-testid="report-export-csv"
+            >
+              Exportar CSV
+            </button>
+            <button
+              type="button"
+              disabled={!online}
+              onClick={() => {
+                const blob = new Blob([JSON.stringify({
+                  diagnostic,
+                  reporte,
+                  matriz: matrix,
+                  marcos: frameworkRows,
+                }, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `reporte-consolidado-${diagnostic.folio ?? diagnostic.id}.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+              }}
+              className="rounded border border-line px-3 py-1.5 text-xs font-semibold text-slate-700 disabled:opacity-50"
+              data-testid="report-export-json"
+            >
+              Exportar JSON
+            </button>
+          </div>
+        </div>
+        <table className="mt-3 w-full text-left text-xs">
+          <caption className="sr-only">Consolidado por marco normativo</caption>
+          <thead className="border-b border-line text-[11px] uppercase text-slate-500">
+            <tr><th scope="col" className="py-1 pr-2">Marco</th><th scope="col" className="py-1 pr-2">Estado</th><th scope="col" className="py-1">Evidencia</th></tr>
+          </thead>
+          <tbody>
+            {frameworkRows.map((row) => (
+              <tr key={row.marco} className="border-t border-line">
+                <td className="py-1 pr-2">{row.marco}</td>
+                <td className="py-1 pr-2">{row.estado}</td>
+                <td className="py-1">{row.evidencia}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
 
       {notice && (
         <p className="mt-4 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-semaforo-ok" role="status" data-testid="report-notice">

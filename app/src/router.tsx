@@ -30,6 +30,8 @@ import { SincronizacionPage } from './routes/SincronizacionPage';
 import { AulaPage } from './routes/aula/AulaPage';
 import { DiagnosticosListPage } from './routes/diagnosticos/DiagnosticosListPage';
 import { DiagnosticoDetailPage } from './routes/diagnosticos/DiagnosticoDetailPage';
+import { PlanListPage } from './routes/plan/PlanListPage';
+import { PlanDetailPage } from './routes/plan/PlanDetailPage';
 import { VerifyBadgePage } from './routes/aula/VerifyBadgePage';
 import { AboutPage, NotFoundPage, PrivacyPage, RouteErrorPage } from './routes/StatePages';
 
@@ -120,6 +122,9 @@ export const router = createBrowserRouter([
       // M2 — Diagnósticos y plan (F2-04): semáforo, historial y reprogramación EF-12.
       { path: 'diagnosticos', element: <DiagnosticosListPage /> },
       { path: 'diagnosticos/:diagnosticId', element: <DiagnosticoDetailPage /> },
+      // M9 — Plan de Acción Gantt (F2-05).
+      { path: 'plan', element: <PlanListPage /> },
+      { path: 'plan/:diagnosticId', element: <PlanDetailPage /> },
       // M3 — checklist documental (F1-06a); `/documentos` queda como alias del path anterior.
       { path: 'checklist', element: <ChecklistPage /> },
       { path: 'documentos', element: <Navigate to="/checklist" replace /> },
