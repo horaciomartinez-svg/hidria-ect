@@ -352,3 +352,16 @@ Reglas de datos: nada de datos reales del Programa en `local`/`staging`; en `pil
 | Staging | F1-16 JWKS/EF-08/R2/EF-07 10/10; F1-17 RT-01/02/03 — `reports/qa/F1-16_e2e_real.md`, `reports/qa/F1-17_realtime_staging.md` |
 
 Los IDs sin fila individual en la matriz R-01…R-31 se mapean en `qa/trazabilidad.md` §F1-18.
+
+## 11. F2-01 — Dictamen automático NOM-001/002/003
+
+| ID | Pre | Pasos | Esperado |
+|---|---|---|---|
+| LAB-05 | Muestra NOM-003 con 3 custodias y EMA | EF-10 con SST 20 y DQO 500 | `SST=cumple`, `DQO=fuera_de_norma`, global `parcial`; `limite_aplicable`/`norma_ref` persistidos |
+| LAB-06 | Muestra sin las 3 custodias firmadas | EF-10 | 409 `GATE_CUSTODIA`; sin filas en `lab_results` |
+| LAB-07 | Muestra NOM-002 sin `acreditacion_ema` | EF-10 | 422 `VALIDATION_LAB_NO_ACREDITADO` |
+| LAB-08 | Muestra sin norma/limit aplicable | EF-10 sin `dictamen` | `no_aplica`; global `parcial`; no inventa límite |
+| LAB-09 | Replay con `Idempotency-Key` y mismo hash | Repetir EF-10 | `replayed=true`, sin duplicados ni segundo audit |
+| LAB-10 | Cliente authenticated intenta UPDATE `lab_results` | PostgREST | 42501 (append-only) |
+
+Los límites son de referencia MVP (`normative_limits.fuente`); validarlos contra el texto vigente y condiciones particulares antes del piloto (E4).

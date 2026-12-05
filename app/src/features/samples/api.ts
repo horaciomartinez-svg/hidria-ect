@@ -102,7 +102,7 @@ const SAMPLE_COLUMNS =
 const TRANSFER_COLUMNS =
   'sample_id, secuencia, etapa, person_name, person_role, person_org, ts, firma, temperatura_recepcion, integridad_recipiente, observaciones, recorded_by';
 const LAB_COLUMNS =
-  'sample_id, param_code, valor, unidad, metodo, dictamen, created_by, created_at';
+  'sample_id, param_code, valor, unidad, metodo, dictamen, dictamen_estado, limite_aplicable, norma_ref, created_by, created_at';
 
 interface RawDiagnostic {
   id: string;
@@ -372,7 +372,13 @@ export interface LabDictamenResponse {
   sample_id: string;
   estado: string;
   dictamen_manual: DictamenGlobal;
-  dictamenes: Array<{ param_code: string; dictamen: boolean }>;
+  dictamenes: Array<{
+    param_code: string;
+    dictamen: boolean | null;
+    estado?: 'cumple' | 'fuera_de_norma' | 'no_aplica' | null;
+    limite_aplicable?: string | number | null;
+    norma_ref?: string | null;
+  }>;
 }
 
 export async function emitLabDictamen(
@@ -398,7 +404,6 @@ export async function emitLabDictamen(
             valor: Number(row.valor),
             unidad: row.unidad.trim(),
             metodo: row.metodo?.trim() || undefined,
-            dictamen: row.dictamen,
           })),
         }),
       },

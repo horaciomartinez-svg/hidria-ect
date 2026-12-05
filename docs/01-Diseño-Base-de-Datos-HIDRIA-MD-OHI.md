@@ -286,7 +286,7 @@ Vistas calculadas (la «hoja 4 como tablero»):
 `samples`: `codigo` UNIQUE (`{folio-diag}-Mnn`), `punto` CHECK (`descarga_final · corriente_interna`), `tipo_muestra` CHECK (`simple · compuesta`), `n_simples`, `colecta_ts`, `caudal_momentaneo`, `preservacion`, `params_solicitados` jsonb (catálogo de parámetros), `norma_ref`, `laboratorio`, `acreditacion_ema` bool, `estado` CHECK (`planificada · colectada · enviada · en_analisis · resultados_recibidos · descartada`).
 `custody_transfers`: PK (sample_id, secuencia); `etapa` CHECK (`muestreo · entrega · recepcion`), `person_name/person_role/person_org` derivados del perfil, `recorded_by` FK profiles **NOT NULL** (firmante autenticado), `ts`, `firma` SHA-256 server-side, `temperatura_recepcion`, `integridad_recipiente`, observaciones. **Reglas:** secuencia 1→2→3 append-only (UPDATE/DELETE 42501); `unique(sample_id, recorded_by)` exige **3 usuarios distintos**; `ts`/`firma`/persona derivados server-side; sin las 3 transferencias válidas (firma hash, recepción con temperatura e integridad), `lab_results.dictamen` queda bloqueado y `p4_custodia=false`.
 `samples`: además `dictamen_manual` CHECK (`cumple · parcial · no_cumple`), `dictaminado_en`, `dictaminado_por` FK profiles (solo RPC EF-10).
-`lab_results`: PK (sample_id, param_code) + `id` UUID UNIQUE; `valor`, `unidad`, `metodo`, `informe_document_id`, `dictamen` bool, `created_by` FK profiles, `created_at`; append-only (UPDATE/DELETE 42501).
+`lab_results`: PK (sample_id, param_code) + `id` UUID UNIQUE; F2-01 añade `dictamen_estado` (`cumple|fuera_de_norma|no_aplica`), `limite_aplicable` y `norma_ref` calculados contra `normative_limits` (NOM-001/002/003, solo service_role); `valor`, `unidad`, `metodo`, `informe_document_id`, `dictamen` bool, `created_by` FK profiles, `created_at`; append-only (UPDATE/DELETE 42501).
 
 ## 4.8 IVOH (M8)
 `ivoh_index_versions`: `version` int, `vigente` bool (una vigente; inmutable una vez aprobada), `aprobado_por`, `fecha_aprobacion`.
@@ -337,6 +337,7 @@ Hijas 1:1 o 1:N: `logbook_participants` (nombre, cargo, institución, contacto, 
 | audit_log | append-only vía trigger; SELECT admin/SRHDS | sin UPDATE/DELETE (revocado) |
 | documents (metadatos) | según exposure_level y membresía; **invitado solo con membresía** | miembros del diagnóstico; bytes solo vía R2 prefirmado |
 
+`normative_limits`: `norma_ref` (`NOM-001|NOM-002|NOM-003`), `param_code` FK, `limite_min/max`, `unidad`, `condicion`, `fuente` — umbrales de referencia del MVP configurables por migración; SELECT authenticated, escritura service_role.
 `api_idempotency`: `(user_id, endpoint, key)` PK; `request_hash`, `status_code`, `response_body`, `response_ref`, `completed_at` — replay idempotente de EF/RPC; hash distinto ⇒ `CONFLICT_STATE`.
 `report_emissions`: documento/folio emitido por `fn_emit_report` (diagnóstico, `reporte_document_id`, folio `-R1`, matriz 10/10, emisor, `emitido_en`) — historial de emisiones.
 

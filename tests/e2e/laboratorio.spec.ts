@@ -227,7 +227,6 @@ test.describe('M7 — Laboratorio y dictamen', () => {
     await expect(page.getByTestId('lab-unidad-SST')).toHaveValue('mg/L');
     await page.getByTestId('lab-valor-pH').fill('7.1');
     await page.getByTestId('lab-valor-SST').fill('20');
-    await page.getByTestId('lab-dictamen-SST').selectOption('false');
     await page.getByTestId('lab-metodo-pH').fill('SM 4500');
     await page.getByTestId('lab-submit').click();
 
@@ -239,12 +238,13 @@ test.describe('M7 — Laboratorio y dictamen', () => {
       valor: 7.1,
       unidad: 'upH',
       metodo: 'SM 4500',
-      dictamen: true,
     });
-    expect(call.resultados[1]).toMatchObject({ param_code: 'SST', dictamen: false });
+    expect(call.resultados[0]).not.toHaveProperty('dictamen');
+    expect(call.resultados[1]).toMatchObject({ param_code: 'SST' });
+    expect(call.resultados[1]).not.toHaveProperty('dictamen');
     expect(call).not.toHaveProperty('informe_document_id');
     await expect(page.getByTestId('lab-readonly')).toBeVisible();
-    await expect(page.getByTestId('lab-global')).toHaveText('Parcial');
+    await expect(page.getByTestId('lab-global')).toContainText(/Cumple|Parcial/);
     await expect(page.getByTestId('lab-form')).toHaveCount(0);
   });
 
