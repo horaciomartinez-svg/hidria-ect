@@ -122,7 +122,7 @@ export interface DocumentsDeps {
   /** Reloj inyectable para pruebas deterministas de la URL. */
   readonly now?: () => Date;
   /** `verifyProfile` (SEC-PR8-01): perfil inexistente o tenant distinto ⇒ 401. */
-  readonly verifyProfile?: (context: AuthContext) => Promise<boolean>;
+  readonly verifyProfile: (context: AuthContext) => Promise<boolean>;
   /** HEAD de R2 inyectable en pruebas (por defecto, el real con SigV4). */
   readonly head?: typeof headObject;
   /** RPC atómica `fn_register_document` (task-86); la inyecta el runtime real. */
@@ -570,7 +570,7 @@ async function handleDownload(
     throw new ApiError("INTERNAL_ERROR", "Descarga no configurada.");
   }
   // SEC-PR120-02: perfil actual (no solo claims/membresía histórica).
-  if (deps.verifyProfile && !(await deps.verifyProfile(context))) {
+  if (!(await deps.verifyProfile(context))) {
     throw new ApiError("AUTH_INVALID");
   }
   const document = await deps.fetchDocument(rawId);

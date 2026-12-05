@@ -65,6 +65,7 @@ function deps(
           : null,
       ),
     now: () => new Date("2026-11-12T20:00:00.000Z"),
+    verifyProfile: () => Promise.resolve(true),
     ...overrides,
   };
 }
