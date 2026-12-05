@@ -345,7 +345,7 @@ Reglas de datos: nada de datos reales del Programa en `local`/`staging`; en `pil
 
 | Suite | Evidencia |
 |---|---|
-| pgTAP | 28 archivos `010`–`240`, **872** aserciones (pgTAP en CI 7/7) |
+| pgTAP | 28 archivos `010`–`240`, **874** aserciones (pgTAP en CI 7/7) |
 | Deno (`_shared` + EFs) | **285** tests |
 | Vitest UI | **9** tests (`npm run test:unit`) |
 | Playwright E2E | **117 passed + 6 skipped** |

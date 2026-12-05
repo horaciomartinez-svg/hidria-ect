@@ -5,7 +5,7 @@
 
 create or replace function public.fn_semaforo_atraso(
   p_diagnostic_id uuid
-) returns text language plpgsql stable security definer
+) returns text language plpgsql stable security invoker
 set search_path = public, pg_temp as $$
 declare
   v_diag public.diagnostics%rowtype;
@@ -16,7 +16,11 @@ begin
     return null;
   end if;
   if v_diag.proximo_hito is not null then
-    v_fecha := substring(v_diag.proximo_hito from '([0-9]{4}-[0-9]{2}-[0-9]{2})\s*$')::date;
+    begin
+      v_fecha := substring(v_diag.proximo_hito from '([0-9]{4}-[0-9]{2}-[0-9]{2})\s*$')::date;
+    exception when others then
+      v_fecha := null;
+    end;
   end if;
   if v_fecha is not null then
     if current_date > v_fecha then
@@ -39,7 +43,12 @@ grant execute on function public.fn_semaforo_atraso(uuid) to authenticated, serv
 drop view if exists public.v_diagnostic_atraso;
 create view public.v_diagnostic_atraso
 with (security_invoker = true) as
-select d.*, public.fn_semaforo_atraso(d.id) as semaforo_estado
+select
+  d.id, d.organization_id, d.folio, d.company_id, d.tipo, d.fecha_inicio, d.fecha_fin,
+  d.fase_actual, d.estado, d.ivoh_actual, d.brecha_pct, d.avance_pct, d.proximo_hito,
+  d.semaforo_atraso, d.cat_estado, d.index_version_id, d.bitacora_cerrada,
+  d.reporte_document_id, d.reprogramacion_justificacion, d.created_at, d.updated_at,
+  public.fn_semaforo_atraso(d.id) as semaforo_estado
 from public.diagnostics d;
 grant select on public.v_diagnostic_atraso to authenticated, service_role;
 

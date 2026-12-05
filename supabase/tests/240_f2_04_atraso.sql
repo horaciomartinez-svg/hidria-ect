@@ -1,6 +1,6 @@
 -- F2-04 — pgTAP semáforo de atraso, vista RLS, historial y autorización EF-12.
 begin;
-select plan(12);
+select plan(14);
 
 insert into public.organizations (id,name,org_type) values
   ('ab000000-0000-4000-8000-0000000000a1','Org F204 A','srhds'),
@@ -36,12 +36,19 @@ select ok(has_table_privilege('authenticated','public.v_diagnostic_atraso','SELE
 set local role authenticated;
 set local request.jwt.claims='{"sub":"cb000000-0000-4000-8000-000000000001","organization_id":"ab000000-0000-4000-8000-0000000000a1","global_role":"coordinador_srhds"}';
 select is((select count(*) from public.v_diagnostic_atraso),3::bigint,'RLS coordinador ve 3');
+set local role service_role;
+set local request.jwt.claims='{}';
+update public.diagnostics set proximo_hito='sin fecha', semaforo_atraso='amarillo' where id='db000000-0000-4000-8000-000000000003';
+select is(public.fn_semaforo_atraso('db000000-0000-4000-8000-000000000003'),'riesgo_atraso','texto sin fecha usa color persistido');
+reset role;
+reset request.jwt.claims;
 reset role;
 reset request.jwt.claims;
 
 set local role authenticated;
 set local request.jwt.claims='{"sub":"cb000000-0000-4000-8000-000000000003","organization_id":"ab000000-0000-4000-8000-0000000000b1","global_role":"empresa"}';
 select is((select count(*) from public.v_diagnostic_atraso),0::bigint,'cross-tenant 0');
+select is(public.fn_semaforo_atraso('db000000-0000-4000-8000-000000000001'),null::text,'RPC directa cross-tenant no filtra estado');
 reset role;
 reset request.jwt.claims;
 

@@ -24,7 +24,7 @@
 
 | Suite | Resultado |
 |---|---|
-| pgTAP | **28 archivos / 872 aserciones**; `240` **12/12** (atraso/riesgo/en_tiempo, vista RLS, RPC, historial, audit, rol) |
+| pgTAP | **28 archivos / 874 aserciones**; `240` **14/14** (atraso/riesgo/en_tiempo, vista RLS, RPC, historial, audit, rol) |
 | Deno | **323/323** (EF-12 reprogramación, validaciones, rol, replay; semáforo) |
 | Vitest | 26/26 |
 | Playwright | `diagnosticos` **4/4** (semáforo, reprogramación, rol, offline) |
