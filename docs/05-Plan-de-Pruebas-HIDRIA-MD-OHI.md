@@ -375,3 +375,17 @@ Los límites son de referencia MVP (`normative_limits.fuente`); validarlos contr
 | M7-03 | Muestra 3/3 con PDF | Adjuntar informe (EF-08) y dictaminar | Presign→PUT R2→register; `informe_document_id` en EF-10; descarga GET prefirmada |
 | M7-04 | Sin conexión | Intentar firma/dictamen/adjunto | Bloqueado con aviso; sin cola durable para firmas |
 | M7-05 | Documento de otro tenant/no miembro | EF-08 download | 403 anti-enumeración; sin `r2_key` en respuesta |
+
+## 13. F2-03 — Aula MD-OHI (M12) y OB3
+
+| ID | Pre | Pasos | Esperado |
+|---|---|---|---|
+| AUL-04 | Usuario autenticado | Consultar `quiz_questions`/`correcta` vía PostgREST | Denegado (sin SELECT); `v_quiz_questions` sin columna `correcta` |
+| AUL-05 | Autenticado | `POST /quiz/start` | 10 preguntas barajadas, `session_id`, `expires_at`; sin `correcta` |
+| AUL-06 | Sesión válida | Enviar todas las respuestas correctas | `score=100`, `passed=true`, insignia OB3 con folio/SHA-256 y auditoría |
+| AUL-07 | Sesión válida | Enviar respuestas incorrectas | `passed=false`, sin insignia, retroalimentación |
+| AUL-08 | Misma `Idempotency-Key` | Reintentar submit | `replayed=true`; sin segundo intento/insignia |
+| AUL-09 | Sesión expirada o de otro usuario | Submit | 409/403 sin calificar |
+| AUL-10 | Folio válido | `GET /quiz/credentials/{folio}` sin JWT | `verified=true`, JSON-LD OB3 y SHA-256 |
+| AUL-11 | UI offline | Abrir `/aula` e intentar examen | Examen deshabilitado con aviso; no se persiste intento |
+| AUL-12 | UI autenticada | Recorrer módulos → examen → resultado | Badge visible, enlace a verificación pública |

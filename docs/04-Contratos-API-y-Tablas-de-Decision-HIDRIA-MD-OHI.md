@@ -358,17 +358,19 @@ Cada EF, al completar una operación mutante, inserta en `audit_log` (`action`, 
 
 ## EF-11 — Evaluación del examen del Aula MD-OHI
 
-`POST /functions/v1/quiz/submit`
+`POST /functions/v1/quiz/start` — `POST /functions/v1/quiz/submit` — `GET /functions/v1/quiz/credentials/{folio}`
 
 | Campo | Valor |
 |---|---|
-| Propósito | Calificar el examen del curso «Taller MD-OHI» y emitir insignia al aprobar |
-| Cuerpo | `{ "answers": [{ "question_id": bigint, "opcion": 0..3 }] }` — el banco se lee solo desde `quiz_questions` (nunca se envía la correcta al cliente; el cliente solo recibe `pregunta`, `opciones` y `retroalimentación` **después** de calificar) |
-| Pre | Autenticado; `answers` cubre todas las preguntas activas |
-| Tx | Calificación server-side contra `quiz_questions.correcta`; `INSERT quiz_attempts (score, passed, answers)`; si `passed` (TD-7): generar insignia **Open Badges 3.0** (JSON-LD: achievement, criteria, evidence = attempt id, issuer = SDFI/UCI (Universidades y Centros de Innovación)); guardar JSON en `audit_log.meta` y notificar |
-| Post | Notificación `kind='curso'` con resultado y enlace de la insignia |
-| Respuesta | `{ attempt_id, score, passed, retroalimentacion: [{question_id, correcta, retroalimentacion}] }` |
-| Errores | `VALIDATION_ANSWERS` (422) |
+| Propósito | Examen del Aula MD-OHI: inicio con opciones barajadas, calificación 100 % server-side e insignia Open Badges 3.0 verificable (F2-03) |
+| Cuerpo (start) | `{}`; devuelve `{ session_id, expires_at, total, questions:[{id, pregunta, opciones}] }`. Nunca incluye `correcta` ni `r2_key`. Sesión server-side con orden de opciones barajado. |
+| Cuerpo (submit) | `{ "session_id": uuid, "answers": [{ "question_id": bigint, "opcion": 0..3 }] }`; `opcion` es el índice mostrado (el servidor lo mapea al orden original). `Idempotency-Key` opcional. |
+| Pre | JWT válido + perfil vigente; banco `quiz_questions` solo `service_role`; la sesión debe ser del usuario, no enviada y no expirada (30 min); respuestas completas para las 10 preguntas. |
+| Tx | RPC `fn_submit_quiz` (`SECURITY DEFINER`, `service_role`): lee `correcta` server-side, calcula score (0–100), `passed = score ≥ 80` (TD-7), inserta `quiz_attempts`, cierra `quiz_sessions`; si aprueba genera **OB3 JSON-LD** con folio `HIDRIA-MDOHI-<año>-<attempt>`, `sha256` del JSON y lo inserta en `open_badges`; `audit_log` + `api_idempotency` en la misma transacción. |
+| Post | Vitrina de insignias del usuario (`open_badges`, RLS propia) y verificación pública. |
+| Respuesta (submit) | `{ attempt_id, score, passed, retroalimentacion:[{question_id, correcta, acerto, retroalimentacion}], badge: {id, folio, sha256, json_ld} \| null }` |
+| Verificación | `GET /quiz/credentials/{folio}` público: `{ verified, revoked_at, sha256, issued_at, credential }`; no expone PII adicional. |
+| Errores | `VALIDATION_ANSWERS`/`VALIDATION_JSON`/`VALIDATION_IDEMPOTENCY_KEY` (422) · `CONFLICT_STATE` (409 intento enviado/expirado) · `FORBIDDEN_NOT_MEMBER` (403 sesión ajena) · `AUTH_INVALID` (401) · `NOT_FOUND` (404 folio) |
 
 ## EF-12 — Reprogramación de hito (dentro de las 6 semanas)
 
