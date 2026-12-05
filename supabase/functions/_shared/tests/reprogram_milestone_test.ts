@@ -115,8 +115,9 @@ Deno.test("EF-12 200: reprograma hito con ficha, RPC e evento kanban", async () 
   assertEquals(payload.fecha_nueva, "2026-11-20");
   assertEquals(payload.semaforo_atraso, "amarillo");
 
-  assertEquals(fake.rpcCalls.length, 1);
+  assertEquals(fake.rpcCalls.length, 2);
   assertEquals(fake.rpcCalls[0].functionName, "fn_reprogram_milestone");
+  assertEquals(fake.rpcCalls[1].functionName, "fn_semaforo_atraso");
   const args = fake.rpcCalls[0].args;
   assertEquals(args.p_hito, "V2");
   assertEquals(args.p_fecha_original, "2026-11-10");

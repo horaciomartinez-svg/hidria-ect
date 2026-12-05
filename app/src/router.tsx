@@ -28,6 +28,8 @@ import { ModulePlaceholderPage } from './routes/ModulePlaceholderPage';
 import { PanelPage } from './routes/PanelPage';
 import { SincronizacionPage } from './routes/SincronizacionPage';
 import { AulaPage } from './routes/aula/AulaPage';
+import { DiagnosticosListPage } from './routes/diagnosticos/DiagnosticosListPage';
+import { DiagnosticoDetailPage } from './routes/diagnosticos/DiagnosticoDetailPage';
 import { VerifyBadgePage } from './routes/aula/VerifyBadgePage';
 import { AboutPage, NotFoundPage, PrivacyPage, RouteErrorPage } from './routes/StatePages';
 
@@ -50,7 +52,8 @@ const placeholderRoutes: RouteObject[] = MODULES.filter(
     module.id !== 'M8' &&
     module.id !== 'M9' &&
     module.id !== 'M10' &&
-    module.id !== 'M12',
+    module.id !== 'M12' &&
+    module.id !== 'M2',
 ).map((module) => ({
   path: module.path.slice(1),
   element: (
@@ -114,6 +117,9 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <PanelPage /> },
       ...empresaRoutes,
+      // M2 — Diagnósticos y plan (F2-04): semáforo, historial y reprogramación EF-12.
+      { path: 'diagnosticos', element: <DiagnosticosListPage /> },
+      { path: 'diagnosticos/:diagnosticId', element: <DiagnosticoDetailPage /> },
       // M3 — checklist documental (F1-06a); `/documentos` queda como alias del path anterior.
       { path: 'checklist', element: <ChecklistPage /> },
       { path: 'documentos', element: <Navigate to="/checklist" replace /> },

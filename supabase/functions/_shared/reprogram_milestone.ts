@@ -317,6 +317,27 @@ export function createReprogramMilestoneHandler(
       if (typeof data.reprogramaciones === "number") {
         responseBody.reprogramaciones = data.reprogramaciones;
       }
+      // F2-04: semáforo de atraso calculado en servidor (en_tiempo/riesgo_atraso/atrasado).
+      const color = typeof data.semaforo_atraso === "string"
+        ? data.semaforo_atraso
+        : "verde";
+      const fallback = color === "rojo"
+        ? "atrasado"
+        : color === "amarillo"
+        ? "riesgo_atraso"
+        : "en_tiempo";
+      responseBody.semaforo_estado = fallback;
+      try {
+        const semaforo = await deps.client.callRpc<RpcResult>(
+          "fn_semaforo_atraso",
+          { p_diagnostic_id: diagnosticId },
+        );
+        if (typeof semaforo === "string") {
+          responseBody.semaforo_estado = semaforo;
+        }
+      } catch {
+        responseBody.semaforo_estado = fallback;
+      }
       return json(request, config, responseBody);
     } catch (error) {
       return errorResponse(error, {

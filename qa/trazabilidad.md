@@ -376,7 +376,7 @@ equivalente sobre la capa BD, no ejecución de los casos `docs/05` ni de las sui
 
 | Suite | Resultado | Evidencia |
 |---|---|---|
-| pgTAP | **27 archivos `010`–`230`, 860 aserciones**; CI 7/7 | CI runs F1-16/F1-17; `supabase/tests/` |
+| pgTAP | **28 archivos `010`–`240`, 874 aserciones**; CI 7/7 | CI runs F1-16/F1-17; `supabase/tests/` |
 | Deno | **285 tests** (`_shared` + EFs) | CI job Edge Functions |
 | Vitest UI | **9 tests** | `app` `test:unit`; PR #102 QA |
 | Playwright E2E | **117 passed + 6 skipped** | CI job E2E Playwright |
@@ -462,3 +462,12 @@ Los límites sembrados son referencia MVP (`normative_limits.fuente`); validar c
 | AUL-08 idempotencia | pgTAP `230` | replay sin duplicar intento/insignia |
 | AUL-10 verificación pública | Deno + E2E `aula` | GET por folio, `verified`, SHA-256 |
 | AUL-11/AUL-12 UI | E2E `aula` | offline deshabilitado; flujo examen→badge→verificar |
+
+## Actualización F2-04 — EF-12 semáforo y reprogramación (2026-12-05)
+
+| Caso | Cobertura | Evidencia |
+|---|---|---|
+| REP-01/REP-05 | pgTAP `240` + Deno `reprogram_milestone` | reprogramación, historial, audit, replay |
+| REP-02/REP-03/REP-04 | pgTAP `090`/`240` + Deno | validación, rol, ficha |
+| REP-06 semáforo | pgTAP `240` + SQL `fn_semaforo_atraso`/vista | atrasado/riesgo/en_tiempo |
+| REP-07/REP-08 UI | E2E `diagnosticos` | offline deshabilitado, historial, formulario por rol |
