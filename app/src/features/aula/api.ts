@@ -22,9 +22,7 @@ export interface QuizSession {
 
 export interface QuizFeedback {
   question_id: number;
-  correcta: number;
   acerto: boolean;
-  retroalimentacion: string | null;
 }
 
 export interface QuizBadge {

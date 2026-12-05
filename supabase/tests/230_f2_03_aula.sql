@@ -1,6 +1,6 @@
 -- F2-03 — pgTAP Aula M12: candado del banco, calificación server-side y OB3.
 begin;
-select plan(17);
+select plan(19);
 
 insert into public.organizations (id,name,org_type) values
   ('aa000000-0000-4000-8000-0000000000a1','Org Aula A','srhds');
@@ -40,19 +40,26 @@ select is((public.fn_submit_quiz(
   'ca000000-0000-4000-8000-000000000001','fa000000-0000-4000-8000-000000000001',
   (select jsonb_agg(jsonb_build_object('question_id',id,'opcion',correcta) order by id)
      from (select id,correcta from public.quiz_questions where module_orden=1 order by id limit 2) a),
-  'ba000000-0000-4000-8000-000000000001','hash-1'
+  'ba000000-0000-4000-8000-000000000001','hash-1','test-badge-key-32-chars-minimum-0001','k1'
 ))->'data'->>'score','100.0','calificación 100 server-side');
 select is((public.fn_submit_quiz(
   'ca000000-0000-4000-8000-000000000001','fa000000-0000-4000-8000-000000000001',
   (select jsonb_agg(jsonb_build_object('question_id',id,'opcion',correcta) order by id)
      from (select id,correcta from public.quiz_questions where module_orden=1 order by id limit 2) a),
-  'ba000000-0000-4000-8000-000000000001','hash-1'
+  'ba000000-0000-4000-8000-000000000001','hash-1','test-badge-key-32-chars-minimum-0001','k1'
 ))->>'replayed','true','replay idempotente');
 select is((select count(*) from public.open_badges where user_id='ca000000-0000-4000-8000-000000000001'),1::bigint,'una insignia emitida');
 select ok((select json_ld->>'type' like '%OpenBadgeCredential%' from public.open_badges limit 1),'OB3 json_ld');
 select ok((select length(sha256)=64 from public.open_badges limit 1),'hash SHA-256');
 select is((select count(*) from public.audit_log where entity='quiz_attempts'),1::bigint,'auditoría del intento');
 select is((select count(*) from public.api_idempotency where endpoint='EF-11'),1::bigint,'idempotencia EF-11');
+select ok(not ((public.fn_submit_quiz(
+  'ca000000-0000-4000-8000-000000000001','fa000000-0000-4000-8000-000000000001',
+  (select jsonb_agg(jsonb_build_object('question_id',id,'opcion',correcta) order by id)
+     from (select id,correcta from public.quiz_questions where module_orden=1 order by id limit 2) a),
+  'ba000000-0000-4000-8000-000000000001','hash-1','test-badge-key-32-chars-minimum-0001','k1'
+))->'data'->'retroalimentacion'->0 ? 'correcta'),'feedback sin opción correcta');
+select ok((select (json_ld->'credentialSubject'->>'id') not like '%ca000000-0000-4000-8000-000000000001%' from public.open_badges limit 1),'subject opaco sin UUID');
 
 insert into public.quiz_sessions(id,user_id,seed,question_ids,option_orders,expires_at)
 select 'fa000000-0000-4000-8000-000000000002','ca000000-0000-4000-8000-000000000001','seed-2',
@@ -64,7 +71,7 @@ select is((public.fn_submit_quiz(
   'ca000000-0000-4000-8000-000000000001','fa000000-0000-4000-8000-000000000002',
   (select jsonb_agg(jsonb_build_object('question_id',id,'opcion',mod(correcta+1,4)) order by id)
      from (select id,correcta from public.quiz_questions where module_orden=1 order by id limit 2) a),
-  null,null
+  null,null,'test-badge-key-32-chars-minimum-0001','k1'
 ))->'data'->>'passed','false','reprobado no aprueba');
 select is((select count(*) from public.open_badges where attempt_id=(
   select id from public.quiz_attempts order by id desc limit 1
@@ -77,12 +84,12 @@ select 'fa000000-0000-4000-8000-000000000003','ca000000-0000-4000-8000-000000000
 from (select id from public.quiz_questions where module_orden=1 order by id limit 2) q;
 select is((public.fn_submit_quiz(
   'ca000000-0000-4000-8000-000000000001','fa000000-0000-4000-8000-000000000003',
-  '[{"question_id":1,"opcion":0}]'::jsonb, null,null
+  '[{"question_id":1,"opcion":0}]'::jsonb, null,null,'test-badge-key-32-chars-minimum-0001','k1'
 ))->>'code','CONFLICT_STATE','expirado bloquea');
 
 select is((public.fn_submit_quiz(
   'ca000000-0000-4000-8000-000000000002','fa000000-0000-4000-8000-000000000001',
-  '[{"question_id":1,"opcion":0}]'::jsonb, null,null
+  '[{"question_id":1,"opcion":0}]'::jsonb, null,null,'test-badge-key-32-chars-minimum-0001','k1'
 ))->>'code','FORBIDDEN_NOT_MEMBER','sesión ajena bloquea');
 
 insert into public.open_badges(user_id,attempt_id,folio,json_ld,sha256)

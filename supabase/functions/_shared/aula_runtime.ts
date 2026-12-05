@@ -2,6 +2,21 @@ import { createEfRuntimeConfig } from "./ef_runtime.ts";
 import { ApiError } from "./errors.ts";
 import type { AulaClient, AulaConfig, AulaDeps } from "./aula_actions.ts";
 
+async function hmacSha256Hex(secret: string, message: string): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const digest = new Uint8Array(
+    await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(message)),
+  );
+  return Array.from(digest).map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
+}
+
 export interface AulaRuntime {
   readonly config: AulaConfig;
   readonly deps: AulaDeps;
@@ -27,6 +42,8 @@ export function createSupabaseAulaClient(
 ): AulaClient {
   const supabaseUrl = requireEnv(env, "SUPABASE_URL").replace(/\/+$/, "");
   const serviceKey = requireEnv(env, "SUPABASE_SERVICE_ROLE_KEY");
+  const badgeKey = requireEnv(env, "BADGE_SIGNING_KEY");
+  const badgeKid = env.BADGE_SIGNING_KID?.trim() || "k1";
   const headers = {
     apikey: serviceKey,
     authorization: `Bearer ${serviceKey}`,
@@ -150,6 +167,23 @@ export function createSupabaseAulaClient(
         );
       }
       return payload as never;
+    },
+    verifyBadge: async (badge: { jsonLd: Record<string, unknown> }) => {
+      const proof = badge.jsonLd.proof;
+      if (typeof proof !== "object" || proof === null) return false;
+      const record = proof as Record<string, unknown>;
+      const proofValue = record.proofValue;
+      if (typeof proofValue !== "string") return false;
+      const withoutProofValue = { ...record };
+      delete withoutProofValue.proofValue;
+      const canonical = { ...badge.jsonLd, proof: withoutProofValue };
+      const expected = await hmacSha256Hex(badgeKey, JSON.stringify(canonical));
+      if (expected.length !== proofValue.length) return false;
+      let diff = 0;
+      for (let i = 0; i < expected.length; i += 1) {
+        diff |= expected.charCodeAt(i) ^ proofValue.charCodeAt(i);
+      }
+      return diff === 0;
     },
     fetchBadgeByFolio: async (folio) => {
       const query = `folio=eq.${encodeURIComponent(folio)}` +

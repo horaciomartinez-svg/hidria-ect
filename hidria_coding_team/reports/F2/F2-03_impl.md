@@ -6,7 +6,7 @@
 
 - **`quiz_sessions`**: sesión server-side con semilla, `question_ids`, `option_orders` (mapeo del barajado), expiración 30 min, cierre.
 - **`open_badges`**: insignia OB3 (`folio`, `json_ld`, `sha256`, `attempt_id`, `revoked_at`), RLS SELECT solo del titular; escritura `service_role`.
-- **RPC `fn_submit_quiz`** (`SECURITY DEFINER`, `service_role`): lee `quiz_questions.correcta` server-side, mapea opciones barajadas, calcula score, `passed = score ≥ 80`, inserta intento, cierra sesión, emite OB3 con folio `HIDRIA-MDOHI-<año>-<attempt>` y SHA-256, `audit_log`/`api_idempotency` en una transacción.
+- **RPC `fn_submit_quiz`** (`SECURITY DEFINER`, `service_role`): lee `quiz_questions.correcta` server-side, mapea opciones barajadas, calcula score, `passed = score ≥ 80`, inserta intento, cierra sesión, emite OB3 con folio **aleatorio** `HIDRIA-MDOHI-<año>-<12 hex>`, `proof` **HMAC-SHA256** con clave/kid server-side, `sha256` del JSON final, sujeto **opaco** (hash sin UUID), feedback solo `{question_id, acerto}`, `audit_log`/`api_idempotency` en una transacción.
 - **Candado del banco:** `quiz_questions`/`correcta` siguen solo `service_role`; `authenticated` usa `v_quiz_questions` (sin `correcta`).
 - Seed existente: 8 módulos y 16 reactivos metodológicos (docs/08); el MVP baraja 10 del banco. Sin datos reales.
 
@@ -14,7 +14,7 @@
 
 - `POST /quiz/start`: JWT + perfil vigente; 10 preguntas barajadas y opciones barajadas; devuelve `session_id`, `expires_at`, preguntas **sin `correcta`**.
 - `POST /quiz/submit`: `session_id` + respuestas; `Idempotency-Key` opcional; califica vía RPC; devuelve score, feedback y badge.
-- `GET /quiz/credentials/{folio}`: verificación **pública** OB3 (`verified`, `sha256`, JSON-LD).
+- `GET /quiz/credentials/{folio}`: verificación **pública** OB3 con **re-cálculo HMAC**, rate-limit 30/min, sujeto opaco y sin `attempt_id`; `verified=false` si la firma no coincide o está revocada.
 - JWKS, CORS, cabeceras de seguridad y errores canónicos.
 
 ## 3. UI M12 (`/aula`)
@@ -27,8 +27,8 @@
 
 | Suite | Resultado |
 |---|---|
-| Deno | **317/317** (`aula_actions` 8/8; suite completa) |
-| pgTAP | `230` **17/17**; candado del banco, RLS, score 100/0, badge, replay, expirado/ajeno |
+| Deno | **318/318** (`aula_actions` 9/9; suite completa) |
+| pgTAP | `230` **19/19**; candado del banco, RLS, score 100/0, badge, replay, expirado/ajeno |
 | Vitest | 26/26 |
 | Playwright | `aula` 3/3 (flujo, offline, sin acceso a `quiz_questions`) |
 | Lint/typecheck/build | 0 |

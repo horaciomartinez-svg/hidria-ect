@@ -211,7 +211,6 @@ export function AulaPage() {
                 <span className={correctById.get(row.question_id) ? 'text-semaforo-ok' : 'text-semaforo-crit'}>
                   {correctById.get(row.question_id) ? 'Correcta' : 'Incorrecta'}
                 </span>
-                {row.retroalimentacion ? ` · ${row.retroalimentacion}` : ''}
               </li>
             ))}
           </ul>

@@ -39,6 +39,7 @@ function makeFake(options: {
   verifyProfile?: boolean;
   rpc?: RpcResult;
   badge?: boolean;
+  badgeValid?: boolean;
 } = {}): { deps: Parameters<typeof createAulaHandler>[1]; recorded: Recorded } {
   const recorded: Recorded = { sessions: [], rpc: [], banks: 0 };
   const client: AulaClient = {
@@ -59,6 +60,7 @@ function makeFake(options: {
         (options.rpc ?? { ok: true, data: { score: 80, passed: true } }) as T,
       );
     },
+    verifyBadge: () => Promise.resolve(options.badgeValid ?? true),
     fetchBadgeByFolio: (folio) =>
       Promise.resolve(
         options.badge === false ? null : {
@@ -191,6 +193,21 @@ Deno.test("EF-11 verify: GET público por folio", async () => {
   const payload = await response.json() as Record<string, unknown>;
   assertEquals(payload.verified, true);
   assertEquals(payload.sha256, "a".repeat(64));
+});
+
+Deno.test("EF-11 verify: firma alterada ⇒ verified=false", async () => {
+  const { deps } = makeFake({ badgeValid: false });
+  const handler = createAulaHandler(CONFIG, deps);
+  const response = await handler(
+    await makeRequest({}, {
+      path: "/quiz/credentials/HIDRIA-MDOHI-2026-000007",
+      method: "GET",
+      token: null,
+    }, "/quiz/credentials/x"),
+  );
+  assertEquals(response.status, 200);
+  const payload = await response.json() as Record<string, unknown>;
+  assertEquals(payload.verified, false);
 });
 
 Deno.test("EF-11 submit: sesión inválida ⇒ 422", async () => {

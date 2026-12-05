@@ -43,6 +43,9 @@ export interface AulaClient {
   readonly submit: <T extends RpcResult>(
     args: Record<string, unknown>,
   ) => Promise<T>;
+  readonly verifyBadge: (
+    badge: { jsonLd: Record<string, unknown> },
+  ) => Promise<boolean>;
   readonly fetchBadgeByFolio: (folio: string) => Promise<
     {
       id: string;
@@ -163,7 +166,11 @@ async function handleStart(
   if (bank.length < EXAM_QUESTIONS) {
     throw new ApiError("INTERNAL_ERROR", "Banco de preguntas insuficiente.");
   }
-  const random = deps.random ?? Math.random;
+  const random = deps.random ?? (() => {
+    const values = new Uint32Array(1);
+    crypto.getRandomValues(values);
+    return values[0] / 0x1_0000_0000;
+  });
   const selected = shuffle(bank, random).slice(0, EXAM_QUESTIONS);
   const optionOrders: Record<string, number[]> = {};
   const questions = selected.map((question) => {
@@ -269,8 +276,11 @@ async function handleVerify(
   if (badge === null) {
     throw new ApiError("NOT_FOUND", "Credencial no encontrada.");
   }
+  const signatureValid = await deps.client.verifyBadge({
+    jsonLd: badge.jsonLd,
+  });
   return json(request, config, {
-    verified: badge.revokedAt === null,
+    verified: badge.revokedAt === null && signatureValid,
     revoked_at: badge.revokedAt,
     sha256: badge.sha256,
     issued_at: badge.issuedAt,

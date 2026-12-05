@@ -49,12 +49,16 @@ grant all on public.quiz_sessions to service_role;
 grant all on public.open_badges to service_role;
 
 -- Respuesta JSON de calificación + insignia, en una transacción.
+drop function if exists public.fn_submit_quiz(uuid,uuid,jsonb,text,text);
+
 create or replace function public.fn_submit_quiz(
   p_user_id uuid,
   p_session_id uuid,
   p_answers jsonb,
   p_idempotency_key text default null,
-  p_request_hash text default null
+  p_request_hash text default null,
+  p_badge_key text default null,
+  p_badge_kid text default 'k1'
 ) returns jsonb language plpgsql security definer set search_path=public,extensions,pg_temp as $$
 declare
   v_key text := nullif(p_idempotency_key, '');
@@ -128,11 +132,10 @@ begin
     v_orig := coalesce((v_session.option_orders->v_qid::text->>v_opcion)::integer, v_opcion);
     if v_orig = v_q.correcta then v_correct := v_correct + 1; end if;
     v_answers := v_answers || jsonb_build_array(jsonb_build_object('question_id', v_qid, 'opcion', v_orig));
+    -- SEC-PR121-01: solo acierto; nunca la opción correcta ni texto revelador.
     v_feedback := v_feedback || jsonb_build_array(jsonb_build_object(
       'question_id', v_qid,
-      'correcta', v_q.correcta,
-      'acerto', v_orig = v_q.correcta,
-      'retroalimentacion', v_q.retroalimentacion
+      'acerto', v_orig = v_q.correcta
     ));
   end loop;
 
@@ -148,15 +151,15 @@ begin
    where id = p_session_id;
 
   if v_passed then
-    v_folio := 'HIDRIA-MDOHI-' || to_char(now(), 'YYYY') || '-' || lpad(v_attempt_id::text, 6, '0');
+    v_folio := 'HIDRIA-MDOHI-' || to_char(now(), 'YYYY') || '-' || substr(replace(gen_random_uuid()::text, '-', ''), 1, 12);
     v_json := jsonb_build_object(
       '@context', jsonb_build_array('https://www.w3.org/ns/credentials/v2', 'https://purl.imsglobal.org/spec/ob/v3p0/context-3.0.3.json'),
       'id', 'urn:hidria:credential:' || v_folio,
       'type', jsonb_build_array('VerifiableCredential', 'OpenBadgeCredential'),
-      'issuer', jsonb_build_object('id', 'https://hidria.example/issuer', 'type', jsonb_build_array('Profile'), 'name', 'SDFI/UCI — Programa EHR'),
+      'issuer', jsonb_build_object('id', 'https://hidria-staging.pages.dev/issuer', 'type', jsonb_build_array('Profile'), 'name', 'SDFI/UCI — Programa EHR'),
       'validFrom', now(),
       'credentialSubject', jsonb_build_object(
-        'id', 'urn:hidria:user:' || p_user_id::text,
+        'id', 'urn:hidria:subject:' || encode(digest('hidria-subject:' || p_user_id::text, 'sha256'), 'hex'),
         'type', jsonb_build_array('AchievementSubject'),
         'achievement', jsonb_build_object(
           'id', 'urn:hidria:achievement:taller-md-ohi',
@@ -166,11 +169,18 @@ begin
           'criteria', jsonb_build_object('narrative', 'Calificación server-side ≥ 80 en el examen del Aula MD-OHI.')
         )
       ),
-      'evidence', jsonb_build_array(jsonb_build_object('id', 'urn:hidria:attempt:' || v_attempt_id::text, 'type', jsonb_build_array('Evidence'), 'name', 'Intento de examen ' || v_attempt_id::text)),
-      'proof', jsonb_build_object('type', 'DataIntegrityProof', 'cryptosuite', 'sha256', 'created', now(), 'proofPurpose', 'assertionMethod', 'verificationMethod', 'https://hidria.example/issuer#sha256')
+      'evidence', jsonb_build_array(jsonb_build_object('id', 'urn:hidria:evidence:' || encode(digest('evidence:' || v_attempt_id::text, 'sha256'), 'hex'), 'type', jsonb_build_array('Evidence'), 'name', 'Intento de examen')),
+      'proof', jsonb_build_object('type', 'DataIntegrityProof', 'cryptosuite', 'sha256', 'created', now(), 'proofPurpose', 'assertionMethod', 'verificationMethod', 'https://hidria-staging.pages.dev/issuer#hmac-sha256-' || p_badge_kid)
     );
+    if p_badge_key is null or length(p_badge_key) < 32 then
+      return jsonb_build_object('ok', false, 'code', 'INTERNAL_ERROR', 'message', 'Firma de insignia no configurada.');
+    end if;
+    v_json := v_json || jsonb_build_object('proof', (v_json->'proof') || jsonb_build_object(
+      'proofValue', encode(hmac(v_json::text, p_badge_key, 'sha256'), 'hex'),
+      'cryptosuite', 'hmac-sha256'
+    ));
+    -- SEC-PR121-03: sha256 cubre el JSON-LD final (incluye proofValue).
     v_hash := encode(digest(v_json::text, 'sha256'), 'hex');
-    v_json := v_json || jsonb_build_object('proof', (v_json->'proof') || jsonb_build_object('proofValue', v_hash));
     insert into public.open_badges(user_id, attempt_id, folio, json_ld, sha256)
     values (p_user_id, v_attempt_id, v_folio, v_json, v_hash)
     returning id into v_badge_id;
@@ -195,5 +205,5 @@ begin
   return v_resp;
 end; $$;
 
-revoke all on function public.fn_submit_quiz(uuid,uuid,jsonb,text,text) from public, anon, authenticated;
-grant execute on function public.fn_submit_quiz(uuid,uuid,jsonb,text,text) to service_role;
+revoke all on function public.fn_submit_quiz(uuid,uuid,jsonb,text,text,text,text) from public, anon, authenticated;
+grant execute on function public.fn_submit_quiz(uuid,uuid,jsonb,text,text,text,text) to service_role;
