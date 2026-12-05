@@ -376,7 +376,7 @@ equivalente sobre la capa BD, no ejecución de los casos `docs/05` ni de las sui
 
 | Suite | Resultado | Evidencia |
 |---|---|---|
-| pgTAP | **28 archivos `010`–`240`, 874 aserciones**; CI 7/7 | CI runs F1-16/F1-17; `supabase/tests/` |
+| pgTAP | **29 archivos `010`–`250`, 885 aserciones**; CI 7/7 | CI runs F1-16/F1-17; `supabase/tests/` |
 | Deno | **285 tests** (`_shared` + EFs) | CI job Edge Functions |
 | Vitest UI | **9 tests** | `app` `test:unit`; PR #102 QA |
 | Playwright E2E | **117 passed + 6 skipped** | CI job E2E Playwright |
@@ -471,3 +471,12 @@ Los límites sembrados son referencia MVP (`normative_limits.fuente`); validar c
 | REP-02/REP-03/REP-04 | pgTAP `090`/`240` + Deno | validación, rol, ficha |
 | REP-06 semáforo | pgTAP `240` + SQL `fn_semaforo_atraso`/vista | atrasado/riesgo/en_tiempo |
 | REP-07/REP-08 UI | E2E `diagnosticos` | offline deshabilitado, historial, formulario por rol |
+
+## Actualización F2-05 — M9 Gantt y consolidado (2026-12-05)
+
+| Caso | Cobertura | Evidencia |
+|---|---|---|
+| GAN-01/GAN-02 | pgTAP `250` + Vitest `gantt` + E2E | posiciones, dependencia, avance, fecha EF-12 |
+| GAN-03 | pgTAP `250` | vista/RPC invoker RLS cross-tenant |
+| GAN-04/GAN-05 | E2E `plan` | descarga CSV/JSON y offline deshabilitado |
+| GAN-06 | E2E `reporte` | consolidado y export CSV |

@@ -228,6 +228,19 @@ Cada EF, al completar una operación mutante, inserta en `audit_log` (`action`, 
 | Respuesta (validate-r4) | `{ diagnostic_id, total, semaforo, semaforo_label, por_factor:[{factor_code,peso,puntaje,aportacion}] }` |
 | Errores | `GATE_BHE_R3` (409) · `VALIDATION_IVOH_INCOMPLETO` (422) · `CONFLICT_IVOH_VERSION` (409) · `GATE_R4_FICHA` (409) · `CONFLICT_STATE` (409 idempotencia/estado) · `FORBIDDEN_ROLE`/`FORBIDDEN_NOT_MEMBER` (403) · `INTERNAL_ERROR` (500 saneado) |
 
+## M9 — Plan de Acción Gantt (F2-05)
+
+Vista `v_action_plan_gantt` (`security_invoker`) + `fn_avance_plan(diagnostic_id)`:
+
+| Campo | Valor |
+|---|---|
+| Propósito | Proyección cronológica de acciones del Plan con línea base, fechas actuales, dependencias y avance real |
+| Datos | `action_plan_items` + `action_plans`; columnas `hito`, `dependencia_tipo` (`FS`/`SS`), `depende_de`, `linea_base_inicio/fin`; vista expone `fecha_inicio_actual/fecha_fin_actual` desplazadas por la última reprogramación EF-12 del hito |
+| Avance | `fn_avance_plan` = acciones `completada` / no `cancelada` × 100, `SECURITY INVOKER` (RLS) |
+| RLS | La vista es `security_invoker`; el diagnóstico y sus planes solo son visibles a miembros (`is_diagnostic_member`) |
+| UI | `/plan` y `/plan/:diagnosticId`: Gantt visual (base/actual/dependencias), tabla accesible, semáforo F2-04, enlace a reprogramación EF-12, export CSV/JSON; offline deshabilita export/reprogramación |
+| Reporte | `/reporte/:diagnosticId` añade consolidado por marco (NOM-001/002/003, BHE/ISO 46001, IVOH, alternativas R4, ODS 6/9/12/17) y export CSV/JSON; PDF vía EF-07 |
+
 ## EF-15 — Validación R4 de la cartera de alternativas (M9)
 
 `POST /rest/v1/rpc/fn_validate_alternatives_r4` (RPC PostgREST directa; sin EF propia; mismo patrón para `fn_completeness`/`fn_reporte_emitible`)
