@@ -58,7 +58,7 @@ Deno.test("aula runtime: signBadge/verifyBadge ES256 real y tamper", async () =>
   );
 });
 
-Deno.test("aula runtime: submit inyecta key/kid de firma a la RPC", async () => {
+Deno.test("aula runtime: submit NO envía clave privada a la RPC", async () => {
   const env = await makeEnv();
   let captured: Record<string, unknown> = {};
   const fakeFetch = (async (_url: string, init?: RequestInit) => {
@@ -73,6 +73,6 @@ Deno.test("aula runtime: submit inyecta key/kid de firma a la RPC", async () => 
   }) as unknown as typeof fetch;
   const client = createSupabaseAulaClient(env, fakeFetch);
   await client.submit({ p_user_id: "u", p_session_id: "s", p_answers: [] });
-  assertEquals(captured.p_badge_key, env.BADGE_SIGNING_PRIVATE_KEY);
-  assertEquals(captured.p_badge_kid, "k1");
+  assertEquals("p_badge_key" in captured, false);
+  assertEquals("p_badge_kid" in captured, false);
 });

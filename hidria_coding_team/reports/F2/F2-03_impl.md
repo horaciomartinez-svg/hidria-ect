@@ -6,7 +6,7 @@
 
 - **`quiz_sessions`**: sesión server-side con semilla, `question_ids`, `option_orders` (mapeo del barajado), expiración 30 min, cierre.
 - **`open_badges`**: insignia OB3 (`folio`, `json_ld`, `sha256`, `attempt_id`, `revoked_at`), RLS SELECT solo del titular; escritura `service_role`.
-- **RPC `fn_submit_quiz`** (`SECURITY DEFINER`, `service_role`): lee `quiz_questions.correcta` server-side, mapea opciones barajadas, calcula score, `passed = score ≥ 80`, inserta intento, cierra sesión, emite OB3 con folio **aleatorio** `HIDRIA-MDOHI-<año>-<12 hex>`, `proof` **ES256** (ECDSA P-256, JSON canónico) con clave privada en secret manager y `kid`/`verificationMethod` público, `sha256` del JSON final, sujeto **opaco** (hash sin UUID), feedback solo `{question_id, acerto}`, `audit_log`/`api_idempotency` en una transacción.
+- **RPC `fn_submit_quiz`** (`SECURITY DEFINER`, `service_role`): lee `quiz_questions.correcta` server-side, mapea opciones barajadas, calcula score, `passed = score ≥ 80`, inserta intento, cierra sesión, emite OB3 con folio **aleatorio** `HIDRIA-MDOHI-<año>-<12 hex>`, la insignia se inserta **unsigned** (`signed_at NULL`) y **EF-11** la firma con **ES256** (ECDSA P-256, JSON canónico), persistiendo proof/hash/kid/`signed_at` y auditoría vía `fn_set_badge_signature`; la clave privada nunca va a la BD. Sujeto **opaco**, feedback solo `{question_id, acerto}`.
 - **Candado del banco:** `quiz_questions`/`correcta` siguen solo `service_role`; `authenticated` usa `v_quiz_questions` (sin `correcta`).
 - Seed existente: 8 módulos y 16 reactivos metodológicos (docs/08); el MVP baraja 10 del banco. Sin datos reales.
 

@@ -188,8 +188,6 @@ export function createSupabaseAulaClient(
           headers,
           body: JSON.stringify({
             ...args,
-            p_badge_key: badgePrivateKey,
-            p_badge_kid: badgeKid,
           }),
         },
       );
@@ -268,8 +266,10 @@ export function createSupabaseAulaClient(
     },
     saveBadge: async (
       badgeId: string,
+      userId: string,
       jsonLd: Record<string, unknown>,
       sha256: string,
+      kid: string,
     ) => {
       const payload = await requestJson(
         `${supabaseUrl}/rest/v1/rpc/fn_set_badge_signature`,
@@ -278,8 +278,10 @@ export function createSupabaseAulaClient(
           headers,
           body: JSON.stringify({
             p_badge_id: badgeId,
+            p_user_id: userId,
             p_json_ld: jsonLd,
             p_sha256: sha256,
+            p_kid: kid,
           }),
         },
       );
@@ -299,7 +301,7 @@ export function createSupabaseAulaClient(
     },
     fetchBadgeByFolio: async (folio) => {
       const query = `folio=eq.${encodeURIComponent(folio)}` +
-        `&select=id,folio,json_ld,sha256,issued_at,revoked_at&limit=1`;
+        `&select=id,folio,json_ld,sha256,issued_at,signed_at,revoked_at&limit=1`;
       const payload = await requestJson(
         `${supabaseUrl}/rest/v1/open_badges?${query}`,
         {
@@ -320,6 +322,7 @@ export function createSupabaseAulaClient(
         jsonLd: row.json_ld as Record<string, unknown>,
         sha256: row.sha256,
         issuedAt: typeof row.issued_at === "string" ? row.issued_at : "",
+        signedAt: typeof row.signed_at === "string" ? row.signed_at : null,
         revokedAt: typeof row.revoked_at === "string" ? row.revoked_at : null,
       };
     },
@@ -333,6 +336,9 @@ export function createAulaRuntime(
   const ef = createEfRuntimeConfig(env, fetchImpl);
   return {
     config: { auth: ef.auth, cors: ef.cors },
-    deps: { client: createSupabaseAulaClient(env, fetchImpl) },
+    deps: {
+      client: createSupabaseAulaClient(env, fetchImpl),
+      kid: env.BADGE_SIGNING_KID?.trim() || "k1",
+    },
   };
 }

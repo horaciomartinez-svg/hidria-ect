@@ -81,6 +81,7 @@ function makeFake(options: {
           },
           sha256: "a".repeat(64),
           issuedAt: "2026-12-05T00:00:00Z",
+          signedAt: "2026-12-05T00:00:00Z",
           revokedAt: null,
         },
       ),

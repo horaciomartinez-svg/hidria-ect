@@ -52,8 +52,10 @@ export interface AulaClient {
   }>;
   readonly saveBadge: (
     badgeId: string,
+    userId: string,
     jsonLd: Record<string, unknown>,
     sha256: string,
+    kid: string,
   ) => Promise<void>;
   readonly fetchBadgeByFolio: (folio: string) => Promise<
     {
@@ -62,6 +64,7 @@ export interface AulaClient {
       jsonLd: Record<string, unknown>;
       sha256: string;
       issuedAt: string;
+      signedAt: string | null;
       revokedAt: string | null;
     } | null
   >;
@@ -76,6 +79,7 @@ export interface AulaDeps {
   readonly client: AulaClient;
   readonly now?: () => Date;
   readonly random?: () => number;
+  readonly kid?: string;
 }
 
 type Route =
@@ -276,7 +280,13 @@ async function handleSubmit(
     const signed = await deps.client.signBadge(
       badge.json_ld as Record<string, unknown>,
     );
-    await deps.client.saveBadge(badge.id, signed.jsonLd, signed.sha256);
+    await deps.client.saveBadge(
+      badge.id,
+      context.userId,
+      signed.jsonLd,
+      signed.sha256,
+      deps.kid ?? "k1",
+    );
     data.badge = { ...badge, json_ld: signed.jsonLd, sha256: signed.sha256 };
   }
   return json(request, config, data);
@@ -315,10 +325,11 @@ async function handleVerify(
   if (badge === null) {
     throw new ApiError("NOT_FOUND", "Credencial no encontrada.");
   }
-  const signatureValid = await deps.client.verifyBadge({
-    jsonLd: badge.jsonLd,
-    sha256: badge.sha256,
-  });
+  const signatureValid = badge.signedAt !== null &&
+    await deps.client.verifyBadge({
+      jsonLd: badge.jsonLd,
+      sha256: badge.sha256,
+    });
   return json(request, config, {
     verified: badge.revokedAt === null && signatureValid,
     revoked_at: badge.revokedAt,

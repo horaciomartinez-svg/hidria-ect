@@ -30,8 +30,10 @@ create table if not exists public.open_badges (
   folio text not null unique,
   achievement text not null default 'Taller MD-OHI',
   json_ld jsonb not null,
-  sha256 text not null,
+  sha256 text not null default '',
   issued_at timestamptz not null default now(),
+  signed_at timestamptz,
+  signature_kid text,
   revoked_at timestamptz
 );
 
@@ -49,16 +51,14 @@ grant all on public.quiz_sessions to service_role;
 grant all on public.open_badges to service_role;
 
 -- Respuesta JSON de calificación + insignia, en una transacción.
-drop function if exists public.fn_submit_quiz(uuid,uuid,jsonb,text,text);
+drop function if exists public.fn_submit_quiz(uuid,uuid,jsonb,text,text,text,text);
 
 create or replace function public.fn_submit_quiz(
   p_user_id uuid,
   p_session_id uuid,
   p_answers jsonb,
   p_idempotency_key text default null,
-  p_request_hash text default null,
-  p_badge_key text default null,
-  p_badge_kid text default 'k1'
+  p_request_hash text default null
 ) returns jsonb language plpgsql security definer set search_path=public,extensions,pg_temp as $$
 declare
   v_key text := nullif(p_idempotency_key, '');
@@ -86,10 +86,6 @@ begin
   if p_user_id is null or p_session_id is null or p_answers is null
      or jsonb_typeof(p_answers) <> 'array' then
     return jsonb_build_object('ok', false, 'code', 'VALIDATION_ANSWERS', 'message', 'Respuestas incompletas.');
-  end if;
-
-  if p_badge_key is null or length(p_badge_key) < 32 then
-    return jsonb_build_object('ok', false, 'code', 'INTERNAL_ERROR', 'message', 'Firma de insignia no configurada.');
   end if;
 
   if v_key is not null then
@@ -174,36 +170,23 @@ begin
           'criteria', jsonb_build_object('narrative', 'Calificación server-side ≥ 80 en el examen del Aula MD-OHI.')
         )
       ),
-      'evidence', jsonb_build_array(jsonb_build_object('id', 'urn:hidria:evidence:' || encode(digest('evidence:' || v_attempt_id::text, 'sha256'), 'hex'), 'type', jsonb_build_array('Evidence'), 'name', 'Intento de examen')),
-      'proof', jsonb_build_object('type', 'DataIntegrityProof', 'cryptosuite', 'sha256', 'created', now(), 'proofPurpose', 'assertionMethod', 'verificationMethod', 'https://hidria-staging.pages.dev/issuer#hmac-sha256-' || p_badge_kid)
+      'evidence', jsonb_build_array(jsonb_build_object('id', 'urn:hidria:evidence:' || encode(digest('evidence:' || v_attempt_id::text, 'sha256'), 'hex'), 'type', jsonb_build_array('Evidence'), 'name', 'Intento de examen'))
     );
-    -- Canonicalización explícita compartida con EF (sin JSON.stringify/jsonb::text):
-    -- folio|subject|achievement|evidence|validFrom.
-    v_canonical := v_folio || '|' ||
-      (v_json->'credentialSubject'->>'id') || '|' ||
-      (v_json->'credentialSubject'->'achievement'->>'id') || '|' ||
-      (v_json->'evidence'->0->>'id') || '|' ||
-      (v_json->>'validFrom');
-    v_json := v_json || jsonb_build_object('proof', (v_json->'proof') || jsonb_build_object(
-      'proofValue', encode(hmac(v_canonical, p_badge_key, 'sha256'), 'hex'),
-      'cryptosuite', 'hmac-sha256'
-    ));
-    -- SEC-PR121-03: sha256 cubre el JSON-LD final (incluye proofValue).
-    v_hash := encode(digest(v_json::text, 'sha256'), 'hex');
+    -- Firma ES256 en EF (B1/B4): se inserta unsigned y signed_at NULL hasta fn_set_badge_signature.
     insert into public.open_badges(user_id, attempt_id, folio, json_ld, sha256)
-    values (p_user_id, v_attempt_id, v_folio, v_json, v_hash)
+    values (p_user_id, v_attempt_id, v_folio, v_json, '')
     returning id into v_badge_id;
   end if;
 
   v_audit := public.fn_audit_write(p_user_id, 'sign', 'quiz_attempts', v_attempt_id::text,
-    jsonb_build_object('score', v_score, 'passed', v_passed, 'folio', v_folio, 'sha256', v_hash, 'idempotency_key', v_key));
+    jsonb_build_object('score', v_score, 'passed', v_passed, 'folio', v_folio, 'badge_pending_signature', v_badge_id is not null, 'idempotency_key', v_key));
 
   v_resp := jsonb_build_object('ok', true, 'replayed', false, 'data', jsonb_build_object(
     'attempt_id', v_attempt_id,
     'score', v_score,
     'passed', v_passed,
     'retroalimentacion', v_feedback,
-    'badge', case when v_passed then jsonb_build_object('id', v_badge_id, 'folio', v_folio, 'json_ld', v_json, 'sha256', v_hash) else null end,
+    'badge', case when v_passed then jsonb_build_object('id', v_badge_id, 'folio', v_folio, 'json_ld', v_json, 'sha256', '') else null end,
     'audit_ref', v_audit
   ));
 
@@ -214,25 +197,32 @@ begin
   return v_resp;
 end; $$;
 
-revoke all on function public.fn_submit_quiz(uuid,uuid,jsonb,text,text,text,text) from public, anon, authenticated;
-grant execute on function public.fn_submit_quiz(uuid,uuid,jsonb,text,text,text,text) to service_role;
+revoke all on function public.fn_submit_quiz(uuid,uuid,jsonb,text,text) from public, anon, authenticated;
+grant execute on function public.fn_submit_quiz(uuid,uuid,jsonb,text,text) to service_role;
 
--- SEC-PR121-03: EF-11 firma el JSON-LD con ES256 y persiste el proof final.
+-- SEC-PR121-03: EF-11 firma el JSON-LD con ES256 y persiste el proof final + auditoría.
 create or replace function public.fn_set_badge_signature(
   p_badge_id uuid,
+  p_user_id uuid,
   p_json_ld jsonb,
-  p_sha256 text
+  p_sha256 text,
+  p_kid text
 ) returns jsonb language plpgsql security definer set search_path=public,extensions,pg_temp as $$
+declare v_audit text;
 begin
-  if p_badge_id is null or p_json_ld is null or p_sha256 is null or length(p_sha256) <> 64 then
+  if p_badge_id is null or p_user_id is null or p_json_ld is null or p_sha256 is null or length(p_sha256) <> 64 then
     return jsonb_build_object('ok', false, 'code', 'VALIDATION_PARAMETRO_REQUERIDO', 'message', 'Firma incompleta.');
   end if;
-  update public.open_badges set json_ld = p_json_ld, sha256 = p_sha256 where id = p_badge_id;
+  update public.open_badges
+     set json_ld = p_json_ld, sha256 = p_sha256, signed_at = coalesce(signed_at, now()), signature_kid = p_kid
+   where id = p_badge_id and user_id = p_user_id;
   if not found then
     return jsonb_build_object('ok', false, 'code', 'NOT_FOUND', 'message', 'Insignia inexistente.');
   end if;
-  return jsonb_build_object('ok', true, 'data', jsonb_build_object('badge_id', p_badge_id, 'sha256', p_sha256));
+  v_audit := public.fn_audit_write(p_user_id, 'sign', 'open_badges', p_badge_id::text,
+    jsonb_build_object('sha256', p_sha256, 'kid', p_kid));
+  return jsonb_build_object('ok', true, 'data', jsonb_build_object('badge_id', p_badge_id, 'sha256', p_sha256, 'audit_ref', v_audit));
 end; $$;
 
-revoke all on function public.fn_set_badge_signature(uuid,jsonb,text) from public, anon, authenticated;
-grant execute on function public.fn_set_badge_signature(uuid,jsonb,text) to service_role;
+revoke all on function public.fn_set_badge_signature(uuid,uuid,jsonb,text,text) from public, anon, authenticated;
+grant execute on function public.fn_set_badge_signature(uuid,uuid,jsonb,text,text) to service_role;
