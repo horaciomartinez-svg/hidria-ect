@@ -95,6 +95,13 @@ export function buildGantt(items: GanttItem[]): GanttChart {
   };
 }
 
+/** Neutraliza inyección de fórmulas CSV (Excel/Sheets) en celdas de usuario. */
+function csvCell(value: string): string {
+  const text = String(value);
+  const guarded = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+  return `"${guarded.replace(/"/g, '""')}"`;
+}
+
 /** CSV/JSON exportable del plan (sin HTML ni datos de otros tenants). */
 export function planAsCsv(items: GanttItem[]): string {
   const header = 'accion,responsable,hito,estado,inicio_base,fin_base,inicio_actual,fin_actual,dependencia';
@@ -108,6 +115,6 @@ export function planAsCsv(items: GanttItem[]): string {
     item.fecha_inicio_actual,
     item.fecha_fin_actual,
     item.depende_de ? `${item.dependencia_tipo}:${item.depende_de}` : '',
-  ].map((value) => `"${String(value).replace(/"/g, '""')}"`).join(','));
+  ].map((value) => csvCell(String(value))).join(','));
   return [header, ...rows].join('\n');
 }

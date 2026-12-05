@@ -14,6 +14,27 @@ alter table public.action_plan_items
 
 create index if not exists idx_planitems_depende on public.action_plan_items(depende_de);
 
+-- SEC-PR125-01: una dependencia solo puede apuntar a una acción del mismo plan.
+create or replace function public.trg_action_plan_dependency_guard()
+returns trigger language plpgsql set search_path = public, pg_temp as $$
+declare v_plan uuid;
+begin
+  if new.depende_de is null then return new; end if;
+  if new.depende_de = new.id then
+    raise exception 'Una acción no puede depender de sí misma.' using errcode='23514';
+  end if;
+  select plan_id into v_plan from public.action_plan_items where id = new.depende_de;
+  if v_plan is null or v_plan <> new.plan_id then
+    raise exception 'La dependencia debe pertenecer al mismo plan.' using errcode='23514';
+  end if;
+  return new;
+end; $$;
+drop trigger if exists action_plan_dependency_guard on public.action_plan_items;
+create trigger action_plan_dependency_guard
+before insert or update of depende_de, plan_id on public.action_plan_items
+for each row execute function public.trg_action_plan_dependency_guard();
+revoke all on function public.trg_action_plan_dependency_guard() from public, anon, authenticated;
+
 create or replace function public.fn_avance_plan(
   p_diagnostic_id uuid
 ) returns numeric language sql stable security invoker as $$

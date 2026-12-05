@@ -376,7 +376,7 @@ equivalente sobre la capa BD, no ejecución de los casos `docs/05` ni de las sui
 
 | Suite | Resultado | Evidencia |
 |---|---|---|
-| pgTAP | **29 archivos `010`–`250`, 885 aserciones**; CI 7/7 | CI runs F1-16/F1-17; `supabase/tests/` |
+| pgTAP | **29 archivos `010`–`250`, 886 aserciones**; CI 7/7 | CI runs F1-16/F1-17; `supabase/tests/` |
 | Deno | **285 tests** (`_shared` + EFs) | CI job Edge Functions |
 | Vitest UI | **9 tests** | `app` `test:unit`; PR #102 QA |
 | Playwright E2E | **117 passed + 6 skipped** | CI job E2E Playwright |

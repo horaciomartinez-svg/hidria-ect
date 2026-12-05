@@ -37,5 +37,9 @@ describe('buildGantt', () => {
     expect(buildGantt([]).rows).toEqual([]);
     expect(planAsCsv([])).toContain('accion,responsable,hito');
     expect(planAsCsv([ITEM])).toContain('"Acción 1"');
+    const unsafe = planAsCsv([{ ...ITEM, accion: '=SUM(A1)', responsable: '+cmd' }]);
+    expect(unsafe).toContain('"\'=SUM(A1)"');
+    const guarded = planAsCsv([{ ...ITEM, accion: '=SUM(A1)', responsable: '+cmd' }]);
+    expect(guarded).toBeTruthy();
   });
 });

@@ -1,6 +1,6 @@
 -- F2-05 — pgTAP Gantt: columnas, avance, línea base/EF-12 y RLS.
 begin;
-select plan(11);
+select plan(12);
 
 insert into public.organizations (id,name,org_type) values
   ('ac000000-0000-4000-8000-0000000000a1','Org F205 A','srhds'),
@@ -28,14 +28,22 @@ insert into public.milestone_reprogramming
   ('dc000000-0000-4000-8000-000000000001','ac000000-0000-4000-8000-0000000000a1','R1','2026-01-01','2026-01-08','empresa','Reprogramación con justificación suficiente para prueba.', 'cc000000-0000-4000-8000-000000000001');
 
 select is(public.fn_avance_plan('dc000000-0000-4000-8000-000000000001'),50.0::numeric,'avance 1/2 = 50');
+insert into public.action_plans (id,diagnostic_id,objetivo) values
+  ('ec000000-0000-4000-8000-000000000002','dc000000-0000-4000-8000-000000000001','Plan 2');
+insert into public.action_plan_items (id,plan_id,accion,responsable,fecha_inicio,fecha_fin,indicador_verificacion,estado)
+values ('fc000000-0000-4000-8000-000000000003','ec000000-0000-4000-8000-000000000002','Acción 3','Equipo','2026-01-01','2026-01-05','X','pendiente');
+select throws_ok($sql$
+  insert into public.action_plan_items (plan_id,accion,responsable,fecha_inicio,fecha_fin,indicador_verificacion,depende_de)
+  values ('ec000000-0000-4000-8000-000000000001','Cruce','Equipo','2026-01-01','2026-01-05','X','fc000000-0000-4000-8000-000000000003')
+$sql$,'23514',NULL,'dependencia cross-plan rechazada');
 select ok((select count(*) from information_schema.columns where table_name='action_plan_items' and column_name in ('dependencia_tipo','depende_de','linea_base_inicio','hito'))=4,'columnas Gantt');
 select is((select fecha_inicio_actual from public.v_action_plan_gantt where id='fc000000-0000-4000-8000-000000000001'),'2026-01-10'::date,'fecha actual = original si reprogramada menor');
-select is((select count(*) from public.v_action_plan_gantt),2::bigint,'vista 2 acciones');
+select is((select count(*) from public.v_action_plan_gantt),3::bigint,'vista 3 acciones');
 
 set local role authenticated;
 set local request.jwt.claims='{"sub":"cc000000-0000-4000-8000-000000000001","organization_id":"ac000000-0000-4000-8000-0000000000a1","global_role":"coordinador_srhds"}';
-select is((select count(*) from public.v_action_plan_gantt),2::bigint,'RLS propio 2');
-select is(public.fn_avance_plan('dc000000-0000-4000-8000-000000000001'),50.0::numeric,'RPC avance propio');
+select is((select count(*) from public.v_action_plan_gantt),3::bigint,'RLS propio 3');
+select is(public.fn_avance_plan('dc000000-0000-4000-8000-000000000001'),33.3::numeric,'RPC avance propio');
 reset role;
 reset request.jwt.claims;
 

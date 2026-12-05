@@ -18,7 +18,7 @@
 
 | Suite | Resultado |
 |---|---|
-| pgTAP | **29 archivos / 885 aserciones**; `250` **11/11** (columnas, avance, base/EF-12, RLS vista/RPC) |
+| pgTAP | **29 archivos / 886 aserciones**; `250` **12/12** (columnas, avance, base/EF-12, RLS vista/RPC) |
 | Deno | **323/323** |
 | Vitest | **28/28** (2 nuevas Gantt) |
 | Playwright | `plan` 2/2 + `reporte` 8/8; export CSV y offline |

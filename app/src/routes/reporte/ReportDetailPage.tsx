@@ -24,6 +24,12 @@ import {
 
 const inputClass = 'w-full rounded-md border border-line px-3 py-2 text-sm disabled:bg-slate-50';
 
+function csvCell(value: string): string {
+  const text = String(value);
+  const guarded = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+  return `"${guarded.replace(/"/g, '""')}"`;
+}
+
 export function ReportDetailPage() {
   const { diagnosticId } = useParams();
   const { claims } = useAuth();
@@ -64,6 +70,34 @@ export function ReportDetailPage() {
   const photoCount = data?.photos.length ?? 0;
   const photoEntries = data?.photoEntries ?? [];
   const matrixOk = useMemo(() => matrix.filter((row) => row.ok).length, [matrix]);
+  const matrixRow = (needle: string) => matrix.find((row) => row.nombre.toLowerCase().includes(needle));
+  const frameworkRows = useMemo(() => [
+    {
+      marco: 'NOM-001/002/003',
+      estado: matrix.length === 0 ? 'Sin datos' : matrixOk === matrix.length ? 'Completo' : 'Parcial',
+      evidencia: `Matriz ${matrixOk}/${matrix.length}`,
+    },
+    {
+      marco: 'BHE / ISO 46001',
+      estado: matrixRow('bhe')?.ok ? 'Validado' : 'Pendiente',
+      evidencia: 'Balance R3',
+    },
+    {
+      marco: 'IVOH',
+      estado: matrixRow('ivoh')?.ok ? 'Validado' : 'Pendiente',
+      evidencia: 'Factores R4',
+    },
+    {
+      marco: 'Alternativas R4',
+      estado: matrixRow('cartera')?.ok ? 'Registradas' : 'Pendientes',
+      evidencia: 'Cartera M9',
+    },
+    {
+      marco: 'ODS 6/9/12/17',
+      estado: reported ? 'Reportado' : 'Pendiente',
+      evidencia: 'Reporte ejecutivo',
+    },
+  ], [matrix, matrixOk, reported]);
   const requiredOpen = matrix.filter((row) => !row.ok);
 
   const submitEmit = async () => {
@@ -182,15 +216,8 @@ export function ReportDetailPage() {
               type="button"
               disabled={!online}
               onClick={() => {
-                const rows = [
-                  ['marco', 'estado', 'evidencia'],
-                  ['NOM-001/002/003', matrixOk === matrix.length ? 'completo' : 'parcial', `matriz ${matrixOk}/${matrix.length}`],
-                  ['BHE / ISO 46001', reporteEmitible ? 'validado' : 'pendiente', 'balance R3'],
-                  ['IVOH', reporteEmitible ? 'validado' : 'pendiente', 'R4'],
-                  ['Alternativas R4', 'registradas', 'cartera M9'],
-                  ['ODS 6/9/12/17', 'reportado', 'reporte ejecutivo'],
-                ];
-                const csv = rows.map((row) => row.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(',')).join('\n');
+                const rows = [['marco', 'estado', 'evidencia'], ...frameworkRows.map((row) => [row.marco, row.estado, row.evidencia])];
+                const csv = rows.map((row) => row.map((value) => csvCell(String(value))).join(',')).join('\n');
                 const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement('a');
@@ -212,7 +239,7 @@ export function ReportDetailPage() {
                   diagnostic,
                   reporte,
                   matriz: matrix,
-                  marcos: ['NOM-001/002/003', 'BHE/ISO 46001', 'IVOH', 'alternativas R4', 'ODS 6/9/12/17'],
+                  marcos: frameworkRows,
                 }, null, 2)], { type: 'application/json' });
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement('a');
@@ -234,11 +261,13 @@ export function ReportDetailPage() {
             <tr><th scope="col" className="py-1 pr-2">Marco</th><th scope="col" className="py-1 pr-2">Estado</th><th scope="col" className="py-1">Evidencia</th></tr>
           </thead>
           <tbody>
-            <tr className="border-t border-line"><td className="py-1 pr-2">NOM-001/002/003</td><td className="py-1 pr-2">{matrixOk === matrix.length ? 'Completo' : 'Parcial'}</td><td className="py-1">Matriz {matrixOk}/{matrix.length}</td></tr>
-            <tr className="border-t border-line"><td className="py-1 pr-2">BHE / ISO 46001</td><td className="py-1 pr-2">{reporteEmitible ? 'Validado' : 'Pendiente'}</td><td className="py-1">Balance R3</td></tr>
-            <tr className="border-t border-line"><td className="py-1 pr-2">IVOH</td><td className="py-1 pr-2">{reporteEmitible ? 'Validado' : 'Pendiente'}</td><td className="py-1">R4</td></tr>
-            <tr className="border-t border-line"><td className="py-1 pr-2">Alternativas R4</td><td className="py-1 pr-2">Registradas</td><td className="py-1">Cartera M9</td></tr>
-            <tr className="border-t border-line"><td className="py-1 pr-2">ODS 6/9/12/17</td><td className="py-1 pr-2">{reported ? 'Reportado' : 'En proceso'}</td><td className="py-1">Reporte ejecutivo</td></tr>
+            {frameworkRows.map((row) => (
+              <tr key={row.marco} className="border-t border-line">
+                <td className="py-1 pr-2">{row.marco}</td>
+                <td className="py-1 pr-2">{row.estado}</td>
+                <td className="py-1">{row.evidencia}</td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </section>
