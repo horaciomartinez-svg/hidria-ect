@@ -18,6 +18,9 @@ create table if not exists public.normative_limits (
   unidad text not null,
   condicion text not null default 'descarga',
   fuente text not null,
+  version_norma text not null default 'MVP-2026',
+  dof_fecha date,
+  revisado_legal boolean not null default false,
   unique (norma_ref, param_code, condicion)
 );
 
@@ -108,7 +111,9 @@ begin
   if (select count(distinct ct.recorded_by) from public.custody_transfers ct
       where ct.sample_id=p_sample_id and ct.recorded_by is not null
         and ct.firma ~ '^[0-9a-f]{64}$' and ct.secuencia between 1 and 3
-        and (ct.secuencia <> 3 or (ct.temperatura_recepcion is not null and ct.integridad_recipiente is true))) < 3 then
+        and (ct.secuencia <> 3 or (ct.temperatura_recepcion is not null and ct.integridad_recipiente is true))) < 3
+     or (select array_agg(ct.secuencia order by ct.secuencia) from public.custody_transfers ct
+         where ct.sample_id=p_sample_id and ct.firma ~ '^[0-9a-f]{64}$') is distinct from array[1,2,3]::smallint[] then
     return jsonb_build_object('ok',false,'code','GATE_CUSTODIA','message','Se requieren 3 transferencias firmadas válidas.');
   end if;
   if p_informe_document_id is not null then
@@ -137,16 +142,25 @@ begin
   for v_item in select * from jsonb_array_elements(p_resultados) loop
     v_estado:=null; v_dictamen:=null; v_limit:=null;
     if coalesce(v_sample.norma_ref,'') in ('NOM-001','NOM-002','NOM-003') then
+      -- SEC-PR118-01: para NOM el dictamen es 100% server-side; el cliente no puede fijarlo.
       select * into v_limit from public.normative_limits
        where norma_ref=v_sample.norma_ref and param_code=v_item->>'param_code'
-       order by limite_max nulls last limit 1;
-    end if;
-    if v_limit.id is not null then
-      v_dictamen := (v_limit.limite_min is null or (v_item->>'valor')::numeric >= v_limit.limite_min)
-        and (v_limit.limite_max is null or (v_item->>'valor')::numeric <= v_limit.limite_max);
-      v_estado := case when v_dictamen then 'cumple' else 'fuera_de_norma' end;
+         and condicion=case v_sample.norma_ref
+           when 'NOM-001' then 'cuerpo_receptor'
+           when 'NOM-002' then 'alcantarillado'
+           else 'reuso' end;
+      if v_limit.id is null then
+        v_estado := 'no_aplica';
+      else
+        if btrim(v_item->>'unidad') <> v_limit.unidad then
+          return jsonb_build_object('ok',false,'code','VALIDATION_RESULTADOS','message','Unidad incompatible con el límite normativo.');
+        end if;
+        v_dictamen := (v_limit.limite_min is null or (v_item->>'valor')::numeric >= v_limit.limite_min)
+          and (v_limit.limite_max is null or (v_item->>'valor')::numeric <= v_limit.limite_max);
+        v_estado := case when v_dictamen then 'cumple' else 'fuera_de_norma' end;
+      end if;
     elsif coalesce(jsonb_typeof(v_item->'dictamen'),'null')='boolean' then
-      -- Compatibilidad F1-14: sin límite normativo se respeta el dictamen del laboratorio.
+      -- Compatibilidad F1-14 solo fuera de NOM: sin límite normativo aplicable.
       v_dictamen := (v_item->>'dictamen')::boolean;
       v_estado := case when v_dictamen then 'cumple' else 'fuera_de_norma' end;
     else
