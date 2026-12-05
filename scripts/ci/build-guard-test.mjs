@@ -41,7 +41,7 @@ function runBuild(caseName, anonKey) {
   rmSync(path.join(TMP_ROOT, caseName), { recursive: true, force: true });
   const result = spawnSync(
     process.execPath,
-    [VITE_BIN, 'build', '--outDir', outDir, '--emptyOutDir', '--minify', 'false', '--logLevel', 'error'],
+    [VITE_BIN, 'build', '--outDir', outDir, '--emptyOutDir', '--logLevel', 'error'],
     {
       cwd: APP_DIR,
       encoding: 'utf8',
