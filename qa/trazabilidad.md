@@ -427,3 +427,17 @@ Sin Supabase real; los flujos con datos siguen cubiertos por las suites por mód
 | UI-OFF-01 | Estado de conexión, cola y sync deshabilitado offline en UI | `tests/e2e/p2-03-offline.spec.ts` (1 passed) |
 
 Sin cambios de esquema; `docs/02` intacto.
+
+## Actualización F2-01 — dictamen automático NOM (2026-12-05)
+
+| Caso | Cobertura | Evidencia |
+|---|---|---|
+| LAB-05 | NOM-003: SST cumple / DQO fuera ⇒ global parcial, límite y norma persistidos | pgTAP `220`; Deno `lab_actions` |
+| LAB-06 | Sin 3 custodias firmadas ⇒ `GATE_CUSTODIA`, sin filas | pgTAP `220`/`190` |
+| LAB-07 | NOM sin `acreditacion_ema` ⇒ `VALIDATION_LAB_NO_ACREDITADO` | pgTAP `220`; E2E laboratorio |
+| LAB-08 | Sin límite ⇒ `no_aplica`/parcial, no inventa umbral | pgTAP `190` (compat) |
+| LAB-09 | Replay `Idempotency-Key` sin duplicados ni segundo audit | pgTAP `190` |
+| LAB-10 | Cliente no edita `lab_results` (append-only 42501) | pgTAP `190`/`220`; E2E |
+| UI-LAB-01 | UI captura valor/unidad, muestra cálculo EF-10 y bloqueo offline | `laboratorio.spec.ts` (9) |
+
+Los límites sembrados son referencia MVP (`normative_limits.fuente`); validar contra texto vigente/condiciones particulares antes de piloto (E4).

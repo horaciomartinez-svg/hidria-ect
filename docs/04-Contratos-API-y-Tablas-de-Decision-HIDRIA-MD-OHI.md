@@ -344,13 +344,13 @@ Cada EF, al completar una operación mutante, inserta en `audit_log` (`action`, 
 
 | Campo | Valor |
 |---|---|
-| Propósito | Registrar resultados y dictamen manual por parámetro, cerrar la muestra y propagar al BHE |
-| Cuerpo | `{ "resultados": [{ "param_code", "valor", "unidad", "metodo"?, "dictamen": boolean }], "informe_document_id"?: uuid }`; debe incluir **todos** los `params_solicitados` (sin duplicados/extras); 1–50 filas |
+| Propósito | Registrar resultados y **calcular el dictamen por parámetro** contra `normative_limits` (NOM-001/002/003), cerrar la muestra y propagar al BHE |
+| Cuerpo | `{ "resultados": [{ "param_code", "valor", "unidad", "metodo"? }], "informe_document_id"?: uuid }`; debe incluir **todos** los `params_solicitados` (sin duplicados/extras); 1–50 filas. `dictamen` solo se acepta por compatibilidad F1-14 cuando la muestra no tiene norma oficial; para NOM-001/002/003 se ignora y sin límite ⇒ `no_aplica` |
 | Pre | Rol `coordinador|equipo` + membresía (403 anti-enumeración); muestra del tenant; **3 transferencias de custodia válidas** (misma condición de p4: `recorded_by` distintos, firma hex-64, secuencia/etapa y recepción con temperatura/integridad); `estado` en `colectada|enviada|en_analisis`; parámetros exactos; `norma_ref` `NOM-001/002/003` exige `acreditacion_ema=true`; `informe_document_id` (si viene) mismo diagnóstico/tenant y `upload_status='registered'`; sin dictamen previo |
-| Tx | RPC `fn_register_lab_results` `SECURITY DEFINER`/`service_role`-only, `search_path`, REVOKE: `INSERT lab_results` (append-only, `id/created_by/created_at`), `UPDATE samples` (`estado='resultados_recibidos'`, `dictamen_manual`=`cumple|parcial|no_cumple`, `dictaminado_en/por`), upsert `quality_parameters` del balance vigente `validado_r3` (mayor versión) con `lab_result_id`, `audit_log(action='approve')` e idempotencia `EF-10.dictamen` |
+| Tx | RPC `fn_register_lab_results` `SECURITY DEFINER`/`service_role`-only, `search_path`, REVOKE: `INSERT lab_results` (append-only, `id/created_by/created_at`, `dictamen_estado`, `limite_aplicable`, `norma_ref` calculados desde `normative_limits`), `UPDATE samples` (`estado='resultados_recibidos'`, `dictamen_manual`=`cumple|parcial|no_cumple`, `dictaminado_en/por`), upsert `quality_parameters` del balance vigente `validado_r3` (mayor versión) con `lab_result_id`, `audit_log(action='approve')` e idempotencia `EF-10.dictamen` |
 | Post | Evento `lab_results` y notificación best-effort |
-| Respuesta | `{ sample_id, estado, dictamen_manual, dictamenes:[{param_code, dictamen}] }` |
-| Errores | `GATE_CUSTODIA` (409, P0001) · `CONFLICT_STATE` (409 estado/dictamen previo/idempotencia) · `VALIDATION_RESULTADOS`/`VALIDATION_PARAM_NO_SOLICITADO`/`VALIDATION_LAB_NO_ACREDITADO`/`VALIDATION_INFORME` (422) · `FORBIDDEN_ROLE`/`FORBIDDEN_NOT_MEMBER` (403) · 401 · 500 saneado |
+| Respuesta | `{ sample_id, estado, dictamen_manual, dictamenes:[{param_code, dictamen, estado, limite_aplicable, norma_ref}] }` |
+| Errores | `GATE_CUSTODIA` (409, P0001; sin 3 transferencias firmadas) · `CONFLICT_STATE` (409 estado/dictamen previo/idempotencia) · `VALIDATION_RESULTADOS`/`VALIDATION_PARAM_NO_SOLICITADO`/`VALIDATION_LAB_NO_ACREDITADO`/`VALIDATION_INFORME` (422) · `FORBIDDEN_ROLE`/`FORBIDDEN_NOT_MEMBER` (403) · 401 · 500 saneado |
 | Inmutabilidad | `lab_results` append-only (UPDATE/DELETE 42501); `samples.dictamen_manual/dictaminado_*` solo RPC (42501 directo); segundo dictamen 409; `Idempotency-Key` replay devuelve original |
 
 ## EF-11 — Evaluación del examen del Aula MD-OHI

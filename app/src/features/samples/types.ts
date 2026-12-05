@@ -66,6 +66,9 @@ export interface LabResult {
   unidad: string;
   metodo: string | null;
   dictamen: boolean | null;
+  dictamen_estado: 'cumple' | 'fuera_de_norma' | 'no_aplica' | null;
+  limite_aplicable: string | number | null;
+  norma_ref: string | null;
   created_by: string | null;
   created_at: string;
 }
@@ -75,7 +78,6 @@ export interface LabResultInput {
   valor: string;
   unidad: string;
   metodo: string | null;
-  dictamen: boolean;
 }
 
 export interface Sample {

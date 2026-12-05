@@ -43,7 +43,6 @@ function initialRows(
       valor: current?.valor ?? '',
       unidad: current?.unidad ?? catalog.find((item) => item.code === code)?.unidad_default ?? '',
       metodo: current?.metodo ?? null,
-      dictamen: current?.dictamen ?? true,
     };
   }
   return rows;
@@ -183,6 +182,9 @@ export function LaboratorySection({
                 unidad: '—',
                 metodo: null,
                 dictamen: null,
+                dictamen_estado: null,
+                limite_aplicable: null,
+                norma_ref: null,
                 sample_id: sample.id,
                 created_by: null,
                 created_at: '',
@@ -193,7 +195,13 @@ export function LaboratorySection({
                   <td className="py-1 pr-2">{sanitizeText(row.unidad)}</td>
                   <td className="py-1 pr-2">{sanitizeText(row.metodo ?? '—')}</td>
                   <td className="py-1">
-                    {row.dictamen === true ? 'Cumple' : row.dictamen === false ? 'No cumple' : '—'}
+                    {row.dictamen_estado === 'cumple'
+                      ? 'Cumple'
+                      : row.dictamen_estado === 'fuera_de_norma'
+                        ? 'Fuera de norma'
+                        : row.dictamen_estado === 'no_aplica'
+                          ? 'No aplica'
+                          : '—'}
                   </td>
                 </tr>
               ))}
@@ -237,7 +245,7 @@ export function LaboratorySection({
                   <th scope="col" className="py-1 pr-2 font-medium">Valor</th>
                   <th scope="col" className="py-1 pr-2 font-medium">Unidad</th>
                   <th scope="col" className="py-1 pr-2 font-medium">Método (opcional)</th>
-                  <th scope="col" className="py-1 font-medium">Dictamen</th>
+                  <th scope="col" className="py-1 font-medium">Cálculo EF-10</th>
                 </tr>
               </thead>
               <tbody>
@@ -288,19 +296,9 @@ export function LaboratorySection({
                         />
                       </td>
                       <td className="py-1">
-                        <label htmlFor={`lab-dictamen-${code}`} className="sr-only">Dictamen de {code}</label>
-                        <select
-                          id={`lab-dictamen-${code}`}
-                          value={row.dictamen ? 'true' : 'false'}
-                          onChange={(event) =>
-                            setRows({ ...rows, [code]: { ...row, dictamen: event.target.value === 'true' } })
-                          }
-                          className={inputClass}
-                          data-testid={`lab-dictamen-${code}`}
-                        >
-                          <option value="true">Cumple</option>
-                          <option value="false">No cumple</option>
-                        </select>
+                        <span className="text-[10px] text-slate-500" data-testid={`lab-dictamen-${code}`}>
+                          Automático (NOM)
+                        </span>
                       </td>
                     </tr>
                   );

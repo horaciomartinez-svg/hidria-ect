@@ -34,7 +34,7 @@ export interface LabResultadoInput {
   readonly valor: number;
   readonly unidad: string;
   readonly metodo: string | null;
-  readonly dictamen: boolean;
+  readonly dictamen?: boolean;
 }
 
 export interface LabClient {
@@ -153,10 +153,10 @@ function validateResultados(raw: unknown): LabResultadoInput[] {
         { field: "metodo", param_code: code },
       );
     }
-    if (typeof row.dictamen !== "boolean") {
+    if (row.dictamen !== undefined && typeof row.dictamen !== "boolean") {
       throw new ApiError(
         "VALIDATION_RESULTADOS",
-        "dictamen debe ser boolean.",
+        "dictamen debe ser boolean si se envía.",
         { field: "dictamen", param_code: code },
       );
     }
@@ -165,7 +165,7 @@ function validateResultados(raw: unknown): LabResultadoInput[] {
       valor,
       unidad,
       metodo: metodo === null || metodo.length === 0 ? null : metodo,
-      dictamen: row.dictamen,
+      ...(typeof row.dictamen === "boolean" ? { dictamen: row.dictamen } : {}),
     });
   }
   return result.sort((left, right) =>
@@ -286,7 +286,7 @@ export function createLabHandler(
             valor: row.valor,
             unidad: row.unidad,
             metodo: row.metodo,
-            dictamen: row.dictamen,
+            ...(row.dictamen === undefined ? {} : { dictamen: row.dictamen }),
           })),
           p_informe_document_id: informeDocumentId,
           p_idempotency_key: idempotencyKey,

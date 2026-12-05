@@ -182,6 +182,38 @@ Deno.test("EF-10 200: args RPC, respuesta de dictamen y post-commit", async () =
   assertEquals(recorded.broadcast[0].event, "lab_results");
 });
 
+Deno.test("EF-10 F2-01: omite dictamen y el cálculo queda en la RPC", async () => {
+  const { response, payload, recorded } = await call(
+    {
+      resultados: [
+        { param_code: "PH", valor: 7.1, unidad: "u.pH" },
+        { param_code: "SST", valor: 20, unidad: "mg/L", metodo: "SM" },
+      ],
+    },
+    { origin: "https://app.example" },
+    {
+      rpc: {
+        ok: true,
+        data: {
+          estado: "resultados_recibidos",
+          dictamen_manual: "cumple",
+          dictamenes: [
+            { param_code: "PH", dictamen: true, estado: "cumple" },
+            { param_code: "SST", dictamen: true, estado: "cumple" },
+          ],
+        },
+      },
+    },
+  );
+  assertEquals(response.status, 200);
+  assertEquals(payload.dictamen_manual, "cumple");
+  const rows = recorded.rpcCalls[0].args.p_resultados as Array<
+    Record<string, unknown>
+  >;
+  assertEquals(rows[0].dictamen, undefined);
+  assertEquals(rows[1].dictamen, undefined);
+});
+
 Deno.test("EF-10: alias /samples/{id}/dictamen y informe válido", async () => {
   const { response, recorded } = await call(
     { resultados: RESULTADOS, informe_document_id: INFORME_ID },
