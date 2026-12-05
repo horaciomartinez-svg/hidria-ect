@@ -44,8 +44,17 @@ export interface AulaClient {
     args: Record<string, unknown>,
   ) => Promise<T>;
   readonly verifyBadge: (
-    badge: { jsonLd: Record<string, unknown> },
+    badge: { jsonLd: Record<string, unknown>; sha256?: string },
   ) => Promise<boolean>;
+  readonly signBadge: (jsonLd: Record<string, unknown>) => Promise<{
+    jsonLd: Record<string, unknown>;
+    sha256: string;
+  }>;
+  readonly saveBadge: (
+    badgeId: string,
+    jsonLd: Record<string, unknown>,
+    sha256: string,
+  ) => Promise<void>;
   readonly fetchBadgeByFolio: (folio: string) => Promise<
     {
       id: string;
@@ -258,7 +267,19 @@ async function handleSubmit(
       result.details ?? {},
     );
   }
-  return json(request, config, (result.data ?? {}) as Record<string, unknown>);
+  const data = { ...(result.data ?? {}) } as Record<string, unknown>;
+  const badge = data.badge as Record<string, unknown> | null | undefined;
+  if (
+    badge && typeof badge.id === "string" &&
+    typeof badge.json_ld === "object" && badge.json_ld !== null
+  ) {
+    const signed = await deps.client.signBadge(
+      badge.json_ld as Record<string, unknown>,
+    );
+    await deps.client.saveBadge(badge.id, signed.jsonLd, signed.sha256);
+    data.badge = { ...badge, json_ld: signed.jsonLd, sha256: signed.sha256 };
+  }
+  return json(request, config, data);
 }
 
 const VERIFY_WINDOW_MS = 60_000;

@@ -216,3 +216,23 @@ end; $$;
 
 revoke all on function public.fn_submit_quiz(uuid,uuid,jsonb,text,text,text,text) from public, anon, authenticated;
 grant execute on function public.fn_submit_quiz(uuid,uuid,jsonb,text,text,text,text) to service_role;
+
+-- SEC-PR121-03: EF-11 firma el JSON-LD con ES256 y persiste el proof final.
+create or replace function public.fn_set_badge_signature(
+  p_badge_id uuid,
+  p_json_ld jsonb,
+  p_sha256 text
+) returns jsonb language plpgsql security definer set search_path=public,extensions,pg_temp as $$
+begin
+  if p_badge_id is null or p_json_ld is null or p_sha256 is null or length(p_sha256) <> 64 then
+    return jsonb_build_object('ok', false, 'code', 'VALIDATION_PARAMETRO_REQUERIDO', 'message', 'Firma incompleta.');
+  end if;
+  update public.open_badges set json_ld = p_json_ld, sha256 = p_sha256 where id = p_badge_id;
+  if not found then
+    return jsonb_build_object('ok', false, 'code', 'NOT_FOUND', 'message', 'Insignia inexistente.');
+  end if;
+  return jsonb_build_object('ok', true, 'data', jsonb_build_object('badge_id', p_badge_id, 'sha256', p_sha256));
+end; $$;
+
+revoke all on function public.fn_set_badge_signature(uuid,jsonb,text) from public, anon, authenticated;
+grant execute on function public.fn_set_badge_signature(uuid,jsonb,text) to service_role;

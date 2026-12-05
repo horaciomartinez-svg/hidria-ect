@@ -2,16 +2,42 @@ import { createEfRuntimeConfig } from "./ef_runtime.ts";
 import { ApiError } from "./errors.ts";
 import type { AulaClient, AulaConfig, AulaDeps } from "./aula_actions.ts";
 
-async function hmacSha256Hex(secret: string, message: string): Promise<string> {
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
+function canonicalJson(value: unknown): string {
+  if (
+    value === null || typeof value === "boolean" || typeof value === "number" ||
+    typeof value === "string"
+  ) {
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  if (typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    const keys = Object.keys(record).sort();
+    return `{${
+      keys.map((key) => `${JSON.stringify(key)}:${canonicalJson(record[key])}`)
+        .join(",")
+    }}`;
+  }
+  return "null";
+}
+
+function base64ToBytes(value: string): Uint8Array {
+  const binary = atob(value.replace(/\s+/g, ""));
+  return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+}
+
+function bytesToBase64Url(bytes: Uint8Array): string {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(
+    /=+$/,
+    "",
   );
+}
+
+async function sha256Hex(value: string): Promise<string> {
   const digest = new Uint8Array(
-    await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(message)),
+    await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)),
   );
   return Array.from(digest).map((byte) => byte.toString(16).padStart(2, "0"))
     .join("");
@@ -42,8 +68,11 @@ export function createSupabaseAulaClient(
 ): AulaClient {
   const supabaseUrl = requireEnv(env, "SUPABASE_URL").replace(/\/+$/, "");
   const serviceKey = requireEnv(env, "SUPABASE_SERVICE_ROLE_KEY");
-  const badgeKey = requireEnv(env, "BADGE_SIGNING_KEY");
+  const badgePrivateKey = requireEnv(env, "BADGE_SIGNING_PRIVATE_KEY");
+  const badgePublicKey = requireEnv(env, "BADGE_SIGNING_PUBLIC_KEY");
   const badgeKid = env.BADGE_SIGNING_KID?.trim() || "k1";
+  const badgeIssuer = env.BADGE_ISSUER?.trim() ||
+    "https://hidria-staging.pages.dev/issuer";
   const headers = {
     apikey: serviceKey,
     authorization: `Bearer ${serviceKey}`,
@@ -159,7 +188,7 @@ export function createSupabaseAulaClient(
           headers,
           body: JSON.stringify({
             ...args,
-            p_badge_key: badgeKey,
+            p_badge_key: badgePrivateKey,
             p_badge_kid: badgeKid,
           }),
         },
@@ -172,46 +201,101 @@ export function createSupabaseAulaClient(
       }
       return payload as never;
     },
-    verifyBadge: async (badge: { jsonLd: Record<string, unknown> }) => {
+    verifyBadge: async (
+      badge: { jsonLd: Record<string, unknown>; sha256?: string },
+    ) => {
       const proof = badge.jsonLd.proof;
       if (typeof proof !== "object" || proof === null) return false;
       const proofRecord = proof as Record<string, unknown>;
       const proofValue = proofRecord.proofValue;
       if (typeof proofValue !== "string") return false;
-      const subject = badge.jsonLd.credentialSubject as
-        | Record<string, unknown>
-        | undefined;
-      const achievement = subject?.achievement as
-        | Record<string, unknown>
-        | undefined;
-      const evidence = Array.isArray(badge.jsonLd.evidence)
-        ? badge.jsonLd.evidence[0] as Record<string, unknown> | undefined
-        : undefined;
-      const credentialId = badge.jsonLd.id;
-      const folio = typeof credentialId === "string"
-        ? credentialId.replace(/^urn:hidria:credential:/, "")
-        : "";
-      const validFrom = badge.jsonLd.validFrom;
-      if (
-        !subject || typeof subject.id !== "string" ||
-        !achievement || typeof achievement.id !== "string" ||
-        !evidence || typeof evidence.id !== "string" ||
-        typeof validFrom !== "string"
-      ) return false;
-      const canonical = [
-        folio,
-        subject.id,
-        achievement.id,
-        evidence.id,
-        validFrom,
-      ].join("|");
-      const expected = await hmacSha256Hex(badgeKey, canonical);
-      if (expected.length !== proofValue.length) return false;
-      let diff = 0;
-      for (let i = 0; i < expected.length; i += 1) {
-        diff |= expected.charCodeAt(i) ^ proofValue.charCodeAt(i);
+      const unsigned = { ...badge.jsonLd };
+      delete unsigned.proof;
+      const canonical = canonicalJson(unsigned);
+      const publicKey = await crypto.subtle.importKey(
+        "spki",
+        base64ToBytes(badgePublicKey) as unknown as BufferSource,
+        { name: "ECDSA", namedCurve: "P-256" },
+        false,
+        ["verify"],
+      );
+      const signature = base64ToBytes(
+        proofValue.replace(/-/g, "+").replace(/_/g, "/"),
+      );
+      const valid = await crypto.subtle.verify(
+        { name: "ECDSA", hash: "SHA-256" },
+        publicKey,
+        signature as unknown as BufferSource,
+        new TextEncoder().encode(canonical),
+      );
+      if (!valid) return false;
+      if (badge.sha256) {
+        const expected = await sha256Hex(canonicalJson(badge.jsonLd));
+        if (expected !== badge.sha256) return false;
       }
-      return diff === 0;
+      return true;
+    },
+    signBadge: async (jsonLd: Record<string, unknown>) => {
+      const unsigned = { ...jsonLd };
+      delete unsigned.proof;
+      const privateKey = await crypto.subtle.importKey(
+        "pkcs8",
+        base64ToBytes(badgePrivateKey) as unknown as BufferSource,
+        { name: "ECDSA", namedCurve: "P-256" },
+        false,
+        ["sign"],
+      );
+      const signature = new Uint8Array(
+        await crypto.subtle.sign(
+          { name: "ECDSA", hash: "SHA-256" },
+          privateKey,
+          new TextEncoder().encode(canonicalJson(unsigned)),
+        ),
+      );
+      const signed = {
+        ...unsigned,
+        proof: {
+          type: "DataIntegrityProof",
+          cryptosuite: "ecdsa-jcs-2019",
+          created: new Date().toISOString(),
+          proofPurpose: "assertionMethod",
+          verificationMethod: `${badgeIssuer}#${badgeKid}`,
+          proofValue: bytesToBase64Url(signature),
+        },
+      };
+      const digest = await sha256Hex(canonicalJson(signed));
+      return { jsonLd: signed, sha256: digest };
+    },
+    saveBadge: async (
+      badgeId: string,
+      jsonLd: Record<string, unknown>,
+      sha256: string,
+    ) => {
+      const payload = await requestJson(
+        `${supabaseUrl}/rest/v1/rpc/fn_set_badge_signature`,
+        {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            p_badge_id: badgeId,
+            p_json_ld: jsonLd,
+            p_sha256: sha256,
+          }),
+        },
+      );
+      if (typeof payload !== "object" || payload === null) {
+        throw new ApiError(
+          "INTERNAL_ERROR",
+          "No se pudo persistir la firma de la insignia.",
+        );
+      }
+      const result = payload as Record<string, unknown>;
+      if (result.ok !== true) {
+        throw new ApiError(
+          "INTERNAL_ERROR",
+          "No se pudo persistir la firma de la insignia.",
+        );
+      }
     },
     fetchBadgeByFolio: async (folio) => {
       const query = `folio=eq.${encodeURIComponent(folio)}` +

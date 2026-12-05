@@ -61,6 +61,15 @@ function makeFake(options: {
       );
     },
     verifyBadge: () => Promise.resolve(options.badgeValid ?? true),
+    signBadge: (jsonLd) =>
+      Promise.resolve({
+        jsonLd: {
+          ...jsonLd,
+          proof: { type: "DataIntegrityProof", proofValue: "firma" },
+        },
+        sha256: "a".repeat(64),
+      }),
+    saveBadge: () => Promise.resolve(),
     fetchBadgeByFolio: (folio) =>
       Promise.resolve(
         options.badge === false ? null : {
