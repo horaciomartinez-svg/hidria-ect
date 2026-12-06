@@ -25,7 +25,7 @@
 
 | Suite | Resultado |
 |---|---|
-| Deno | **335/335** (10 EF-13: flag off sin BD, provider server-side, hash, rol, SSRF/302, idempotencia atómica, compensación R2) |
+| Deno | **336/336** (11 EF-13: flag off sin BD, provider server-side, hash, rol, SSRF/302, idempotencia atómica, release, compensación R2) |
 | pgTAP | **30 archivos / 896 aserciones**; `260` **14/14** (RPC, constancia, audit, replay, RLS) |
 | Vitest | 28/28 |
 | Playwright | `reporte` 9/9 (flag off/on, offline) |

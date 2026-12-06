@@ -115,6 +115,13 @@ export function createNom151Runtime(
       }
       return { status: "invalid" };
     },
+    releaseIdempotency: async (userId, key) => {
+      await fetchImpl(`${supabaseUrl}/rest/v1/rpc/fn_release_nom151`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ p_user_id: userId, p_key: key }),
+      });
+    },
     stamp: () =>
       Promise.reject(
         new ApiError(

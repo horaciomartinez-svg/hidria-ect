@@ -226,6 +226,7 @@ export function createNom151Handler(
   return async (request: Request): Promise<Response> => {
     const preflight = handlePreflight(request, config.cors);
     if (preflight !== null) return preflight;
+    let releaseTarget: { userId: string; key: string } | null = null;
     try {
       const route = matchNom151Route(request.method, request.url);
       if (route === null || route.documentId === null) {
@@ -257,12 +258,6 @@ export function createNom151Handler(
         resolveRole: deps.client.resolveRole,
         resolveDiagnosticId: () => Promise.resolve(document.diagnosticId),
       });
-      if (!config.enabled) {
-        throw new ApiError(
-          "FEATURE_DISABLED",
-          "Firma NOM-151 pendiente de activación institucional.",
-        );
-      }
       if (document.docType !== "reporte" || document.diagnosticId === null) {
         throw new ApiError(
           "VALIDATION_NOM151",
@@ -329,6 +324,7 @@ export function createNom151Handler(
               : "Idempotency-Key reutilizada con otro payload.",
           );
         }
+        releaseTarget = { userId: context.userId, key: idempotencyKey };
       }
 
       const objectBytes = await deps.client.downloadObject(document.r2Key);
@@ -394,6 +390,12 @@ export function createNom151Handler(
         replayed: result.replayed === true,
       });
     } catch (error) {
+      if (releaseTarget !== null) {
+        await deps.client.releaseIdempotency?.(
+          releaseTarget.userId,
+          releaseTarget.key,
+        ).catch(() => undefined);
+      }
       return errorResponse(error, {
         headers: buildCorsHeaders(request, config.cors),
       });

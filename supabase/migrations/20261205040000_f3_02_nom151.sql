@@ -141,18 +141,17 @@ create or replace function public.fn_reserve_nom151(
 ) returns jsonb language plpgsql security definer
 set search_path = public, pg_temp as $$
 declare v_row public.api_idempotency%rowtype;
-  v_existed boolean;
 begin
   if p_user_id is null or p_key is null or p_request_hash is null then
     return jsonb_build_object('status', 'invalid');
   end if;
-  select exists(
-    select 1 from public.api_idempotency
-     where user_id = p_user_id and endpoint = 'EF-13' and key = p_key
-  ) into v_existed;
   insert into public.api_idempotency(user_id, endpoint, key, request_hash, status_code, completed_at)
   values (p_user_id, 'EF-13', p_key, p_request_hash, 102, null)
-  on conflict (user_id, endpoint, key) do nothing;
+  on conflict (user_id, endpoint, key) do nothing
+  returning * into v_row;
+  if found then
+    return jsonb_build_object('status', 'reserved');
+  end if;
   select * into v_row from public.api_idempotency
    where user_id = p_user_id and endpoint = 'EF-13' and key = p_key
    for update;
@@ -161,9 +160,6 @@ begin
   end if;
   if v_row.response_body is not null then
     return jsonb_build_object('status', 'replay', 'body', v_row.response_body);
-  end if;
-  if not v_existed then
-    return jsonb_build_object('status', 'reserved');
   end if;
   if v_row.status_code = 102 and v_row.created_at < now() - interval '30 seconds' then
     update public.api_idempotency set status_code = 102, created_at = now()

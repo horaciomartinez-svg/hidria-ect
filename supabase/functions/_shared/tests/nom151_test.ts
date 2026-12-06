@@ -39,6 +39,7 @@ interface Recorded {
   registered: Array<Record<string, unknown>>;
   fetched: number;
   deleted: string[];
+  released: string[];
 }
 
 function client(options: {
@@ -52,6 +53,7 @@ function client(options: {
     registered: [],
     fetched: 0,
     deleted: [],
+    released: [],
   };
   return {
     recorded,
@@ -91,6 +93,10 @@ function client(options: {
       },
       deleteConstancia: (key) => {
         recorded.deleted.push(key);
+        return Promise.resolve();
+      },
+      releaseIdempotency: (_userId, key) => {
+        recorded.released.push(key);
         return Promise.resolve();
       },
     },
@@ -279,4 +285,18 @@ Deno.test("EF-13: ok:false de la RPC compensa constancia R2", async () => {
   assertEquals(fake.recorded.uploaded.length, 1);
   assertEquals(fake.recorded.deleted.length, 1);
   assertEquals(fake.recorded.deleted[0].includes("/nom151/"), true);
+});
+
+Deno.test("EF-13: fallo tras reservar libera idempotencia", async () => {
+  const fake = client({
+    rpc: { ok: false, code: "CONFLICT_STATE", message: "conflicto" },
+  });
+  fake.client.reserveIdempotency = () =>
+    Promise.resolve({ status: "reserved" });
+  const { response } = await call(true, fake, {
+    idempotency: "a1000000-0000-4000-8000-000000000003",
+  });
+  assertEquals(response.status, 409);
+  assertEquals(fake.recorded.released.length, 1);
+  assertEquals(fake.recorded.deleted.length, 1);
 });
