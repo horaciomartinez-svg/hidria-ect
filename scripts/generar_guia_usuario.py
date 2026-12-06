@@ -662,7 +662,6 @@ bullets(doc, [
     "Usa el desglose por municipio/corredor y sector para el análisis territorial.",
     "Exporta CSV o JSON solo para uso institucional autorizado.",
 ])
-caption(doc, "M13: tarjetas CAP-01…04 y desglose por corredor/sector con k-anonimato (k ≥ 3).")
 box(doc, "Privacidad", "El tablero no expone razón social, RFC, IDs de empresa, coordenadas ni valores crudos por planta. Los roles autorizados son coordinación SRHDS, administración institucional y observador (el catálogo reconoce el perfil directivo cuando esté asignado). Nunca intentes reidentificar una planta a partir de un grupo pequeño.", "F5EFEA", TEAL)
 
 
