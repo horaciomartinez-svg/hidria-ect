@@ -1,9 +1,9 @@
 # HIDRIA — Informe Fase U1: Calificación IVOH por áreas (modelo de datos)
 
-**Estado:** **U1 implementada y validada localmente; pendiente CI/PR y validación del supervisor.**
+**Estado:** **U1 implementada, validada y CI verde; pendiente validación del supervisor y squash.**
 **Rama:** `feat/U1-ivoh-areas` · **Base:** `main@622391e` (baseline técnico `3687c5b`, Gate G3 VERDE)
-**Migración:** `20261206000000_u1_ivoh_areas.sql` — **repo = 57 migraciones**
-**BD remota:** 56 migraciones al inicio de U1; 0 filas transaccionales; el alta a 57 se hará en la verificación pre-merge, sin datos.
+**Migración:** `20261206000000_u1_ivoh_areas.sql` — **repo = BD = 57 migraciones**
+**BD remota:** **57 migraciones** (migración 57 aplicada y registrada); 0 filas transaccionales; 0 respuestas IVOH.
 **Restricciones respetadas:** sin datos reales, sin cambios a `NOM151_ENABLED`, sin tocar ADR-001…022 ni gates, sin modificar `docs/02`, sin cambios de `app/` ni `supabase/functions/`.
 
 ## 1. Resumen ejecutivo
@@ -34,7 +34,7 @@ No se modificó `docs/02-supabase_schema_hidria_mdohi.sql`, ni `app/`, ni `supab
 | `ivoh_area_factors` | tabla | Catálogo oficial de 6 factores/área (nombre, peso, preguntas esperadas); independiente de `ivoh_factors` v1 |
 | `v_ivoh_factor_detail` | vista | n/m, puntos, máximos, calificación por factor con `ROUND(...,1)`; `NULL` en parcial |
 | `v_ivoh_score_legacy` | vista | Renombre de la vista histórica de captura por factor |
-| `v_ivoh_score` | vista | Compatibilidad temporal con M13/informes; delega en legacy hasta U2 |
+| `v_ivoh_score` | vista | Compatibilidad con M13/informes; definición histórica con `index_version_id` |
 
 Además: 4 índices (factor/orden, factor, diagnostic, question), 6 políticas RLS (1 banco + 4 respuestas + 1 catálogo), 3 triggers (`updated_at`, autoría y candado post-R4), grants explícitos.
 
@@ -99,17 +99,17 @@ La migración se aplicó **dos veces dentro de una transacción** y terminó sin
 
 ### 4.3 CI
 
-Pendiente al emitir este informe; se registrarán los IDs de los runs al abrir el PR y se actualizará este documento antes del squash.
+**CI 6/6 requeridos (8/8 incluyendo jobs auxiliares)** en los runs `47691536607` (PR) y `47691532252` (push), sobre head `44298ecf4d5c9f8278a8ce878773187270293439`. pgTAP incluye 32 archivos/969 aserciones, con U1 55/55.
 
 ## 5. Desviaciones respecto de la instrucción y justificación
 
 1. **Factor del Excel vs. nomenclatura del modelo.** La hoja oficial rotula los bloques como P1–P6 y los códigos P1.1–P6.6; el modelo de datos exige F1–F6. Se transcribió el contenido sin cambios y se mapeó **P1→F1 … P6→F6** para cumplir el CHECK de factor. No se alteró ningún texto, rúbrica ni orden.
 2. **Catálogo `ivoh_area_factors`.** Se añadió una tabla de catálogo con nombres/pesos oficiales de la nueva calificación para no modificar `ivoh_factors` v1 (inmutable) ni los diagnósticos históricos; la vista de detalle usa este catálogo. No sustituye el índice v1, que sigue disponible para M13.
 3. **Vista adicional `v_ivoh_questions`.** La instrucción exige `ivoh_questions` sin SELECT para `authenticated`, pero la UI/EF y la propia vista de detalle necesitan el texto de las preguntas. Se creó una vista de catálogo sin datos sensibles, con el mismo patrón que `v_quiz_questions`; la tabla sigue sin SELECT para `authenticated`.
-4. **Compatibilidad `v_ivoh_score`.** Además de renombrar a `_legacy`, se dejó `v_ivoh_score` como vista temporal que delega en legacy. Es necesaria porque `fn_m13_dashboard` y consultas históricas referencian `v_ivoh_score`; evita romper M13 durante U1. U2 podrá reemplazarla por el cálculo por áreas.
+4. **Compatibilidad `v_ivoh_score`.** Además de renombrar a `_legacy`, se dejó `v_ivoh_score` con la definición histórica (incluye `index_version_id`) para que `fn_m13_dashboard`, la suite 150 y las consultas históricas sigan funcionando. U2 podrá reemplazarla por el cálculo por áreas.
 5. **Índices y triggers.** Se añadieron por rendimiento y consistencia; no cambian el contrato solicitado.
 6. **La suite usa la versión de índice v1 real (`...A1`) y el catálogo `ivoh_area_factors`.** La base remota limpia no conserva `ivoh_index_versions`; el test inserta la versión v1 (`...A1`) si no existe y usa el catálogo oficial dentro de la transacción, con `ROLLBACK`. En CI, la versión v1 ya viene del seed base.
-7. **No se aplicó la migración 57 de forma persistente en la base remota al emitir este informe.** Se validó en transacción y se aplicará en la verificación pre-merge, después de CI y revisión, para no dejar el esquema adelantado al código.
+7. **La migración 57 se aplicó de forma persistente en la base remota** al cierre de este informe, con registro en `schema_migrations` y verificación de 0 respuestas/0 datos transaccionales.
 
 ## 6. Riesgos detectados
 
@@ -141,10 +141,10 @@ U1 deja listo para U2:
 | Verificación | Resultado |
 |---|---|
 | Repo = 57 migraciones | Sí (`supabase/migrations/` 57) |
-| BD remota = 57 | Al inicio 56; se aplicará tras CI |
+| BD remota = 57 | Sí: 57 migraciones; `ivoh_answers=0`, `diagnostics=0`, `auth.users=0` |
 | `docs/02` intacto | Sí; SHA-256 `2A7B6F8888040990B109F580F6BE50F7F03BF7D9FF7B2299D7BD50BC85442CB5` |
 | Sin datos reales | Sí; `auth.users=0`, `diagnostics=0` tras rollback |
 | Sin secretos/PII | Sí; fixtures sintéticas `example.invalid` |
-| CI 6/6 | Pendiente; IDs se añadirán al final |
+| CI 6/6 requeridos | Sí: runs `47691536607`/`47691532252`; 8/8 incluyendo auxiliares |
 
-**Dictamen:** U1 lista para revisión del supervisor; no se inicia U2 hasta validación.
+**Dictamen:** U1 técnicamente cerrada, CI verde y BD=repo=57; lista para validación del supervisor. No se inicia U2 hasta validación.
