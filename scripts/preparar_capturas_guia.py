@@ -1,10 +1,7 @@
 ﻿from pathlib import Path
-from PIL import Image
+from PIL import Image  # noqa: F401  (se conserva la dependencia para futuros recortes)
 cap = Path(__file__).resolve().parents[1] / "docs" / "guia_usuario" / "capturas"
 for f in sorted(cap.glob("zoom-*.png")):
-    if f.name == "zoom-00-login.png":
-        box = (600, 120, 1280, 800)
-    else:
-        box = (385, 150, 1280, 800)
-    Image.open(f).crop(box).save(cap / ("guia-" + f.name[5:]))
-    print("cropped", f.name)
+    # Capturas completas 1280x800: se copian sin recorte para no mutilar la UI.
+    (cap / ("guia-" + f.name[5:])).write_bytes(f.read_bytes())
+    print("copied", f.name)
