@@ -23,6 +23,10 @@ insert into public.diagnostics (id,organization_id,company_id,tipo,estado,fecha_
 insert into public.project_members (diagnostic_id,user_id,organization_id,role) values
   ('de000000-0000-4000-8000-000000000001','ce000000-0000-4000-8000-000000000001','ae000000-0000-4000-8000-0000000000a1','coordinador'),
   ('de000000-0000-4000-8000-000000000002','ce000000-0000-4000-8000-000000000002','ae000000-0000-4000-8000-0000000000b1','equipo');
+insert into public.logbook_entries (id,organization_id,diagnostic_id,clave,folio,responsable_sesion,fecha,horario_inicio,estado,created_by) values
+  ('fa000000-0000-4000-8000-0000000000a1','ae000000-0000-4000-8000-0000000000a1','de000000-0000-4000-8000-000000000001','R4','BIT-R4-U2A','Coord U2','2026-02-10','09:00','cerrada','ce000000-0000-4000-8000-000000000001'),
+  ('fa000000-0000-4000-8000-0000000000b1','ae000000-0000-4000-8000-0000000000b1','de000000-0000-4000-8000-000000000002','R4','BIT-R4-U2B','Coord U2 B','2026-02-10','09:00','cerrada','ce000000-0000-4000-8000-000000000002');
+
 insert into public.water_balances (id,organization_id,diagnostic_id,periodo_anio,mes_inicio,estado,version) values
   ('ee000000-0000-4000-8000-000000000001','ae000000-0000-4000-8000-0000000000a1','de000000-0000-4000-8000-000000000001',2026,1,'validado_r3',1);
 
@@ -112,8 +116,8 @@ select is(public.fn_save_ivoh_answer('ce000000-0000-4000-8000-000000000001','de0
 select is(public.fn_save_ivoh_answer('ce000000-0000-4000-8000-000000000001','de000000-0000-4000-8000-000000000001','P1.1',11,'x',null,null)->>'code','VALIDATION_IVOH_PUNTAJE','score 11 rechazado');
 select is(public.fn_save_ivoh_answer('ce000000-0000-4000-8000-000000000001','de000000-0000-4000-8000-000000000001','P1.1',7,'   ',null,null)->>'code','VALIDATION_IVOH_EVIDENCIA','evidencia vacia rechazada');
 select is(public.fn_ivoh_factor_detail('ce000000-0000-4000-8000-000000000001','de000000-0000-4000-8000-000000000001')->'data'->>'ivoh','5.8','factor detail 5.8');
-select is(public.fn_validate_ivoh_r4_v2('ce000000-0000-4000-8000-000000000001','de000000-0000-4000-8000-000000000001',null,null)->'data'->>'total','5.8','validate 5.8');
-select is(public.fn_validate_ivoh_r4_v2('ce000000-0000-4000-8000-000000000001','de000000-0000-4000-8000-000000000001',null,null)->>'replayed','true','revalidate replay');
+select is(public.fn_validate_ivoh_r4_v2('ce000000-0000-4000-8000-000000000001','de000000-0000-4000-8000-000000000001','fa000000-0000-4000-8000-0000000000a1',null,null)->'data'->>'total','5.8','validate 5.8');
+select is(public.fn_validate_ivoh_r4_v2('ce000000-0000-4000-8000-000000000001','de000000-0000-4000-8000-000000000001','fa000000-0000-4000-8000-0000000000a1',null,null)->>'replayed','true','revalidate replay');
 select is((select count(*) from public.ivoh_evaluations where diagnostic_id='de000000-0000-4000-8000-000000000001'),6::bigint,'6 actas, no duplica');
 select is((select count(*) from public.ivoh_evaluations where diagnostic_id='de000000-0000-4000-8000-000000000001' and estado='validado_r4'),6::bigint,'6 validado_r4');
 reset role;
@@ -132,8 +136,8 @@ insert into public.water_balances (id,organization_id,diagnostic_id,periodo_anio
 insert into public.ivoh_answers (diagnostic_id,question_id,score,evidence)
 select 'de000000-0000-4000-8000-000000000002', id, 5, 'Evidencia B' from public.v_ivoh_questions where code <> 'P1.7';
 set local role service_role;
-select is(public.fn_validate_ivoh_r4_v2('ce000000-0000-4000-8000-000000000002','de000000-0000-4000-8000-000000000002',null,null)->>'code','VALIDATION_IVOH_INCOMPLETO','43/44 rechazado');
-select is(public.fn_validate_ivoh_r4_v2('ce000000-0000-4000-8000-000000000002','de000000-0000-4000-8000-000000000002',null,null)->'details'->>'answered','43','detalle 43');
+select is(public.fn_validate_ivoh_r4_v2('ce000000-0000-4000-8000-000000000002','de000000-0000-4000-8000-000000000002','fa000000-0000-4000-8000-0000000000b1',null,null)->>'code','VALIDATION_IVOH_INCOMPLETO','43/44 rechazado');
+select is(public.fn_validate_ivoh_r4_v2('ce000000-0000-4000-8000-000000000002','de000000-0000-4000-8000-000000000002','fa000000-0000-4000-8000-0000000000b1',null,null)->'details'->>'answered','43','detalle 43');
 reset role;
 
 select * from finish();

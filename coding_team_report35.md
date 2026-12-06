@@ -46,8 +46,8 @@ No se modificó `docs/02`, migraciones 01–57, `NOM151_ENABLED`, ni los ADR apr
 | `/ivoh/{id}/factor-detail` | GET | `{diagnostic_id, factores, ivoh, respondidas, total}` |
 | `/ivoh/{id}/validate-r4` | POST | `{diagnostic_id, total, semaforo, semaforo_label, por_factor, replayed}` |
 
-- `save-answer` valida `code` P1.1–P6.6, score numérico 0–10 y evidencia no vacía; la BD refuerza con CHECK/UNIQUE. Devuelve 400/422 con mensaje claro para el cliente.
-- `validate-r4` exige rol `coordinador`/`equipo`; empresa/observador reciben 403. Rechaza 43/44, checks incompletos y factores incompletos. La captura no se encola: requiere conexión, como CAT.
+- `save-answer` exige BHE validado en R3, valida `code` P1.1–P6.6, score numérico 0–10 y evidencia no vacía; la BD refuerza con CHECK/UNIQUE. Devuelve 400/422 con mensaje claro para el cliente.
+- `validate-r4` exige rol `coordinador`/`equipo`, ficha BIT-R4 cerrada, BHE R3, 44/44, cinco checks y seis factores; empresa/observador reciben 403. El lock por diagnóstico evita dobles aprobaciones concurrentes. La captura no se encola: requiere conexión, como CAT.
 - Idempotencia: `save-answer` y `validate-r4` usan `api_idempotency`; un replay devuelve el mismo resultado y no duplica respuestas ni actas.
 - `v_ivoh_score` calcula desde `v_ivoh_factor_detail` y `ivoh_area_factors`; conserva el fallback legacy para diagnósticos históricos sin respuestas.
 
@@ -70,7 +70,7 @@ Cobertura nueva: save-answer correcto, puntaje 11, evidencia vacía, code invál
 | `150_f1_10_ivoh.sql` | **55/55** (compatibilidad legacy) |
 | Total repo | **33 archivos / 992 aserciones** (CI pgTAP verde) |
 
-Cubre: 5 checks, UNIQUE, RLS cross-tenant, autoría, denegación de escritura directa, save-answer, factor-detail, validate 5.8, replay, 6 actas, semáforo amarillo, 43/44 y `v_ivoh_score` 5.8.
+Cubre: 5 checks, UNIQUE, RLS cross-tenant, autoría, denegación de escritura directa, save-answer, factor-detail (IVOH parcial NULL), validate con ficha 5.8, replay, 6 actas, semáforo amarillo, 43/44 y `v_ivoh_score` 5.8.
 
 ### 4.3 Cálculo oficial
 
@@ -91,11 +91,11 @@ Cubre: 5 checks, UNIQUE, RLS cross-tenant, autoría, denegación de escritura di
 ## 5. Desviaciones y justificaciones
 
 1. **`v_ivoh_score` híbrida.** Para no romper la suite 150 ni M13 mientras no exista captura nueva, la vista usa el cálculo por áreas cuando hay 6 factores completos y cae a `v_ivoh_score_legacy` para diagnósticos históricos sin respuestas. U4 podrá retirar el fallback cuando el PO confirme.
-2. **R4 sin ficha BIT-R4 en el nuevo RPC.** La instrucción U2 exige 44/44 + cinco checks + cálculo; no enumera la ficha R4. Se conserva la ficha como parte del proceso operativo (U3/UI), no como precondición del RPC v2. El gate BHE R3 existente sigue activo por trigger de BD.
+2. **Ficha BIT-R4 obligatoria.** Aunque el prompt de U2 enumera 44/44 + checks + cálculo, docs/04 exige ficha R4 cerrada; el RPC v2 la valida y persiste `ivoh_evaluations.r4_logbook_id`. La ruta legacy también la recibe. El gate BHE R3 se exige antes de capturar/validar.
 3. **`ivoh_r4_checks` sin acción EF dedicada.** La captura de las cinco verificaciones se hará en la UI U3; la tabla y RLS quedan listas. El RPC validate-r4 sólo lee y exige las cinco.
 4. **Candado de `ivoh_evaluations`.** Se mantiene el candado existente (RLS/trigger ADR-015) y se revoca `TRUNCATE`; la escritura de actas queda en el RPC server-side. No se añadió un trigger que rompa la suite histórica 150.
 5. **`ivoh_area_factors` de U1** es la fuente de nombres/pesos; no se modifica `ivoh_factors` v1.
-6. **Puente de compatibilidad M8.** La app actual sigue llamando `score` con 1–6 factores y `validate-r4` con `r4_logbook_id`; U2 conserva ambas rutas sobre los RPC legacy para no romper M8 antes de U3. La ruta nueva `save-answer`/`validate-r4` usa 44 respuestas + 5 checks y no acepta puntajes globales. U3 migrará M8 y el puente se retirará.
+6. **Puente de compatibilidad M8.** La app actual sigue llamando `score` con 1–6 factores; U2 conserva esa ruta sobre el RPC legacy para no romper M8 antes de U3. Para `validate-r4`, la app antigua usa la ficha sin `mode`; el flujo nuevo exige `mode:"areas"` y usa 44 respuestas + 5 checks. U3 migrará M8 y el puente se retirará.
 
 ## 6. Riesgos detectados
 

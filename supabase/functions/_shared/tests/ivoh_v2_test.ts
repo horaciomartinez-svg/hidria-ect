@@ -193,7 +193,10 @@ Deno.test("factor-detail: empresa puede leer", async () => {
 });
 
 Deno.test("validate-r4: éxito devuelve el snapshot 5.8", async () => {
-  const { response, payload, recorded } = await call("validate-r4", {}, {
+  const { response, payload, recorded } = await call("validate-r4", {
+    r4_logbook_id: "fa100000-0000-4000-8000-000000000004",
+    mode: "areas",
+  }, {
     rpc: {
       ok: true,
       data: {
@@ -220,7 +223,10 @@ Deno.test("validate-r4: rol empresa rechazado", async () => {
 });
 
 Deno.test("validate-r4: captura 43/44 devuelve error del RPC", async () => {
-  const { response, payload } = await call("validate-r4", {}, {
+  const { response, payload } = await call("validate-r4", {
+    r4_logbook_id: "fa100000-0000-4000-8000-000000000004",
+    mode: "areas",
+  }, {
     rpc: {
       ok: false,
       code: "VALIDATION_IVOH_INCOMPLETO",
@@ -236,7 +242,10 @@ Deno.test("validate-r4: captura 43/44 devuelve error del RPC", async () => {
 });
 
 Deno.test("validate-r4: checklist incompleto devuelve error", async () => {
-  const { response } = await call("validate-r4", {}, {
+  const { response } = await call("validate-r4", {
+    r4_logbook_id: "fa100000-0000-4000-8000-000000000004",
+    mode: "areas",
+  }, {
     rpc: {
       ok: false,
       code: "VALIDATION_IVOH_CHECKLIST",

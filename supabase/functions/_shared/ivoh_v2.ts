@@ -297,23 +297,29 @@ export function createIvohV2Handler(
         );
       }
       const body = await readJsonObject(request);
-      const legacyFicha = typeof body.r4_logbook_id === "string" &&
+      const ficha = typeof body.r4_logbook_id === "string" &&
           isUuid(body.r4_logbook_id)
         ? body.r4_logbook_id
         : null;
-      if (legacyFicha !== null) {
-        // Compatibilidad M8 pre-U3: el flujo anterior valida 6 factores y ficha R4.
+      if (ficha === null) {
+        throw validation(
+          "r4_logbook_id",
+          "validate-r4 exige una ficha BIT-R4 cerrada (UUID).",
+        );
+      }
+      if (body.mode !== "areas") {
+        // Compatibilidad M8 pre-U3: la app anterior valida 6 factores y ficha R4.
         const requestHash = await sha256Hex(JSON.stringify({
           endpoint: "EF-06.validate-r4",
           diagnostic_id: diagnosticId,
-          r4_logbook_id: legacyFicha,
+          r4_logbook_id: ficha,
         }));
         const result = await deps.client.callRpc<RpcResult>(
           "fn_validate_ivoh_r4",
           {
             p_user_id: context.userId,
             p_diagnostic_id: diagnosticId,
-            p_r4_logbook_id: legacyFicha,
+            p_r4_logbook_id: ficha,
             p_idempotency_key: idempotencyKey,
             p_request_hash: requestHash,
           },
@@ -332,12 +338,14 @@ export function createIvohV2Handler(
       const requestHash = await sha256Hex(JSON.stringify({
         endpoint,
         diagnostic_id: diagnosticId,
+        r4_logbook_id: ficha,
       }));
       const result = await deps.client.callRpc<RpcResult>(
         "fn_validate_ivoh_r4_v2",
         {
           p_user_id: context.userId,
           p_diagnostic_id: diagnosticId,
+          p_r4_logbook_id: ficha,
           p_idempotency_key: idempotencyKey,
           p_request_hash: requestHash,
         },

@@ -62,6 +62,12 @@ create policy ivoh_r4_checks_upd on public.ivoh_r4_checks
 create or replace function public.trg_ivoh_r4_checks_author()
 returns trigger language plpgsql security definer set search_path=public,pg_temp as $$
 begin
+  if tg_op = 'UPDATE' then
+    if new.diagnostic_id is distinct from old.diagnostic_id
+       or new.check_code is distinct from old.check_code then
+      raise exception 'IVOH: claves de check R4 inmutables.' using errcode='42501';
+    end if;
+  end if;
   if auth.uid() is not null then
     if tg_op = 'INSERT' then
       new.checked_by := auth.uid();
@@ -142,6 +148,10 @@ begin
      or not exists (select 1 from public.profiles p where p.user_id=p_user_id and p.organization_id=v_diag.organization_id) then
     return jsonb_build_object('ok',false,'code','FORBIDDEN_NOT_MEMBER','message','Diagnóstico/tenant inválido.');
   end if;
+  if not exists (select 1 from public.water_balances wb
+                 where wb.diagnostic_id=p_diagnostic_id and wb.estado='validado_r3') then
+    return jsonb_build_object('ok',false,'code','GATE_BHE_R3','message','El BHE no está validado en R3.');
+  end if;
   select * into v_question from public.ivoh_questions where code=p_code and activo=true and version='v1';
   if not found then
     return jsonb_build_object('ok',false,'code','VALIDATION_IVOH_PREGUNTA','message','Código de pregunta inválido.');
@@ -203,7 +213,8 @@ begin
     'puntos_maximos', puntos_maximos,
     'calificacion', calificacion,
     'completo', completo
-  ) order by factor_code), '[]'::jsonb), round(sum(peso * calificacion),1)
+  ) order by factor_code), '[]'::jsonb),
+    case when count(calificacion) = 6 then round(sum(peso * calificacion),1) else null end
     into v_rows, v_total
     from public.v_ivoh_factor_detail where diagnostic_id=p_diagnostic_id;
   return jsonb_build_object('ok',true,'data',jsonb_build_object(
@@ -214,21 +225,26 @@ end; $$;
 revoke all on function public.fn_ivoh_factor_detail(uuid,uuid) from public, anon, authenticated;
 grant execute on function public.fn_ivoh_factor_detail(uuid,uuid) to service_role;
 
--- 5. RPC validate-r4 v2: 44/44 + 5 checks + cálculo por áreas + acta inmutable.
+-- 5. RPC validate-r4 v2: ficha R4 cerrada + 44/44 + 5 checks + cálculo por áreas.
+drop function if exists public.fn_validate_ivoh_r4_v2(uuid,uuid,text,text);
 create or replace function public.fn_validate_ivoh_r4_v2(
-  p_user_id uuid, p_diagnostic_id uuid,
+  p_user_id uuid, p_diagnostic_id uuid, p_r4_logbook_id uuid,
   p_idempotency_key text default null, p_request_hash text default null
 ) returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
 declare
   v_key text := nullif(p_idempotency_key, '');
   v_existing public.api_idempotency%rowtype;
-  v_role text; v_diag public.diagnostics%rowtype;
+  v_role text; v_diag public.diagnostics%rowtype; v_ficha uuid;
   v_answered int; v_checks int; v_factors int; v_total numeric;
   v_semaforo text; v_label text; v_por jsonb; v_audit text; v_resp jsonb;
 begin
-  if p_user_id is null or p_diagnostic_id is null then
+  if p_user_id is null or p_diagnostic_id is null or p_r4_logbook_id is null then
     return jsonb_build_object('ok',false,'code','VALIDATION_PARAMETRO_REQUERIDO','message','Parámetros incompletos.');
   end if;
+  -- B6: serializa por diagnóstico para que dos Idempotency-Key concurrentes
+  -- no produzcan doble aprobación/auditoría.
+  perform pg_advisory_xact_lock(hashtext('EF-06.validate-r4:diag:'||p_diagnostic_id::text));
+
   if v_key is not null then
     perform pg_advisory_xact_lock(hashtext('EF-06.validate-r4:'||p_user_id::text||':'||v_key));
     select * into v_existing from public.api_idempotency
@@ -251,6 +267,17 @@ begin
   if not found or v_diag.estado <> 'activo'
      or not exists (select 1 from public.profiles p where p.user_id=p_user_id and p.organization_id=v_diag.organization_id) then
     return jsonb_build_object('ok',false,'code','FORBIDDEN_NOT_MEMBER','message','Diagnóstico/tenant inválido.');
+  end if;
+  if not exists (select 1 from public.water_balances wb
+                 where wb.diagnostic_id=p_diagnostic_id and wb.estado='validado_r3') then
+    return jsonb_build_object('ok',false,'code','GATE_BHE_R3','message','El BHE no está validado en R3.');
+  end if;
+  select le.id into v_ficha from public.logbook_entries le
+   where le.id=p_r4_logbook_id and le.diagnostic_id=p_diagnostic_id
+     and le.clave='R4' and le.estado='cerrada';
+  if v_ficha is null then
+    return jsonb_build_object('ok',false,'code','GATE_R4_FICHA',
+      'message','validate-r4 exige una ficha BIT-R4 cerrada del diagnóstico.');
   end if;
   if exists (select 1 from public.ivoh_evaluations e
              where e.diagnostic_id=p_diagnostic_id and e.version_id=v_diag.index_version_id and e.estado='validado_r4') then
@@ -301,22 +328,24 @@ begin
   select nivel,label into v_semaforo,v_label from public.ivoh_semaforo
    where v_total >= min_total and v_total <= max_total limit 1;
 
-  insert into public.ivoh_evaluations (diagnostic_id,version_id,factor_code,puntaje,justificacion,evidencia,estado)
+  insert into public.ivoh_evaluations (diagnostic_id,version_id,factor_code,puntaje,justificacion,evidencia,estado,r4_logbook_id)
   select p_diagnostic_id, v_diag.index_version_id, d.factor_code, d.calificacion,
     'Calculado por áreas (U2)', jsonb_build_array(jsonb_build_object(
       'tipo','indicador','ref','v_ivoh_factor_detail',
       'preguntas_calificadas',d.preguntas_calificadas)),
-    'validado_r4'
+    'validado_r4', v_ficha
   from public.v_ivoh_factor_detail d
    where d.diagnostic_id=p_diagnostic_id and d.calificacion is not null
   on conflict (diagnostic_id,version_id,factor_code) do update
     set puntaje=excluded.puntaje, justificacion=excluded.justificacion,
-        evidencia=excluded.evidencia, estado='validado_r4', updated_at=now()
+        evidencia=excluded.evidencia, estado='validado_r4',
+        r4_logbook_id=excluded.r4_logbook_id, updated_at=now()
     where public.ivoh_evaluations.estado <> 'validado_r4';
 
   update public.diagnostics set ivoh_actual=v_total, updated_at=now() where id=p_diagnostic_id;
   v_audit := public.fn_audit_write(p_user_id,'approve','ivoh_evaluations',p_diagnostic_id::text,
-    jsonb_build_object('total',v_total,'semaforo',v_semaforo,'checks',v_checks,'answered',v_answered,'idempotency_key',v_key));
+    jsonb_build_object('total',v_total,'semaforo',v_semaforo,'checks',v_checks,'answered',v_answered,
+      'ficha_r4_id',v_ficha,'idempotency_key',v_key));
   v_resp := jsonb_build_object('ok',true,'replayed',false,
     'data',jsonb_build_object('diagnostic_id',p_diagnostic_id,'total',v_total,
       'semaforo',v_semaforo,'semaforo_label',v_label,'por_factor',v_por),
@@ -327,8 +356,8 @@ begin
   end if;
   return v_resp;
 end; $$;
-revoke all on function public.fn_validate_ivoh_r4_v2(uuid,uuid,text,text) from public, anon, authenticated;
-grant execute on function public.fn_validate_ivoh_r4_v2(uuid,uuid,text,text) to service_role;
+revoke all on function public.fn_validate_ivoh_r4_v2(uuid,uuid,uuid,text,text) from public, anon, authenticated;
+grant execute on function public.fn_validate_ivoh_r4_v2(uuid,uuid,uuid,text,text) to service_role;
 
 -- 6. v_ivoh_score por áreas; fallback legacy mientras no haya 44 respuestas.
 create or replace view public.v_ivoh_score
@@ -343,6 +372,10 @@ with area as (
   join public.diagnostics diag on diag.id=d.diagnostic_id
   join public.ivoh_area_factors f on f.factor_code=d.factor_code
   where d.calificacion is not null
+    and exists (select 1 from public.ivoh_evaluations e
+                where e.diagnostic_id=d.diagnostic_id
+                  and e.version_id=diag.index_version_id
+                  and e.estado='validado_r4')
   group by d.diagnostic_id, diag.index_version_id
   having count(*) = 6
 )
