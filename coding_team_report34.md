@@ -12,14 +12,14 @@ La Fase U1 incorpora el **modelo de datos de la Nueva Herramienta de Calificaci�
 
 Se añadió la vista `v_ivoh_factor_detail`, que calcula por factor: preguntas totales, calificadas, puntos obtenidos, puntos máximos y calificación con **redondeo único a un decimal**. La vista devuelve `NULL` mientras la captura sea parcial, para no promediar sobre preguntas faltantes. La vista histórica `v_ivoh_score` se renombró a `v_ivoh_score_legacy` y se dejó una vista de compatibilidad temporal `v_ivoh_score` para no romper M13 ni informes históricos.
 
-La suite pgTAP nueva, `280_u1_ivoh_areas.sql`, contiene **40 aserciones** y pasó **40/40** en ejecución transaccional contra el esquema remoto (sin persistir cambios). Incluye el ejemplo oficial F1 (7+6+5+7+7+6+4 = 42/70 = 6.0), captura parcial, RLS cross-tenant, grants del banco y restricciones.
+La suite pgTAP nueva, `280_u1_ivoh_areas.sql`, contiene **52 aserciones** y pasó **52/52** en ejecución transaccional contra el esquema remoto (sin persistir cambios). Incluye el ejemplo oficial F1 (7+6+5+7+7+6+4 = 42/70 = 6.0), captura parcial, RLS cross-tenant, grants del banco y restricciones.
 
 ## 2. Cambios y archivos tocados
 
 | Archivo | Cambio |
 |---|---|
 | `supabase/migrations/20261206000000_u1_ivoh_areas.sql` | Migración 57: tablas, seed, RLS, vistas y compatibilidad |
-| `supabase/tests/280_u1_ivoh_areas.sql` | Suite pgTAP U1, 40 aserciones |
+| `supabase/tests/280_u1_ivoh_areas.sql` | Suite pgTAP U1, 52 aserciones |
 | `coding_team_report34.md` | Este informe de cierre |
 
 No se modificó `docs/02-supabase_schema_hidria_mdohi.sql`, ni `app/`, ni `supabase/functions/`, ni `NOM151_ENABLED`, ni migraciones 01–56.
@@ -31,11 +31,12 @@ No se modificó `docs/02-supabase_schema_hidria_mdohi.sql`, ni `app/`, ni `supab
 | `ivoh_questions` | tabla | 44 filas; `code` único; `factor` F1–F6; `orden` único por factor; texto y 4 rúbricas; `version='v1'`; `activo` |
 | `ivoh_answers` | tabla | `UNIQUE(diagnostic_id, question_id)`; `score numeric(3,1) CHECK 0–10`; `evidence text NOT NULL`; auditoría created/updated |
 | `v_ivoh_questions` | vista | Lectura del banco sin exponer la tabla; catálogo público sin PII |
+| `ivoh_area_factors` | tabla | Catálogo oficial de 6 factores/área (nombre, peso, preguntas esperadas); independiente de `ivoh_factors` v1 |
 | `v_ivoh_factor_detail` | vista | n/m, puntos, máximos, calificación por factor con `ROUND(...,1)`; `NULL` en parcial |
 | `v_ivoh_score_legacy` | vista | Renombre de la vista histórica de captura por factor |
 | `v_ivoh_score` | vista | Compatibilidad temporal con M13/informes; delega en legacy hasta U2 |
 
-Además: 4 índices (factor/orden, factor, diagnostic, question), 5 políticas RLS (1 banco + 4 respuestas), 1 trigger `updated_at`, grants explícitos.
+Además: 4 índices (factor/orden, factor, diagnostic, question), 6 políticas RLS (1 banco + 4 respuestas + 1 catálogo), 3 triggers (`updated_at`, autoría y candado post-R4), grants explícitos.
 
 ## 3. Seed oficial y regla de cálculo
 
@@ -75,8 +76,8 @@ F1: 7 + 6 + 5 + 7 + 7 + 6 + 4 = **42/70 → 6.0**. La suite lo verifica en `preg
 | Concepto | Resultado |
 |---|---|
 | Archivo | `supabase/tests/280_u1_ivoh_areas.sql` |
-| Plan | 40 aserciones |
-| Ejecución | **40/40 OK** |
+| Plan | 52 aserciones |
+| Ejecución | **52/52 OK** |
 | Entorno | Transacción contra `zucalshlfcxejpukshxl` con migración 57 y fixtures sintéticas; **ROLLBACK** al final |
 | Datos persistentes | 0 filas; 56 migraciones y `auth.users=0` verificados después del rollback |
 
@@ -85,10 +86,12 @@ Cobertura de la suite:
 2. Códigos P1.1–P6.6, orden único, textos/rúbricas no nulos, transcripción P1.1.
 3. Grants: `authenticated` sin SELECT en `ivoh_questions`; `service_role` con SELECT; vista accesible.
 4. RLS: tenant A ve sus 7 respuestas y no las de B; B no puede insertar en A.
-5. UNIQUE de respuestas; score >10 y <0 rechazados; evidencia NULL rechazada.
-6. Cálculo F1 42/70 = 6.0; seis factores; peso F1=0.15; F2 máximos 80.
-7. Captura parcial 6/7: calificación NULL, `completo=false`.
-8. Compatibilidad `v_ivoh_score_legacy` y `v_ivoh_score`; aislamiento de la vista por tenant.
+5. UNIQUE de respuestas; score >10 y <0 rechazados; evidencia NULL y vacía rechazadas.
+6. Autoría: `created_by/updated_by` forzados a `auth.uid()`; spoof ignorado.
+7. Claves `diagnostic_id`/`question_id` inmutables; rol `empresa` no puede calificar (42501); respuestas bloqueadas tras R4.
+8. Cálculo F1 42/70 = 6.0; seis factores; peso F1=0.15; F2 máximos 80.
+9. Captura parcial 6/7: calificación NULL, `completo=false`.
+10. Checksum de los 44 textos; paridad de columnas legacy/compat; compatibilidad y aislamiento por tenant.
 
 ### 4.2 Idempotencia
 
@@ -101,17 +104,18 @@ Pendiente al emitir este informe; se registrarán los IDs de los runs al abrir e
 ## 5. Desviaciones respecto de la instrucción y justificación
 
 1. **Factor del Excel vs. nomenclatura del modelo.** La hoja oficial rotula los bloques como P1–P6 y los códigos P1.1–P6.6; el modelo de datos exige F1–F6. Se transcribió el contenido sin cambios y se mapeó **P1→F1 … P6→F6** para cumplir el CHECK de factor. No se alteró ningún texto, rúbrica ni orden.
-2. **Vista adicional `v_ivoh_questions`.** La instrucción exige `ivoh_questions` sin SELECT para `authenticated`, pero la UI/EF y la propia vista de detalle necesitan el texto de las preguntas. Se creó una vista de catálogo sin datos sensibles, con el mismo patrón que `v_quiz_questions`; la tabla sigue sin SELECT para `authenticated`.
-3. **Compatibilidad `v_ivoh_score`.** Además de renombrar a `_legacy`, se dejó `v_ivoh_score` como vista temporal que delega en legacy. Es necesaria porque `fn_m13_dashboard` y consultas históricas referencian `v_ivoh_score`; evita romper M13 durante U1. U2 podrá reemplazarla por el cálculo por áreas.
-4. **Índices y trigger `updated_at`.** Se añadieron por rendimiento y consistencia; no cambian el contrato solicitado.
-5. **La suite usa una versión de índice 99 propia (fixture).** La base remota limpia no conserva `ivoh_index_versions`; el test crea su versión y factores dentro de la transacción, y hace ROLLBACK. En CI, la base local parte de los seeds y la versión 99 no colisiona.
-6. **No se aplicó la migración 57 de forma persistente en la base remota al emitir este informe.** Se validó en transacción y se aplicará en la verificación pre-merge, después de CI y revisión, para no dejar el esquema adelantado al código.
+2. **Catálogo `ivoh_area_factors`.** Se añadió una tabla de catálogo con nombres/pesos oficiales de la nueva calificación para no modificar `ivoh_factors` v1 (inmutable) ni los diagnósticos históricos; la vista de detalle usa este catálogo. No sustituye el índice v1, que sigue disponible para M13.
+3. **Vista adicional `v_ivoh_questions`.** La instrucción exige `ivoh_questions` sin SELECT para `authenticated`, pero la UI/EF y la propia vista de detalle necesitan el texto de las preguntas. Se creó una vista de catálogo sin datos sensibles, con el mismo patrón que `v_quiz_questions`; la tabla sigue sin SELECT para `authenticated`.
+4. **Compatibilidad `v_ivoh_score`.** Además de renombrar a `_legacy`, se dejó `v_ivoh_score` como vista temporal que delega en legacy. Es necesaria porque `fn_m13_dashboard` y consultas históricas referencian `v_ivoh_score`; evita romper M13 durante U1. U2 podrá reemplazarla por el cálculo por áreas.
+5. **Índices y triggers.** Se añadieron por rendimiento y consistencia; no cambian el contrato solicitado.
+6. **La suite usa la versión de índice v1 real (`...A1`) y el catálogo `ivoh_area_factors`.** La base remota limpia no conserva `ivoh_index_versions`; el test inserta la versión v1 (`...A1`) si no existe y usa el catálogo oficial dentro de la transacción, con `ROLLBACK`. En CI, la versión v1 ya viene del seed base.
+7. **No se aplicó la migración 57 de forma persistente en la base remota al emitir este informe.** Se validó en transacción y se aplicará en la verificación pre-merge, después de CI y revisión, para no dejar el esquema adelantado al código.
 
 ## 6. Riesgos detectados
 
 | Riesgo | Impacto | Tratamiento |
 |---|---|---|
-| RLS basada en `tenant_id` del JWT | Un JWT sin `tenant_id` no puede insertar/leer respuestas | El hook vigente emite `tenant_id`; la suite usa ambos claims; U2 debe mantener el contrato |
+| RLS por organización del diagnóstico + rol de diagnóstico | El JWT sin `tenant_id` no supera `is_tenant_member`; el rol `empresa` sólo lee | El hook vigente emite claims; la suite usa `organization_id` + `tenant_id`; U2 mantiene el contrato |
 | `v_ivoh_score` de compatibilidad | Puede confundirse con el nuevo cálculo por áreas | Comentario en vista + reporte; U2 la sustituye; retirar en migración 59 si el PO confirma |
 | Preguntas en tabla protegida | La UI no puede leer la tabla directamente | Usar `v_ivoh_questions` o EF-06 v2 (U2) |
 | Textos largos y rúbricas | Captura/UI pesada | U3 diseña acordeón por factor; el modelo ya separa los 4 niveles |
@@ -130,7 +134,7 @@ U1 deja listo para U2:
 - `v_ivoh_score_legacy` y `v_ivoh_score` permiten que M13 siga funcionando mientras U2 cambia la fuente del puntaje.
 - Tests base reutilizables: fixtures de dos tenants, ejemplo F1=6.0, RLS y grants.
 
-**Pendiente para U2 (no iniciado):** reescribir EF-06 (`save-answer`, `factor-detail`, `validate-r4`), candado de `ivoh_evaluations` (ADR-010), snapshot inmutable del acta R4 y pruebas Deno. No se avanzó a U2.
+**Hallazgos de seguridad corregidos:** `created_by/updated_by` se fuerzan con trigger `before insert/update` a `auth.uid()` y tienen `default auth.uid()`; las claves diagnostic/question son inmutables; `empresa` sólo lee; evidencia vacía rechazada; respuestas bloqueadas tras R4. **Pendiente para U2 (no iniciado):** reescribir EF-06 (`save-answer`, `factor-detail`, `validate-r4`), candado de `ivoh_evaluations` (ADR-010), snapshot inmutable del acta R4 y pruebas Deno. No se avanzó a U2.
 
 ## 8. Verificación pre-merge (a completar)
 

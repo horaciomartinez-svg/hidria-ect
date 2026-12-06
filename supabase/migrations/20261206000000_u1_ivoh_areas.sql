@@ -108,15 +108,47 @@ on conflict (code) do update set
   version = excluded.version,
   activo = true;
 
+-- 2b. Catálogo de factores de la nueva calificación por áreas.
+-- Se mantiene separado de ivoh_factors (índice v1, inmutable) para no alterar
+-- el catálogo histórico ni los diagnósticos ya creados con la versión 1.
+create table if not exists public.ivoh_area_factors (
+  factor_code        text primary key check (factor_code in ('F1','F2','F3','F4','F5','F6')),
+  nombre             text not null,
+  peso               numeric(3,2) not null check (peso > 0 and peso <= 1),
+  preguntas_esperadas smallint not null check (preguntas_esperadas between 1 and 20)
+);
+
+insert into public.ivoh_area_factors (factor_code,nombre,peso,preguntas_esperadas) values
+  ('F1','Medición, datos y balance hídrico',0.15,7),
+  ('F2','Intensidad y eficiencia del uso del agua',0.20,8),
+  ('F3','Cumplimiento normativo y gestión regulatoria',0.20,7),
+  ('F4','Potencial de circularidad y reúso',0.20,8),
+  ('F5','Infraestructura y estado de los activos hídricos',0.15,8),
+  ('F6','Gobernanza, capacidades y compromiso organizacional',0.10,6)
+on conflict (factor_code) do update set
+  nombre = excluded.nombre,
+  peso = excluded.peso,
+  preguntas_esperadas = excluded.preguntas_esperadas;
+
+alter table public.ivoh_area_factors enable row level security;
+drop policy if exists ivoh_area_factors_sel on public.ivoh_area_factors;
+create policy ivoh_area_factors_sel on public.ivoh_area_factors
+  for select to authenticated using (true);
+revoke all on public.ivoh_area_factors from public, anon;
+grant select on public.ivoh_area_factors to authenticated, service_role;
+
+comment on table public.ivoh_area_factors is
+  'U1: catálogo de factores de la calificación por áreas (nombres y pesos oficiales); separado de ivoh_factors v1 para no alterar el índice histórico.';
+
 -- 3. Respuestas por diagnóstico/pregunta.
 create table if not exists public.ivoh_answers (
   id              uuid primary key default gen_random_uuid(),
   diagnostic_id   uuid not null references public.diagnostics(id) on delete cascade,
   question_id     uuid not null references public.ivoh_questions(id) on delete restrict,
   score           numeric(3,1) not null check (score between 0 and 10),
-  evidence        text not null,
-  created_by      uuid references public.profiles(user_id),
-  updated_by      uuid references public.profiles(user_id),
+  evidence        text not null check (btrim(evidence) <> ''),
+  created_by      uuid default auth.uid() references public.profiles(user_id),
+  updated_by      uuid default auth.uid() references public.profiles(user_id),
   created_at      timestamptz not null default now(),
   updated_at      timestamptz not null default now(),
   constraint uq_ivoh_answers_diag_question unique (diagnostic_id, question_id)
@@ -141,7 +173,7 @@ create policy ivoh_answers_ins on public.ivoh_answers
     public.is_tenant_member(
       (select d.organization_id from public.diagnostics d where d.id = diagnostic_id)
     )
-    and public.my_diagnostic_role(diagnostic_id) in ('coordinador','equipo','empresa')
+    and public.my_diagnostic_role(diagnostic_id) in ('coordinador','equipo')
   );
 
 drop policy if exists ivoh_answers_upd on public.ivoh_answers;
@@ -151,13 +183,13 @@ create policy ivoh_answers_upd on public.ivoh_answers
     public.is_tenant_member(
       (select d.organization_id from public.diagnostics d where d.id = diagnostic_id)
     )
-    and public.my_diagnostic_role(diagnostic_id) in ('coordinador','equipo','empresa')
+    and public.my_diagnostic_role(diagnostic_id) in ('coordinador','equipo')
   )
   with check (
     public.is_tenant_member(
       (select d.organization_id from public.diagnostics d where d.id = diagnostic_id)
     )
-    and public.my_diagnostic_role(diagnostic_id) in ('coordinador','equipo','empresa')
+    and public.my_diagnostic_role(diagnostic_id) in ('coordinador','equipo')
   );
 
 drop policy if exists ivoh_answers_del on public.ivoh_answers;
@@ -169,6 +201,59 @@ create policy ivoh_answers_del on public.ivoh_answers
     )
     and public.my_diagnostic_role(diagnostic_id) in ('coordinador','equipo')
   );
+
+-- Autoría no falsificable: el cliente autenticado no puede cambiar created_by/updated_by.
+create or replace function public.trg_ivoh_answers_author()
+returns trigger language plpgsql security definer set search_path=public,pg_temp as $$
+begin
+  if tg_op = 'UPDATE' then
+    if new.diagnostic_id is distinct from old.diagnostic_id
+       or new.question_id is distinct from old.question_id then
+      raise exception 'IVOH: claves de respuesta inmutables.' using errcode='42501';
+    end if;
+  end if;
+  if auth.uid() is not null then
+    if tg_op = 'INSERT' then
+      new.created_by := auth.uid();
+    end if;
+    new.updated_by := auth.uid();
+  end if;
+  return new;
+end; $$;
+
+drop trigger if exists ivoh_answers_author on public.ivoh_answers;
+create trigger ivoh_answers_author
+  before insert or update on public.ivoh_answers
+  for each row execute function public.trg_ivoh_answers_author();
+
+revoke all on function public.trg_ivoh_answers_author() from public, anon, authenticated;
+-- Candado post-R4: una respuesta no se modifica ni borra si el diagnóstico
+-- ya tiene un acta R4 validada para su versión de índice.
+create or replace function public.trg_ivoh_answers_r4_lock()
+returns trigger language plpgsql security definer set search_path=public,pg_temp as $$
+declare
+  v_diagnostic uuid;
+  v_version uuid;
+begin
+  v_diagnostic := coalesce(new.diagnostic_id, old.diagnostic_id);
+  select d.index_version_id into v_version from public.diagnostics d where d.id = v_diagnostic;
+  if exists (select 1 from public.ivoh_evaluations e
+             where e.diagnostic_id = v_diagnostic
+               and e.version_id = v_version
+               and e.estado = 'validado_r4') then
+    raise exception 'IVOH: respuestas bloqueadas tras el acta R4.' using errcode='42501';
+  end if;
+  return coalesce(new, old);
+end; $$;
+
+drop trigger if exists ivoh_answers_r4_lock on public.ivoh_answers;
+create trigger ivoh_answers_r4_lock
+  before insert or update or delete on public.ivoh_answers
+  for each row execute function public.trg_ivoh_answers_r4_lock();
+
+revoke all on function public.trg_ivoh_answers_r4_lock() from public, anon, authenticated;
+
+
 
 drop trigger if exists ivoh_answers_updated_at on public.ivoh_answers;
 create trigger ivoh_answers_updated_at
@@ -209,11 +294,11 @@ select
 from diagnostics_base db
 cross join factor_codes fc
 left join public.v_ivoh_questions q
-  on q.factor = fc.factor_code and q.activo = true
+  on q.factor = fc.factor_code and q.version = 'v1' and q.activo = true
 left join public.ivoh_answers a
   on a.diagnostic_id = db.diagnostic_id and a.question_id = q.id
-left join public.ivoh_factors f
-  on f.version_id = db.index_version_id and f.factor_code = fc.factor_code
+left join public.ivoh_area_factors f
+  on f.factor_code = fc.factor_code
 group by db.diagnostic_id, fc.factor_code, f.nombre, f.peso;
 
 revoke all on public.v_ivoh_factor_detail from public, anon;
