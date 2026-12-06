@@ -16,7 +16,7 @@
 
 | Suite | Resultado |
 |---|---|
-| pgTAP | **31 archivos / 909 aserciones**; `270` **9/9** (rol, k, sin PII, conformidad, ACL) |
+| pgTAP | **31 archivos / 909 aserciones**; `270` **13/13** (rol, k, sin PII, conformidad, ACL) |
 | Vitest | **29/29** (CSV M13 anti-fórmula) |
 | Playwright | `indicadores` **2/2** (KPI/export/offline) |
 | Deno | 336/336 (sin cambios) |

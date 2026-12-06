@@ -105,11 +105,15 @@ export function IndicadoresPage() {
             </dl>
             <dl className="rounded-lg border border-line bg-panel p-4" data-testid="cap-04">
               <h2 className="text-sm font-semibold text-hidria-900">CAP-04 · Academia</h2>
-              <div className="mt-2 space-y-2">
-                <Metric label="Aula aprobados" value={dashboard.cap04.quiz_aprobados} testId="cap04-aula" />
-                <Metric label="Insignias OB3" value={dashboard.cap04.insignias_ob3_emitidas} testId="cap04-badges" />
-                <Metric label="Constancias NOM-151" value={dashboard.cap04.constancias_nom151} />
-              </div>
+              {dashboard.cap04.suprimido ? (
+                <p className="mt-2 text-xs text-amber-800">Suprimido por k-anonimato (k={dashboard.k}).</p>
+              ) : (
+                <div className="mt-2 space-y-2">
+                  <Metric label="Aula aprobados" value={dashboard.cap04.quiz_aprobados ?? 0} testId="cap04-aula" />
+                  <Metric label="Insignias OB3" value={dashboard.cap04.insignias_ob3_emitidas ?? 0} testId="cap04-badges" />
+                  <Metric label="Constancias NOM-151" value={dashboard.cap04.constancias_nom151 ?? 0} />
+                </div>
+              )}
             </dl>
           </section>
 

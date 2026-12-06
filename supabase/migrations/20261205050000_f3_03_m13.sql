@@ -11,6 +11,8 @@ select
   coalesce(c.municipio, 'sin_municipio') as municipio,
   coalesce(nullif(trim(c.giro), ''), 'sin_sector') as sector,
   count(*)::bigint as diagnosticos,
+  count(distinct d.company_id)::bigint as empresas,
+  count(distinct d.organization_id)::bigint as organizaciones,
   count(*) filter (where d.estado = 'reportado')::bigint as reportados,
   round(avg(
     case when d.estado = 'reportado' and d.fecha_fin is not null
@@ -21,9 +23,11 @@ select
 from public.diagnostics d
 join public.companies c on c.id = d.company_id
 group by 1, 2
-having count(*) >= 3;
+having count(distinct d.company_id) >= 3;
 
-grant select on public.v_m13_cap_indicators to authenticated, service_role;
+-- Gate institucional: la vista no se expone a authenticated; solo el RPC valida rol.
+revoke all on public.v_m13_cap_indicators from public, anon, authenticated;
+grant select on public.v_m13_cap_indicators to service_role;
 
 comment on view public.v_m13_cap_indicators is
   'F3-03/M13: agregado por municipio y sector con k>=3; security_invoker/RLS, sin identificadores individuales.';
@@ -40,6 +44,11 @@ declare
   v_cap04 jsonb;
   v_total_diag bigint;
   v_total_reportados bigint;
+  v_empresas bigint;
+  v_orgs bigint;
+  v_samples_total bigint;
+  v_alt_total bigint;
+  v_lab_total bigint;
   v_conformes bigint;
   v_no_conformes bigint;
   v_no_aplica bigint;
@@ -59,8 +68,9 @@ begin
     return jsonb_build_object('ok', false, 'code', 'FORBIDDEN_ROLE', 'message', 'Rol no autorizado para el tablero institucional.');
   end if;
 
-  select count(*), count(*) filter (where estado = 'reportado')
-    into v_total_diag, v_total_reportados
+  select count(*), count(*) filter (where estado = 'reportado'),
+         count(distinct company_id), count(distinct organization_id)
+    into v_total_diag, v_total_reportados, v_empresas, v_orgs
     from public.diagnostics;
 
   select coalesce(jsonb_agg(jsonb_build_object(
@@ -72,13 +82,15 @@ begin
     into v_cap01
     from public.v_m13_cap_indicators;
 
-  select coalesce(sum(s.caudal_momentaneo), 0),
-         coalesce(sum(a.ahorro_m3_anio), 0),
-         round(avg(d.brecha_pct)::numeric, 2)
-    into v_caudal, v_reuso, v_brecha
-    from public.diagnostics d
-    left join public.samples s on s.diagnostic_id = d.id
-    left join public.alternatives a on a.diagnostic_id = d.id;
+  select coalesce(sum(caudal_momentaneo), 0), count(*)
+    into v_caudal, v_samples_total
+    from public.samples;
+  select coalesce(sum(ahorro_m3_anio), 0), count(*)
+    into v_reuso, v_alt_total
+    from public.alternatives;
+  select round(avg(brecha_pct)::numeric, 2)
+    into v_brecha
+    from public.diagnostics;
 
   select count(*) filter (where semaforo = 'verde'),
          count(*) filter (where semaforo = 'amarillo'),
@@ -86,7 +98,7 @@ begin
     into v_ivoh_verde, v_ivoh_amarillo, v_ivoh_rojo
     from public.v_ivoh_score;
 
-  if v_total_diag < v_k then
+  if v_empresas < v_k or v_samples_total < v_k or v_alt_total < v_k then
     v_cap02 := jsonb_build_object('suprimido', true, 'motivo', 'k');
   else
     v_cap02 := jsonb_build_object(
@@ -109,7 +121,7 @@ begin
   select count(*) into v_alt_validas
     from public.alternatives where validado_r4 = true;
 
-  if v_total_diag < v_k then
+  if v_empresas < v_k or v_lab_total < v_k then
     v_cap03 := jsonb_build_object('suprimido', true, 'motivo', 'k');
   else
     v_cap03 := jsonb_build_object(
@@ -130,12 +142,17 @@ begin
   select count(*) into v_nom151 from public.signatures where folio is not null and folio <> '';
   select count(*) into v_sign_audit from public.audit_log where action = 'sign';
 
-  v_cap04 := jsonb_build_object(
-    'quiz_aprobados', v_quiz,
-    'insignias_ob3_emitidas', v_badges,
-    'constancias_nom151', v_nom151,
-    'registros_auditables_sign', v_sign_audit
-  );
+  if least(v_quiz, v_badges, v_nom151, v_sign_audit) < v_k then
+    v_cap04 := jsonb_build_object('suprimido', true, 'motivo', 'k');
+  else
+    v_cap04 := jsonb_build_object(
+      'suprimido', false,
+      'quiz_aprobados', v_quiz,
+      'insignias_ob3_emitidas', v_badges,
+      'constancias_nom151', v_nom151,
+      'registros_auditables_sign', v_sign_audit
+    );
+  end if;
 
   return jsonb_build_object(
     'ok', true,

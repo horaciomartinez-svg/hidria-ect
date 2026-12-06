@@ -36,10 +36,11 @@ export interface M13Dashboard {
     alternativas_r4_validadas?: number;
   };
   cap04: {
-    quiz_aprobados: number;
-    insignias_ob3_emitidas: number;
-    constancias_nom151: number;
-    registros_auditables_sign: number;
+    suprimido?: boolean;
+    quiz_aprobados?: number;
+    insignias_ob3_emitidas?: number;
+    constancias_nom151?: number;
+    registros_auditables_sign?: number;
   };
 }
 
@@ -91,8 +92,12 @@ export function dashboardAsCsv(dashboard: M13Dashboard): string {
       lines.push(['CAP-03', '', '', key, String(value)].map(csvCell).join(','));
     }
   }
-  for (const [key, value] of Object.entries(dashboard.cap04)) {
-    lines.push(['CAP-04', '', '', key, String(value)].map(csvCell).join(','));
+  const cap04 = dashboard.cap04;
+  if (!cap04.suprimido) {
+    for (const [key, value] of Object.entries(cap04)) {
+      if (key === 'suprimido' || value === undefined) continue;
+      lines.push(['CAP-04', '', '', key, String(value)].map(csvCell).join(','));
+    }
   }
   return lines.join('\n');
 }
