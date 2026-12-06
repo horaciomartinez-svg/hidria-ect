@@ -114,6 +114,7 @@ interface MockState {
   reportStatus?: number;
   reportBody?: unknown;
   photoPosts: Array<Record<string, unknown>>;
+  nom151Enabled?: boolean;
 }
 
 function diagnosticBody(state: MockState) {
@@ -163,6 +164,20 @@ async function mockReport(page: Page, overrides: Partial<MockState> = {}): Promi
     document_id: null,
     emitido_en: '2026-11-28T18:00:00Z',
   }]));
+  await page.route('**/rest/v1/signatures**', (route) => json(route, 200, []));
+  await page.route('**/functions/v1/ef-13-nom151/reports/**', (route) =>
+    state.nom151Enabled
+      ? json(route, 200, {
+        document_id: DOC_ID,
+        folio: 'NOM151-MOCK-TEST',
+        provider: 'mock',
+        stamped_at: '2026-12-05T18:00:00Z',
+        constancia: { sha256: 'c'.repeat(64) },
+        replayed: false,
+      })
+      : json(route, 503, {
+        error: { code: 'FEATURE_DISABLED', message: 'Firma NOM-151 pendiente de activación institucional.' },
+      }));
   await page.route('**/rest/v1/photo_log**', async (route) => {
     const request = route.request();
     if (request.method() === 'GET') return json(route, 200, state.photos);
@@ -367,4 +382,19 @@ test.describe('M9 — Reporte', () => {
     await expect(page.locator('[data-report-state="offline"]')).toBeVisible();
     await page.context().setOffline(false);
   });
+
+  test('NOM-151 habilitado: solicita constancia y muestra folio', async ({ page }) => {
+    await mockReport(page, {
+      complete: true,
+      estado: 'reportado',
+      nom151Enabled: true,
+    });
+    await seedSession(page, CLAIMS_COORD);
+    await page.goto(`/reporte/${DIAG}`);
+    await expect(page.getByTestId('report-detail-page')).toBeVisible();
+    await expect(page.getByTestId('report-nom151-request')).toBeEnabled();
+    await page.getByTestId('report-nom151-request').click();
+    await expect(page.getByTestId('report-nom151-notice')).toContainText('NOM151-MOCK-TEST');
+  });
+
 });

@@ -921,7 +921,7 @@ export async function deleteObject(
   // SEC-P2-01-10: la key debe pertenecer al layout org/{org}/diag/{diag}/{uuid}.ext
   // y el bucket debe estar en la allowlist; nunca se borra una key arbitraria.
   const keyMatch =
-    /^org\/([0-9a-f-]{36})\/diag\/([0-9a-f-]{36})\/([0-9a-f-]{36})\.[a-z0-9]{1,10}$/i
+    /^org\/([0-9a-f-]{36})\/diag\/([0-9a-f-]{36})\/(?:nom151\/)?([0-9a-f-]{36})(?:-[0-9a-f-]{36})?\.[a-z0-9]{1,10}$/i
       .exec(cleanKey);
   const allowedBuckets = new Set(["hidria-docs", "hidria-reports"]);
   if (

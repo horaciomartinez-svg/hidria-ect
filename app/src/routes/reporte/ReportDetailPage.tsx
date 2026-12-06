@@ -8,9 +8,12 @@ import { diagnosticTopic } from '../../lib/realtime/types';
 import {
   ReportApiError,
   emitReport,
+  fetchNom151Signature,
   fetchReportHistory,
+  requestNom151,
   uploadReportPhoto,
   type EmitReportResult,
+  type Nom151Signature,
   type ReportEmission,
 } from '../../features/report/api';
 import { useReportContext } from '../../features/report/hooks';
@@ -53,6 +56,9 @@ export function ReportDetailPage() {
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [history, setHistory] = useState<ReportEmission[]>([]);
   const [historyError, setHistoryError] = useState<string | null>(null);
+  const [nom151, setNom151] = useState<Nom151Signature | null>(null);
+  const [nom151Busy, setNom151Busy] = useState(false);
+  const [nom151Notice, setNom151Notice] = useState<string | null>(null);
 
   const diagnostic = data?.diagnostic ?? null;
   const matrix = data?.matrix ?? [];
@@ -88,6 +94,43 @@ export function ReportDetailPage() {
       cancelled = true;
     };
   }, [diagnosticId, reloadKey]);
+
+  useEffect(() => {
+    const documentId = data?.reporte?.document_id;
+    if (!documentId) {
+      setNom151(null);
+      return;
+    }
+    let cancelled = false;
+    void fetchNom151Signature(documentId)
+      .then((row) => {
+        if (!cancelled) setNom151(row);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [data?.reporte?.document_id, reloadKey]);
+
+  const requestNom151Signature = async () => {
+    const documentId = data?.reporte?.document_id;
+    if (!documentId) return;
+    setNom151Busy(true);
+    setNom151Notice(null);
+    try {
+      const result = await requestNom151(documentId);
+      if (!result.ok) {
+        setNom151Notice(result.message);
+      } else {
+        setNom151Notice(`Constancia ${result.provider === 'mock' ? 'mock/sandbox' : 'NOM-151'} emitida: ${result.folio}.`);
+        setReloadKey((value) => value + 1);
+      }
+    } catch (failure: unknown) {
+      setNom151Notice(failure instanceof Error ? failure.message : 'No fue posible solicitar la constancia.');
+    } finally {
+      setNom151Busy(false);
+    }
+  };
 
   const photoCount = data?.photos.length ?? 0;
   const photoEntries = data?.photoEntries ?? [];
@@ -292,6 +335,45 @@ export function ReportDetailPage() {
             ))}
           </tbody>
         </table>
+      </section>
+
+      <section className="mt-4 rounded-lg border border-line bg-panel p-4" aria-labelledby="report-nom151-title" data-testid="report-nom151">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 id="report-nom151-title" className="text-sm font-semibold text-hidria-900">Firma electrónica NOM-151</h2>
+            <p className="mt-1 text-[11px] text-slate-500">
+              Sello de tiempo y constancia de conservación vía PSC acreditado. Requiere reporte emitido.
+            </p>
+          </div>
+          {nom151 ? (
+            <span className="rounded bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-semaforo-ok" data-testid="report-nom151-status">
+              Constancia emitida
+            </span>
+          ) : (
+            <span className="rounded bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900" data-testid="report-nom151-status">
+              Pendiente de activación institucional
+            </span>
+          )}
+        </div>
+        {nom151 ? (
+          <dl className="mt-2 grid gap-1 text-xs sm:grid-cols-2">
+            <div><dt className="text-slate-500">Folio</dt><dd className="font-mono">{nom151.folio}</dd></div>
+            <div><dt className="text-slate-500">Sellado</dt><dd>{nom151.stamped_at ? new Date(nom151.stamped_at).toLocaleString('es-MX') : '—'}</dd></div>
+            <div><dt className="text-slate-500">Proveedor</dt><dd>{nom151.provider ?? '—'}</dd></div>
+            <div className="sm:col-span-2"><dt className="text-slate-500">SHA-256 constancia</dt><dd className="break-all font-mono text-[10px]">{nom151.constancia_sha256}</dd></div>
+          </dl>
+        ) : (
+          <button
+            type="button"
+            onClick={() => void requestNom151Signature()}
+            disabled={!online || nom151Busy || !reporte}
+            className="mt-2 rounded-md bg-hidria-700 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+            data-testid="report-nom151-request"
+          >
+            {nom151Busy ? 'Solicitando…' : 'Solicitar constancia NOM-151'}
+          </button>
+        )}
+        {nom151Notice && <p className="mt-2 text-[11px] text-slate-600" role="status" data-testid="report-nom151-notice">{nom151Notice}</p>}
       </section>
 
       <section className="mt-4 rounded-lg border border-line bg-panel p-4" aria-labelledby="report-history-title" data-testid="report-history">

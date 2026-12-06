@@ -404,12 +404,14 @@ Vista `v_action_plan_gantt` (`security_invoker`) + `fn_avance_plan(diagnostic_id
 
 | Campo | Valor |
 |---|---|
-| Propósito | Integrar el sello de tiempo y firma electrónica vía PSC acreditado |
-| Cuerpo | `{ "psc_provider": text, "firmantes": [uuid] }` |
-| Pre | Rol `coordinador`; el documento existe y pertenece a un diagnóstico `reportado`; en fases 1–2 este endpoint responde `501 NOT_IMPLEMENTED_PHASE` (la leyenda «referencia NOM-151 en proceso» ya viene en el PDF de EF-07) |
-| Tx | Llamada al PSC; evidencia del sello en `signatures` + `documents` (versión); `audit_log(action='sign')` |
-| Respuesta | `{ document_id, sello: { proveedor, ts, evidencia_url } }` |
-| Errores | `EXT_PSC` (502) · `FORBIDDEN_ROLE` · `NOT_IMPLEMENTED_PHASE` (501) |
+| Propósito | Sellar el reporte emitido con PSC acreditado NOM-151-SCFI-2016 (SHA-256 + RFC 3161 + constancia) y conservar la evidencia en R2 |
+| Cuerpo | `{ "psc_provider"?: "mock"\|"psc" }`; `document_id` viene en la ruta (`/reports/{document_id}/sign-nom151`) |
+| Feature flag | `NOM151_ENABLED=false` (default local/CI/staging) ⇒ **503 `FEATURE_DISABLED` inmediato antes de auth/BD/R2/PSC**; `true` ⇒ flujo completo. `PSC_PROVIDER` es server-side (`psc` default); `mock` solo con `NOM151_ALLOW_MOCK=true` en test/sandbox. La UI muestra «Firma NOM-151 pendiente de activación institucional» o `mock/sandbox`. |
+| Pre | Rol `coordinador` del diagnóstico; documento del tenant, `doc_type='reporte'`, `diagnostic_id` presente; hash SHA-256 real de R2 coincide con `documents.sha256`; una constancia por documento (409 si ya existe). |
+| Tx | Reserva atómica de idempotencia (`fn_reserve_nom151`) antes de efectos; descarga R2 y verifica SHA-256; PSC (mock determinista o HTTPS con allowlist `PSC_ALLOWED_HOSTS`/SSRF); sube constancia XML a `org/{org}/diag/{diag}/nom151/{document_id}.xml`; RPC `fn_register_nom151` service_role: `signatures` (constancia key/hash/stamped, token **hasheado**, firmante genérico sin PII), `documents.folio_nom151`, `audit_log('sign')` e idempotencia `EF-13`; si la RPC falla se borra la constancia R2 (key única con UUID) y se libera la reserva. |
+| Respuesta | `{ document_id, signature_id, folio, provider, stamped_at, constancia:{sha256, document_id}, replayed }` |
+| Errores | `FEATURE_DISABLED` (503) · `EXT_PSC` (502) · `VALIDATION_NOM151`/`VALIDATION_FILE` (422) · `FORBIDDEN_ROLE`/`FORBIDDEN_NOT_MEMBER` (403) · `CONFLICT_STATE` (409) · `INTERNAL_ERROR` |
+| Inmutabilidad | `signatures`/`documents.folio_nom151` solo por RPC service_role; `audit_log` append-only; nunca se exponen `r2_key` ni token al cliente. |
 
 ---
 

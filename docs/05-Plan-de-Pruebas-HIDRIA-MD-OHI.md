@@ -345,7 +345,7 @@ Reglas de datos: nada de datos reales del Programa en `local`/`staging`; en `pil
 
 | Suite | Evidencia |
 |---|---|
-| pgTAP | 29 archivos `010`–`250`, **886** aserciones (pgTAP en CI 7/7) |
+| pgTAP | 30 archivos `010`–`260`, **900** aserciones (pgTAP en CI 7/7) |
 | Deno (`_shared` + EFs) | **285** tests |
 | Vitest UI | **9** tests (`npm run test:unit`) |
 | Playwright E2E | **117 passed + 6 skipped** |
@@ -424,3 +424,16 @@ Los límites son de referencia MVP (`normative_limits.fuente`); validarlos contr
 | REP-12 | Reporte emitido | Consultar M9 | Historial de emisiones y descarga prefirmada 900 s |
 | REP-13 | UI offline | Intentar emitir | Botón deshabilitado con aviso; sin emisión offline |
 | REP-14 | PDF generado | Inspeccionar secciones | NOM/EF-10, custodia/hashes, plan Gantt, marcos y leyenda NOM-151 |
+
+## 17. F3-02 — EF-13 NOM-151 bajo flag
+
+| ID | Pre | Pasos | Esperado |
+|---|---|---|---|
+| NOM-01 | `NOM151_ENABLED=false` | POST EF-13 | 503 `FEATURE_DISABLED`; sin R2/PSC/BD |
+| NOM-02 | Flag true, reporte emitido, SHA correcto | POST EF-13 | Constancia mock, subida R2, `signatures`/folio/audit, 200 |
+| NOM-03 | Hash de R2 distinto | POST EF-13 | 422 `VALIDATION_FILE`; sin constancia |
+| NOM-04 | Rol equipo/observador | POST EF-13 | 403; sin firma |
+| NOM-05 | Misma `Idempotency-Key` | Reintentar | `replayed=true`; sin duplicado |
+| NOM-06 | Documento ya sellado | POST | 409 `CONFLICT_STATE` |
+| NOM-07 | UI offline | Solicitar constancia | Botón deshabilitado; sin cola offline |
+| NOM-08 | UI flag off / on | Ver M9 | Estado preventivo / folio y hash de constancia |
