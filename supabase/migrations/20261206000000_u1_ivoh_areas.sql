@@ -41,7 +41,7 @@ select id, code, factor, orden, texto, rubrica_02, rubrica_35, rubrica_68,
 from public.ivoh_questions
 where activo;
 
-revoke all on public.v_ivoh_questions from public, anon;
+revoke all on public.v_ivoh_questions from public, anon, authenticated, service_role;
 grant select on public.v_ivoh_questions to authenticated, service_role;
 
 comment on table public.ivoh_questions is
@@ -134,7 +134,7 @@ alter table public.ivoh_area_factors enable row level security;
 drop policy if exists ivoh_area_factors_sel on public.ivoh_area_factors;
 create policy ivoh_area_factors_sel on public.ivoh_area_factors
   for select to authenticated using (true);
-revoke all on public.ivoh_area_factors from public, anon;
+revoke all on public.ivoh_area_factors from public, anon, authenticated;
 grant select on public.ivoh_area_factors to authenticated, service_role;
 
 comment on table public.ivoh_area_factors is
@@ -302,7 +302,7 @@ left join public.ivoh_area_factors f
   on f.factor_code = fc.factor_code
 group by db.diagnostic_id, fc.factor_code, f.nombre, f.peso;
 
-revoke all on public.v_ivoh_factor_detail from public, anon;
+revoke all on public.v_ivoh_factor_detail from public, anon, authenticated, service_role;
 grant select on public.v_ivoh_factor_detail to authenticated, service_role;
 
 comment on view public.v_ivoh_factor_detail is
@@ -320,9 +320,23 @@ end $$;
 
 create or replace view public.v_ivoh_score
 with (security_invoker = true) as
-select * from public.v_ivoh_score_legacy;
+with agg as (
+  select d.id as diagnostic_id, d.index_version_id as version_id,
+    round(sum(f.peso * e.puntaje),1) as ivoh,
+    jsonb_object_agg(e.factor_code, e.puntaje order by e.factor_code) as serie_factores,
+    jsonb_agg(jsonb_build_object('factor_code',e.factor_code,'peso',f.peso,'puntaje',e.puntaje,
+      'aportacion',round(f.peso*e.puntaje,2)) order by e.factor_code) as por_factor
+  from public.diagnostics d
+  join public.ivoh_evaluations e on e.diagnostic_id=d.id and e.version_id=d.index_version_id and e.estado='validado_r4'
+  join public.ivoh_factors f on f.version_id=e.version_id and f.factor_code=e.factor_code
+  group by d.id,d.index_version_id
+)
+select a.*, s.nivel as semaforo, s.label as semaforo_label
+from agg a left join public.ivoh_semaforo s
+  on a.ivoh >= s.min_total and a.ivoh <= s.max_total;
 
-revoke all on public.v_ivoh_score from public, anon;
+revoke all on public.v_ivoh_score from public, anon, authenticated, service_role;
+revoke all on public.v_ivoh_score_legacy from public, anon, authenticated, service_role;
 grant select on public.v_ivoh_score to authenticated, service_role;
 grant select on public.v_ivoh_score_legacy to authenticated, service_role;
 
