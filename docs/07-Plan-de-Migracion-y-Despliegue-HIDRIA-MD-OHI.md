@@ -71,7 +71,7 @@
 
 | Elemento | Estado |
 |---|---|
-| Repo/BD | `main` con BD=repo=**59**; 0 PRs abiertos |
+| Repo/BD | `main` con BD=repo=**60**; 0 PRs abiertos |
 | PWA | `https://hidria-staging.pages.dev` (HTTP 200, HTTPS, manifest/SW) |
 | Supabase | `zucalshlfcxejpukshxl` (sintético; E2 pendiente) |
 | Edge Functions | **11 ACTIVE** (EF-01…EF-10, EF-12) |
@@ -281,4 +281,4 @@ Ventanas: despliegues a piloto en horario hábil acordado (martes/jueves, ≤ 30
 
 ## Estado de migraciones (F3-03)
 
-- **BD=repo=59**; migraciones 57 (U1 banco IVOH), 58 (U2 EF-06 v2/gate R4) y 59 (U3 candado checks R4) forward-only; `docs/02` intacto.
+- **BD=repo=59**; migraciones 57 (U1 banco IVOH), 58 (U2 EF-06 v2/gate R4), 59 (U3 candado checks R4) y 60 (U4 aceptación TdR/ficha de acción/fuentes) forward-only; `docs/02` intacto.

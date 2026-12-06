@@ -127,6 +127,9 @@ export function PlanDetailPage() {
                 <th scope="col" className="py-1 pr-2">Acción</th>
                 <th scope="col" className="py-1 pr-2">Hito</th>
                 <th scope="col" className="py-1 pr-2">Responsable</th>
+                <th scope="col" className="py-1 pr-2">Prioridad</th>
+                <th scope="col" className="py-1 pr-2">Indicador / meta</th>
+                <th scope="col" className="py-1 pr-2">Rol</th>
                 <th scope="col" className="py-1 pr-2">Base</th>
                 <th scope="col" className="py-1 pr-2">Actual</th>
                 <th scope="col" className="py-1 pr-2">Dependencia</th>
@@ -139,6 +142,9 @@ export function PlanDetailPage() {
                   <td className="py-1 pr-2">{item.accion}</td>
                   <td className="py-1 pr-2">{item.hito ?? '—'}</td>
                   <td className="py-1 pr-2">{item.responsable}</td>
+                  <td className="py-1 pr-2">{item.prioridad ?? '—'}</td>
+                  <td className="py-1 pr-2">{item.indicador ?? item.meta ?? '—'}</td>
+                  <td className="py-1 pr-2">{item.responsable_rol ?? '—'}</td>
                   <td className="py-1 pr-2">{item.linea_base_inicio} → {item.linea_base_fin}</td>
                   <td className={`py-1 pr-2 ${item.fecha_reprogramada ? 'text-amber-700' : ''}`}>
                     {item.fecha_inicio_actual} → {item.fecha_fin_actual}

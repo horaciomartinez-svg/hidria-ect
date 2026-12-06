@@ -264,6 +264,8 @@ export interface ServiceClient {
   ): Promise<ReportDocumentRow | null>;
   /** F1-12: resumen de datos para el PDF del reporte. */
   fetchReportSummary?(diagnosticId: string): Promise<ReportSummaryData>;
+  /** U4: etiquetas de aceptación pendientes (TdR §2.5). */
+  fetchAcceptancePending?(diagnosticId: string): Promise<string[]>;
   /** P2-01: true si documents/report_emissions ya referencian el objeto (no compensar). */
   isDocumentReferenced?(
     documentId: string,
@@ -776,6 +778,23 @@ export function createServiceClient(
       })
       .filter((row): row is CompletenessRow => row !== null)
       .sort((left, right) => left.orden - right.orden);
+  };
+
+  const fetchAcceptancePending = async (
+    diagnosticId: string,
+  ): Promise<string[]> => {
+    const items = await select<Record<string, unknown>>(
+      "/rest/v1/report_acceptance_items?select=check_code,label&order=orden",
+    );
+    const checks = await select<Record<string, unknown>>(
+      `/rest/v1/report_acceptance_checks?diagnostic_id=eq.${
+        encodeURIComponent(diagnosticId)
+      }&select=check_code`,
+    );
+    const done = new Set(checks.map((row) => String(row.check_code)));
+    return items
+      .filter((row) => !done.has(String(row.check_code)))
+      .map((row) => String(row.label));
   };
 
   const fetchReportState = async (
@@ -1296,6 +1315,7 @@ export function createServiceClient(
     fetchReportState,
     fetchReportDocument,
     fetchReportSummary,
+    fetchAcceptancePending,
     isDocumentReferenced,
     fetchLogbookEntryForEf02,
     listRoleUserIds,

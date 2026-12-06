@@ -10,6 +10,7 @@ import {
   emitReport,
   fetchNom151Signature,
   fetchReportHistory,
+  markReportAcceptance,
   requestNom151,
   uploadReportPhoto,
   type EmitReportResult,
@@ -49,6 +50,7 @@ export function ReportDetailPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<ReportApiError | null>(null);
   const [emitBusy, setEmitBusy] = useState(false);
+  const [acceptanceBusy, setAcceptanceBusy] = useState<string | null>(null);
   const [emitted, setEmitted] = useState<EmitReportResult | null>(null);
   const [photoEntry, setPhotoEntry] = useState('');
   const [photoDescription, setPhotoDescription] = useState('');
@@ -63,6 +65,7 @@ export function ReportDetailPage() {
   const diagnostic = data?.diagnostic ?? null;
   const matrix = data?.matrix ?? [];
   const reporteEmitible = data?.reporteEmitible ?? false;
+  const acceptanceComplete = data?.acceptanceComplete ?? false;
   const r5Closed = (data?.r5Entries ?? []).some((entry) => entry.estado === 'cerrada');
   const reporte = emitted?.reporte ?? data?.reporte ?? null;
   const role = diagnostic?.diagnosticRole ?? null;
@@ -243,7 +246,7 @@ export function ReportDetailPage() {
     );
   }
 
-  const emitDisabled = !isCoordinator || !reporteEmitible || !r5Closed || reported || emitBusy;
+  const emitDisabled = !isCoordinator || !reporteEmitible || !acceptanceComplete || !r5Closed || reported || emitBusy;
 
   return (
     <div className="mx-auto max-w-5xl" data-testid="report-detail-page">
@@ -467,6 +470,44 @@ export function ReportDetailPage() {
         )}
 
         <div className="mt-3 flex flex-wrap items-center gap-3">
+          <div className="mt-4 rounded-lg border border-line bg-panel p-4" data-testid="report-acceptance">
+            <h2 className="text-sm font-semibold text-black-title">Checklist de aceptación TdR §2.5</h2>
+            <p className="mt-1 text-xs text-gray-note">
+              Condición adicional a la matriz 10/10. Marca los 13 criterios para habilitar la emisión.
+            </p>
+            <ul className="mt-2 space-y-1">
+              {(data?.acceptanceItems ?? []).map((item) => {
+                const check = data?.acceptanceChecks.find((row) => row.check_code === item.check_code);
+                return (
+                  <li key={item.check_code} className="flex items-center justify-between gap-2 text-xs">
+                    <span>{item.orden}. {sanitizeText(item.label, 500)}</span>
+                    <button
+                      type="button"
+                      disabled={Boolean(check) || acceptanceBusy === item.check_code || !isCoordinator}
+                      onClick={() => {
+                        if (!diagnosticId) return;
+                        setAcceptanceBusy(item.check_code);
+                        void markReportAcceptance(diagnosticId, item)
+                          .then(() => setReloadKey((value) => value + 1))
+                          .catch((failure: unknown) =>
+                            setActionError(failure instanceof ReportApiError ? failure : new ReportApiError('unknown', 'No fue posible marcar el criterio.')),
+                          )
+                          .finally(() => setAcceptanceBusy(null));
+                      }}
+                      className="rounded border border-crimson px-2 py-1 text-[11px] font-semibold text-crimson disabled:opacity-50"
+                      data-testid={`report-acceptance-${item.check_code}`}
+                    >
+                      {check ? 'Verificado' : 'Marcar'}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="mt-2 text-xs text-gray-note">
+              {(data?.acceptanceChecks.length ?? 0)}/{(data?.acceptanceItems.length ?? 0)} criterios verificados
+            </p>
+          </div>
+
           <button
             type="button"
             onClick={() => void submitEmit()}

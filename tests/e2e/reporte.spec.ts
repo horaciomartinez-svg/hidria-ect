@@ -115,6 +115,7 @@ interface MockState {
   reportBody?: unknown;
   photoPosts: Array<Record<string, unknown>>;
   nom151Enabled?: boolean;
+  acceptanceComplete?: boolean;
 }
 
 function diagnosticBody(state: MockState) {
@@ -137,6 +138,7 @@ async function mockReport(page: Page, overrides: Partial<MockState> = {}): Promi
     photos: [],
     efCalls: [],
     photoPosts: [],
+    acceptanceComplete: true,
     ...overrides,
   };
 
@@ -153,6 +155,17 @@ async function mockReport(page: Page, overrides: Partial<MockState> = {}): Promi
     if (route.request().url().includes('id=eq.')) return json(route, 200, diagnosticBody(state));
     return json(route, 200, [diagnosticBody(state)]);
   });
+  const acceptanceItems = [
+    'Portada y firmas','Objeto y alcance','Resumen ejecutivo','Antecedentes','Análisis sectorial',
+    'Metodología','Balance hídrico','Laboratorio','Cumplimiento normativo','Evaluación IVOH',
+    'Conclusiones','Plan de Acción','Anexos',
+  ].map((label, index) => ({ check_code: `acc_${index + 1}`, label, orden: index + 1 }));
+  await page.route('**/rest/v1/report_acceptance_items**', (route) => json(route, 200, acceptanceItems));
+  await page.route('**/rest/v1/report_acceptance_checks**', (route) =>
+    json(route, 200, state.acceptanceComplete
+      ? acceptanceItems.map((item) => ({ check_code: item.check_code, label: item.label, checked_by: 'u', checked_at: '2026-02-10T00:00:00Z', note: null }))
+      : acceptanceItems.slice(0, 12).map((item) => ({ check_code: item.check_code, label: item.label, checked_by: 'u', checked_at: '2026-02-10T00:00:00Z', note: null }))),
+  );
   await page.route('**/rest/v1/rpc/fn_completeness**', (route) => json(route, 200, matrix(state.complete)));
   await page.route('**/rest/v1/logbook_entries**', (route) =>
     json(route, 200, [...V_ENTRIES, { ...R5_ENTRY, estado: state.r5Closed ? 'cerrada' : 'abierta' }]),
@@ -308,6 +321,18 @@ test.describe('M9 — Reporte', () => {
     await expect(page.getByTestId('report-download-link')).toHaveAttribute('href', PDF_URL);
     expect(state.efCalls.some((call) => call.action === 'report')).toBe(true);
     await expect(page.getByTestId('report-emit')).toBeDisabled();
+  });
+
+
+  test('checklist de aceptación incompleto: Emitir deshabilitado', async ({ page }) => {
+    await mockReport(page, { complete: true, acceptanceComplete: false });
+    await seedSession(page, CLAIMS_COORD);
+    await page.goto(`/reporte/${DIAG}`);
+
+    await expect(page.getByTestId('report-acceptance')).toBeVisible();
+    await expect(page.getByTestId('report-acceptance')).toContainText('12/13');
+    await expect(page.getByTestId('report-emit')).toBeDisabled();
+    await expect(page.getByTestId('report-acceptance-acc_13')).toHaveText('Marcar');
   });
 
   test('GATE_REPORTE_INCOMPLETO en emisión: lista de faltantes y sin cambio de estado', async ({ page }) => {

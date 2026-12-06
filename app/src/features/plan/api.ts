@@ -22,7 +22,7 @@ export async function fetchPlan(
 ): Promise<import('./gantt').GanttItem[]> {
   const { data, error } = await client()
     .from('v_action_plan_gantt')
-    .select('id,accion,responsable,estado,orden,hito,dependencia_tipo,depende_de,linea_base_inicio,linea_base_fin,fecha_inicio_actual,fecha_fin_actual,fecha_reprogramada')
+    .select('id,accion,responsable,estado,orden,hito,prioridad,indicador,meta,responsable_rol,dependencia_tipo,depende_de,linea_base_inicio,linea_base_fin,fecha_inicio_actual,fecha_fin_actual,fecha_reprogramada')
     .eq('diagnostic_id', diagnosticId)
     .order('orden', { ascending: true });
   if (error) throw new PlanApiError(error.message);

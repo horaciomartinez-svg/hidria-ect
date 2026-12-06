@@ -345,10 +345,10 @@ Reglas de datos: nada de datos reales del Programa en `local`/`staging`; en `pil
 
 | Suite | Evidencia |
 |---|---|
-| pgTAP | 31 archivos `010`–`270`, **914** aserciones (pgTAP en CI 7/7) |
-| Deno (`_shared` + EFs) | **285** tests |
-| Vitest UI | **9** tests (`npm run test:unit`) |
-| Playwright E2E | **117 passed + 6 skipped** |
+| pgTAP | **34 archivos** (hasta `283`), **961** aserciones (U4: `283_u4_tdr.sql` 11/11) |
+| Deno (`_shared` + EFs) | **352** tests |
+| Vitest UI | **38** tests (`npm run test:unit`) |
+| Playwright E2E | U4: **10/10** M9 (incluye checklist incompleto) y **6/6** M8; suite completa en CI |
 | Staging | F1-16 JWKS/EF-08/R2/EF-07 10/10; F1-17 RT-01/02/03 — `reports/qa/F1-16_e2e_real.md`, `reports/qa/F1-17_realtime_staging.md` |
 
 Los IDs sin fila individual en la matriz R-01…R-31 se mapean en `qa/trazabilidad.md` §F1-18.

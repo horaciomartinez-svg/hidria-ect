@@ -102,6 +102,7 @@ interface FakeOptions {
   verify?: "ok" | "missing" | "mismatch";
   referenced?: boolean;
   referencedSequence?: boolean[];
+  acceptancePending?: string[];
 }
 
 function makeDeps(options: FakeOptions = {}): {
@@ -175,6 +176,7 @@ function makeDeps(options: FakeOptions = {}): {
     fetchReportState: () => Promise.resolve(state),
     fetchReportDocument: () => Promise.resolve(document),
     fetchReportSummary: () => Promise.resolve(SUMMARY),
+    fetchAcceptancePending: () => Promise.resolve(options.acceptancePending ?? []),
     isDocumentReferenced: (() => {
       let calls = 0;
       return () => {
@@ -435,6 +437,22 @@ Deno.test("EF-07 emit 409: reporteEmitible AND exige todos los ok (m1)", async (
   });
   assertEquals(response.status, 409);
   assertEquals(errorOf(payload).code, "GATE_REPORTE_INCOMPLETO");
+  assertEquals(recorded.uploads.length, 0);
+});
+
+Deno.test("EF-07 U4: checklist de aceptación incompleto bloquea la emisión", async () => {
+  const { deps, recorded } = makeDeps({ acceptancePending: ["Anexos I–V"] });
+  const handler = createReportHandler(CONFIG, deps);
+  const response = await handler(
+    await makeRequest({}, { method: "POST", path: `/ef-07-report/diagnostics/${DIAG_ID}/emit-report` }),
+  );
+  assertEquals(response.status, 409);
+  const payload = await response.json();
+  assertEquals(errorOf(payload).code, "GATE_REPORTE_INCOMPLETO");
+  assertEquals(
+    errorOf(payload).details?.criterios_pendientes,
+    ["Anexos I–V"],
+  );
   assertEquals(recorded.uploads.length, 0);
 });
 

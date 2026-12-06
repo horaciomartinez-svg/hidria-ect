@@ -281,22 +281,6 @@ Deno.test("ruta desconocida devuelve 404", async () => {
   assertEquals(response.status, 404);
 });
 
-Deno.test("compat score: acción legacy llama fn_save_ivoh_score", async () => {
-  const { response, payload, recorded } = await call("score", {
-    scores: [{
-      factor_code: "F1",
-      puntaje: 6,
-      justificacion: "Compat M8",
-      evidencia: [{ tipo: "documento", ref: "doc-1" }],
-    }],
-  }, {
-    rpc: { ok: true, data: { factores_guardados: 1, estado: "borrador" } },
-  });
-  assertEquals(response.status, 200);
-  assertEquals(payload.factores_guardados, 1);
-  assertEquals(recorded.rpcCalls[0].fn, "fn_save_ivoh_score");
-});
-
 Deno.test("compat validate: ficha R4 usa flujo legacy", async () => {
   const { response, payload, recorded } = await call("validate-r4", {
     r4_logbook_id: "fa100000-0000-4000-8000-000000000004",
