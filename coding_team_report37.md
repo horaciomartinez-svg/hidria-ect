@@ -21,7 +21,7 @@ El ciclo cierra con M8 sobre 44 preguntas, R4 con acta inmutable, M9 con emisió
 | Archivo | Cambio |
 |---|---|
 | `supabase/migrations/20261206030000_u4_tdr_report_cierre.sql` | Migración 60: ficha de acción, aceptación, fuentes, tope de note y gate |
-| `supabase/tests/283_u4_tdr.sql` | 13 aserciones pgTAP (catálogo, RLS, gate, note, ficha, inmutabilidad) |
+| `supabase/tests/283_u4_tdr.sql` | 13 aserciones pgTAP (catálogo, RLS, gate, note, ficha, inmutabilidad post-emisión) |
 | `supabase/functions/_shared/report_handler.ts` | EF-07 bloquea con `criterios_pendientes` |
 | `supabase/functions/_shared/db.ts` | `fetchAcceptancePending` |
 | `supabase/functions/_shared/tests/report_handler_test.ts` | Prueba EF-07 del checklist incompleto |
@@ -31,6 +31,7 @@ El ciclo cierra con M8 sobre 44 preguntas, R4 con acta inmutable, M9 con emisió
 | `app/src/routes/reporte/ReportDetailPage.tsx` | Checklist TdR y bloqueo de emisión |
 | `app/src/features/plan/{api,gantt}.ts`, `app/src/routes/plan/PlanDetailPage.tsx` | Prioridad, indicador, meta y responsable_rol |
 | `app/src/features/report/acceptance.test.ts` | 2 pruebas Vitest del checklist |
+| `app/src/features/plan/{api,gantt}.ts` | Editor de ficha priorizada (prioridad/indicador/meta/rol) |
 | `tests/e2e/reporte.spec.ts` | E2E de checklist incompleto |
 | `hidria_coding_team/decisions/ADR-023…025` | ADR de IVOH, aceptación/ficha e identidad |
 | `docs/05`, `docs/07` | Conteos y BD=60 |
@@ -68,7 +69,7 @@ El ciclo cierra con M8 sobre 44 preguntas, R4 con acta inmutable, M9 con emisió
 | Vitest app | **38/38** |
 | Playwright M9 | **10/10** (incluye checklist incompleto y fuentes) |
 | Playwright M8 | **6/6** (U3) |
-| CI | **8/8** en `00cf0ff` (runs `47712475979`/`47712483237`); código en `c4500e9` |
+| CI | **8/8** en `e51a72a` (runs `47714922287`/`47714926165`) |
 
 ## 6. ADR
 
@@ -110,6 +111,6 @@ El ciclo cierra con M8 sobre 44 preguntas, R4 con acta inmutable, M9 con emisió
 | Tema institucional sin logos / AA | Cumplido |
 | BD=repo=60 / docs/02 intacto | Cumplido |
 | Sin datos reales/PII/secretos; 0 filas | Cumplido |
-| CI 6/6 | Sí: `47712475979`/`47712483237`; 8/8 total |
+| CI 6/6 | Sí: `47714922287`/`47714926165`; 8/8 total |
 
 **Dictamen:** U4 lista para revisión y CI; no se inicia trabajo nuevo. El ciclo U1–U4 queda cerrado funcionalmente con este PR.
