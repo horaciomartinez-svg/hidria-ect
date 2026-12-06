@@ -156,6 +156,13 @@ async function mockReport(page: Page, overrides: Partial<MockState> = {}): Promi
   await page.route('**/rest/v1/logbook_entries**', (route) =>
     json(route, 200, [...V_ENTRIES, { ...R5_ENTRY, estado: state.r5Closed ? 'cerrada' : 'abierta' }]),
   );
+  await page.route('**/rest/v1/report_emissions**', (route) => json(route, 200, [{
+    id: 'ee000000-0000-4000-8000-000000000001',
+    revision: 1,
+    folio: 'MDOHI-2026-001-R1',
+    document_id: null,
+    emitido_en: '2026-11-28T18:00:00Z',
+  }]));
   await page.route('**/rest/v1/photo_log**', async (route) => {
     const request = route.request();
     if (request.method() === 'GET') return json(route, 200, state.photos);
@@ -255,6 +262,7 @@ test.describe('M9 — Reporte', () => {
     await expect(page.getByTestId('report-emit')).toBeDisabled();
     await expect(page.getByTestId('report-nom-legend')).toContainText('NOM-151');
     await expect(page.getByTestId('report-consolidado')).toBeVisible();
+    await expect(page.getByTestId('report-history')).toContainText('MDOHI-2026-001-R1');
     const downloadPromise = page.waitForEvent('download');
     await page.getByTestId('report-export-csv').click();
     const download = await downloadPromise;
