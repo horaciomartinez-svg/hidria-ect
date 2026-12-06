@@ -2,7 +2,7 @@
 
 **Estado:** **U3 implementada, CI verde; pendiente validación del supervisor y squash.**
 **Rama:** `feat/U3-m8-ivoh-areas-tema` · **Base:** `main@0891a77` (U2 mergeada, BD=repo=58)
-**Migraciones:** **sin migración nueva** (U3 no requiere DDL; BD=repo=58)
+**Migraciones:** `20261206020000_u3_r4_checks_lock.sql` — **BD=repo=59** (migración 59 autorizada por el supervisor para el candado B1)
 **Restricciones respetadas:** sin datos reales, `NOM151_ENABLED=false`, sin tocar gates G0–G3 ni ADR-001…022, sin `docs/02`, sin logotipos del Gobierno en la PWA.
 
 ## 1. Resumen ejecutivo
@@ -18,6 +18,9 @@ El tema global de la PWA se alineó a la identidad institucional: crimson `A6233
 | Archivo | Cambio |
 |---|---|
 | `app/src/routes/ivoh/IvohDetailPage.tsx` | Reescritura completa M8: wizard, rúbricas, captura, checklist, R4 y post-R4 |
+| `supabase/migrations/20261206020000_u3_r4_checks_lock.sql` | Migración 59: trigger/policy post-R4 y RPC `fn_mark_ivoh_check` |
+| `supabase/tests/282_u3_r4_checks_lock.sql` | 14 aserciones pgTAP del candado 59 |
+| `docs/07-Plan-de-Migracion-y-Despliegue-HIDRIA-MD-OHI.md` | BD=repo=59 |
 | `app/src/features/ivoh/api.ts` | Contexto por áreas, save-answer, factor-detail, checks, validate-r4; retiro del score legacy de la API UI |
 | `app/src/features/ivoh/hooks.ts` | `useIvohAreasContext` |
 | `app/src/features/ivoh/types.ts` | Tipos de preguntas/respuestas/checks/factor detail y helpers |
@@ -28,7 +31,7 @@ El tema global de la PWA se alineó a la identidad institucional: crimson `A6233
 | `tests/e2e/ivoh.spec.ts` | 5 E2E U3: flujo completo, 43/44, evidencia vacía, post-R4, observador |
 | `coding_team_report36.md` | Este informe |
 
-No se modificó `docs/02`, migraciones, `NOM151_ENABLED`, ni los ADR aprobados.
+No se modificó `docs/02`, `NOM151_ENABLED`, ni los ADR aprobados. La migración 59 fue autorizada expresamente por el supervisor para cerrar B1.
 
 ## 3. Módulo M8
 
@@ -66,16 +69,25 @@ Montserrat se sirve localmente desde `app/public/fonts` (sin red) y Calibri/Sego
 
 ## 5. Pruebas
 
-### 5.1 Vitest
+### 5.1 pgTAP migración 59
+
+| Suite | Resultado |
+|---|---|
+| `282_u3_r4_checks_lock.sql` | **14/14** |
+
+Cubre RPC de marcado, autoría, tenant, y bloqueo post-R4 de INSERT/UPDATE/DELETE con 42501.
+
+### 5.2 Vitest
 
 | Suite | Resultado |
 |---|---|
 | `ivohAreas.test.tsx` (nueva) | **7/7** |
 | Total app | **36/36** |
+| pgTAP U3 | **14/14** |
 
 Cubre: acordeón de cuatro niveles, captura conjunta, checklist 5/5, bloqueo post-R4, etiquetas de nivel y contraste AA de tokens.
 
-### 5.2 Playwright
+### 5.3 Playwright
 
 | Prueba | Resultado local |
 |---|---|
@@ -84,17 +96,18 @@ Cubre: acordeón de cuatro niveles, captura conjunta, checklist 5/5, bloqueo pos
 | Evidencia vacía bloquea guardado | **PASS** |
 | Post-R4 solo lectura | **PASS** |
 | Observador no captura/valida | **PASS** |
-| Total | **5/5** |
+| Sin BHE R3 bloquea captura/validación | **PASS** |
+| Total | **6/6** |
 
-### 5.3 CI
+### 5.4 CI
 
 **CI 6/6 requeridos (8/8 total)** en los runs `47705159824` (PR) y `47705148761` (push), head `c4af5ee`; Playwright U3 y suites existentes verdes.
 
 ## 6. Desviaciones y justificaciones
 
-1. **Sin migración U3.** El modelo y RLS ya existen en U1/U2; U3 sólo consume la API y la tabla `ivoh_r4_checks`.
+1. **Migración 59 autorizada.** El modelo U1/U2 estaba listo, pero B1 exigía un candado server-side; el supervisor autorizó la migración 59 (trigger/policy + RPC auditada) y se actualizó `docs/07` a BD=59.
 2. **`/score` retirado de la UI, no del backend.** M8 ya no llama al puente legacy; la EF conserva `/score` para no romper clientes viejos hasta U4/U3 completa. El flujo nuevo usa `save-answer` + `mode:"areas"`.
-3. **Checks vía PostgREST autorizado.** La captura de las cinco verificaciones usa `insert/upsert` en `ivoh_r4_checks` con RLS y autoría forzada; no se añadió una RPC específica porque U2 no la definió.
+3. **Checks vía RPC auditada.** `fn_mark_ivoh_check` valida tenant/rol, fuerza autoría y registra auditoría; el trigger/policy 59 bloquea INSERT/UPDATE/DELETE si existe acta `validado_r4`.
 4. **Ficha R4 como selector.** Se listan fichas `R4` cerradas del diagnóstico; no se inventa una ficha. Si no existe, la validación se explica y bloquea.
 5. **Validación de evidencia también en cliente.** La UI bloquea el botón sin puntaje/evidencia, y la EF/BD vuelven a validar; no sustituye la autoridad server-side.
 6. **Montserrat local regular.** Se incrusta el archivo disponible; los pesos bold se sintetizan. No se descarga la fuente en runtime.
@@ -125,11 +138,12 @@ U3 deja listo:
 
 | Verificación | Resultado |
 |---|---|
-| BD = repo = 58 | Sí; sin migración U3 |
+| BD = repo = 59 | Sí; migración 59 aplicada y registrada en remoto; 0 respuestas/checks/actas |
+| `docs/07` | Actualizado a BD=59 |
 | `docs/02` intacto | Sí |
-| Sin datos reales/PII/secretos | Sí |
+| Sin datos reales/PII/secretos | Sí; 0 filas en `ivoh_answers`/`ivoh_r4_checks` |
 | Vitest | 36/36 |
-| Playwright U3 | 5/5 local |
+| Playwright U3 | 6/6 local |
 | CI 6/6 | Sí: `47705159824`/`47705148761`; 8/8 total |
 | Reporte en raíz | `coding_team_report36.md` |
 

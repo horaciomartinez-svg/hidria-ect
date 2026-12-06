@@ -90,6 +90,7 @@ interface MockState {
   answers: Answer[];
   checks: Array<{ diagnostic_id: string; check_code: string; checked_by: string; checked_at: string; note: null }>;
   validated: boolean;
+  bheReady: boolean;
   saveCalls: Array<Record<string, unknown>>;
   validateCalls: Array<Record<string, unknown>>;
 }
@@ -137,6 +138,7 @@ async function mockIvoh(page: Page, overrides: Partial<MockState> = {}): Promise
     answers: [],
     checks: [],
     validated: false,
+    bheReady: true,
     saveCalls: [],
     validateCalls: [],
     ...overrides,
@@ -165,6 +167,19 @@ async function mockIvoh(page: Page, overrides: Partial<MockState> = {}): Promise
   await page.route('**/rest/v1/ivoh_answers**', (route) =>
     json(route, 200, state.answers.map((answer) => ({ diagnostic_id: DIAG, ...answer }))),
   );
+  await page.route('**/rest/v1/rpc/fn_mark_ivoh_check**', (route) => {
+    const body = JSON.parse(route.request().postData() ?? '{}') as { p_check_code: string };
+    if (!state.checks.some((check) => check.check_code === body.p_check_code)) {
+      state.checks.push({
+        diagnostic_id: DIAG,
+        check_code: body.p_check_code,
+        checked_by: CLAIMS_EQUIPO.sub,
+        checked_at: new Date().toISOString(),
+        note: null,
+      });
+    }
+    return json(route, 200, { ok: true, data: { diagnostic_id: DIAG, check_code: body.p_check_code } });
+  });
   await page.route('**/rest/v1/ivoh_r4_checks**', (route) => {
     if (route.request().method() === 'POST') {
       const body = JSON.parse(route.request().postData() ?? '{}') as { check_code: string };
@@ -184,7 +199,7 @@ async function mockIvoh(page: Page, overrides: Partial<MockState> = {}): Promise
   await page.route('**/rest/v1/logbook_entries**', (route) =>
     json(route, 200, [{ id: FICHA, folio: 'BIT-R4-001', clave: 'R4', estado: 'cerrada', fecha: '2026-02-10' }]),
   );
-  await page.route('**/rest/v1/water_balances**', (route) => json(route, 200, [{ id: 'bhe-1', estado: 'validado_r3' }]));
+  await page.route('**/rest/v1/water_balances**', (route) => json(route, 200, state.bheReady ? [{ id: 'bhe-1', estado: 'validado_r3' }] : []));
   await page.route('**/rest/v1/ivoh_area_factors**', (route) => json(route, 200, FACTOR_META));
   await page.route('**/rest/v1/ivoh_evaluations**', (route) =>
     json(route, 200, state.validated ? FACTOR_META.map((factor) => ({ factor_code: factor.factor_code, estado: 'validado_r4' })) : []),
@@ -342,6 +357,18 @@ test.describe('U3 — M8 IVOH por áreas', () => {
     await page.getByTestId('ivoh-tab-F1').click();
     await expect(page.getByTestId('ivoh-score-P1.1')).toBeDisabled();
     await expect(page.getByTestId('ivoh-readonly-P1.1')).toContainText('Evidencia P1.1');
+  });
+
+
+  test('sin BHE R3 bloquea captura y validación', async ({ page }) => {
+    await mockIvoh(page, { bheReady: false });
+    await seedSession(page, CLAIMS_EQUIPO);
+    await page.goto(`/ivoh/${DIAG}`);
+
+    await expect(page.getByTestId('ivoh-score-P1.1')).toBeDisabled();
+    await expect(page.getByTestId('ivoh-save-P1.1')).toBeDisabled();
+    await expect(page.getByTestId('ivoh-validate-submit')).toBeDisabled();
+    await expect(page.getByText('La captura está bloqueada hasta que exista un BHE validado en R3.')).toBeVisible();
   });
 
   test('observador no captura ni valida', async ({ page }) => {

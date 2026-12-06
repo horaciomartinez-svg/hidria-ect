@@ -306,6 +306,16 @@ async function accessToken(): Promise<string> {
   return token;
 }
 
+async function fetchWithTimeout(input: string, init: RequestInit, timeoutMs = 15000): Promise<Response> {
+  const controller = new AbortController();
+  const timer = globalThis.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } finally {
+    globalThis.clearTimeout(timer);
+  }
+}
+
 async function callEf06<T>(
   diagnosticId: string,
   action: 'save-answer' | 'validate-r4',
@@ -314,7 +324,7 @@ async function callEf06<T>(
   const token = await accessToken();
   let response: Response;
   try {
-    response = await fetch(
+    response = await fetchWithTimeout(
       `${SUPABASE_URL}/functions/v1/ef-06-ivoh/ivoh/${diagnosticId}/${action}`,
       {
         method: 'POST',
@@ -364,7 +374,7 @@ async function getEf06<T>(diagnosticId: string, action: string): Promise<T> {
   const token = await accessToken();
   let response: Response;
   try {
-    response = await fetch(
+    response = await fetchWithTimeout(
       `${SUPABASE_URL}/functions/v1/ef-06-ivoh/ivoh/${diagnosticId}/${action}`,
       {
         method: 'GET',
@@ -415,6 +425,7 @@ export async function getIvohAreasContext(
       db
         .from('v_ivoh_questions')
         .select('id, code, factor, orden, texto, rubrica_02, rubrica_35, rubrica_68, rubrica_910, version, activo')
+        .eq('version', 'v1')
         .order('factor', { ascending: true })
         .order('orden', { ascending: true }),
       db
@@ -502,15 +513,18 @@ export async function markIvohCheck(
   note?: string,
 ): Promise<void> {
   const db = client();
-  const { error } = await db.from('ivoh_r4_checks').upsert(
-    {
-      diagnostic_id: diagnosticId,
-      check_code: checkCode,
-      note: note ? sanitizeText(note, 500) : null,
-    },
-    { onConflict: 'diagnostic_id,check_code' },
-  );
+  const { data, error } = await db.rpc('fn_mark_ivoh_check', {
+    p_diagnostic_id: diagnosticId,
+    p_check_code: checkCode,
+    p_note: note ? sanitizeText(note, 500) : null,
+  });
   if (error) throw postgresError(error);
+  const payload = (data ?? {}) as { ok?: boolean; code?: string; message?: string };
+  if (payload.ok !== true) {
+    throw new IvohApiError('conflict', payload.message ?? 'No fue posible marcar la verificación.', {
+      code: payload.code,
+    });
+  }
 }
 
 export async function validateIvohAreas(

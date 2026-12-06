@@ -148,11 +148,11 @@ export function IvohDetailPage() {
     setFichaId((current) => current || data.r4Entries[0]?.id || '');
   }, [data, savedByQuestion]);
 
-  const answeredCount = data?.answers.length ?? 0;
+  const answeredCount = (data?.questions ?? []).filter((question) => savedByQuestion.has(question.id)).length;
   const checkedCodes = new Set((data?.checks ?? []).map((check) => check.check_code));
   const checkedCount = IVOH_CHECK_CODES.filter((code) => checkedCodes.has(code)).length;
   const allChecks = checkedCount === 5;
-  const canValidate = !validated && writable && answeredCount === 44 && allChecks && Boolean(fichaId);
+  const canValidate = !validated && writable && Boolean(data?.bheReady) && answeredCount === 44 && allChecks && Boolean(fichaId);
 
   const detailByFactor = useMemo(
     () => new Map((data?.detail.factores ?? []).map((factor) => [factor.factor_code, factor])),
