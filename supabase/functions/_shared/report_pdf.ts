@@ -29,6 +29,23 @@ export interface ReportSummary {
   readonly ivohSemaforo: string | null;
   readonly bitacorasCerradas: number;
   readonly alternativasValidadas: number;
+  /** F3-01: secciones avanzadas (opcionales para compatibilidad). */
+  readonly nom?: ReadonlyArray<{
+    paramCode: string;
+    estado: string;
+    limite: number | null;
+    norma: string | null;
+  }>;
+  readonly custodias?: ReadonlyArray<{
+    sampleId: string;
+    secuencia: number;
+    firma: string;
+  }>;
+  readonly planAcciones?: number;
+  readonly planCompletadas?: number;
+  readonly avancePlan?: number;
+  readonly semaforoAtraso?: string;
+  readonly reprogramaciones?: number;
 }
 
 export interface ReportPdfInput {
@@ -133,6 +150,59 @@ export function buildReportLines(input: ReportPdfInput): string[] {
   );
   push(
     `Bitácoras cerradas: ${summary.bitacorasCerradas}/8 · Alternativas validadas: ${summary.alternativasValidadas}`,
+  );
+  push("");
+  push("Cumplimiento normativo NOM-001/002/003");
+  if ((summary.nom ?? []).length === 0) {
+    push("Sin resultados de laboratorio con límite normativo.");
+  } else {
+    for (const row of (summary.nom ?? []).slice(0, 12)) {
+      push(
+        `${row.paramCode}: ${row.estado} · límite ${
+          row.limite === null ? "—" : row.limite
+        } · ${row.norma ?? "—"}`,
+      );
+    }
+  }
+  push("");
+  push("Trazabilidad de cadena de custodia");
+  push(
+    `${
+      (summary.custodias ?? []).length
+    } firmas registradas; ${summary.custodiaCompleta} muestras con 3/3.`,
+  );
+  for (const row of (summary.custodias ?? []).slice(0, 8)) {
+    push(
+      `Muestra ${
+        row.sampleId.slice(0, 8)
+      }… · transferencia ${row.secuencia} · SHA-256 ${row.firma.slice(0, 12)}…`,
+    );
+  }
+  push("");
+  push("Plan de Acción y atraso");
+  push(
+    `Acciones: ${summary.planCompletadas ?? 0}/${
+      summary.planAcciones ?? 0
+    } completadas · avance ${summary.avancePlan ?? 0}%`,
+  );
+  push(
+    `Semáforo de atraso: ${summary.semaforoAtraso ?? "—"} · reprogramaciones: ${
+      summary.reprogramaciones ?? 0
+    }`,
+  );
+  push("");
+  push("Marcos de sostenibilidad");
+  push(
+    `ISO 46001: BHE ${summary.bheEstado} · ISO 14001/59020: IVOH ${
+      summary.ivohTotal === null ? "—" : summary.ivohTotal
+    } (${summary.ivohSemaforo ?? "—"})`,
+  );
+  push(
+    `GRI 303/306: brecha ${
+      summary.brechaPct === null ? "—" : `${summary.brechaPct}%`
+    } · ODS 6/9/12/17: plan ${summary.avancePlan ?? 0}% (${
+      summary.semaforoAtraso ?? "—"
+    })`,
   );
   push("");
   push(

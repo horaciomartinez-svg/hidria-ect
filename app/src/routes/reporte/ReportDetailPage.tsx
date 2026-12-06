@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../../lib/auth/AuthProvider';
 import { useOnline } from '../../lib/online';
@@ -8,8 +8,10 @@ import { diagnosticTopic } from '../../lib/realtime/types';
 import {
   ReportApiError,
   emitReport,
+  fetchReportHistory,
   uploadReportPhoto,
   type EmitReportResult,
+  type ReportEmission,
 } from '../../features/report/api';
 import { useReportContext } from '../../features/report/hooks';
 import {
@@ -49,6 +51,8 @@ export function ReportDetailPage() {
   const [photoDescription, setPhotoDescription] = useState('');
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
+  const [history, setHistory] = useState<ReportEmission[]>([]);
+  const [historyError, setHistoryError] = useState<string | null>(null);
 
   const diagnostic = data?.diagnostic ?? null;
   const matrix = data?.matrix ?? [];
@@ -66,6 +70,24 @@ export function ReportDetailPage() {
           ? ((actionError.details as { faltantes: string[] }).faltantes)
           : missingNames(matrix))
     : missingNames(matrix);
+
+  useEffect(() => {
+    if (!diagnosticId) return;
+    let cancelled = false;
+    void fetchReportHistory(diagnosticId)
+      .then((rows) => {
+        if (!cancelled) {
+          setHistory(rows);
+          setHistoryError(null);
+        }
+      })
+      .catch((failure: unknown) => {
+        if (!cancelled) setHistoryError(failure instanceof Error ? failure.message : 'No fue posible cargar el historial.');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [diagnosticId, reloadKey]);
 
   const photoCount = data?.photos.length ?? 0;
   const photoEntries = data?.photoEntries ?? [];
@@ -270,6 +292,24 @@ export function ReportDetailPage() {
             ))}
           </tbody>
         </table>
+      </section>
+
+      <section className="mt-4 rounded-lg border border-line bg-panel p-4" aria-labelledby="report-history-title" data-testid="report-history">
+        <h2 id="report-history-title" className="text-sm font-semibold text-hidria-900">Historial de emisiones</h2>
+        {historyError ? (
+          <p className="mt-2 text-xs text-semaforo-crit" role="alert" data-testid="report-history-error">{historyError}</p>
+        ) : history.length === 0 ? (
+          <p className="mt-2 text-xs text-slate-500" data-testid="report-history-empty">Sin emisiones registradas.</p>
+        ) : (
+          <ul className="mt-2 space-y-1 text-xs">
+            {history.map((emission) => (
+              <li key={emission.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-line py-2" data-testid="report-history-row">
+                <span className="font-mono">{emission.folio}</span>
+                <span className="text-slate-500">R{emission.revision} · {new Date(emission.emitido_en).toLocaleString('es-MX')}</span>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       {notice && (

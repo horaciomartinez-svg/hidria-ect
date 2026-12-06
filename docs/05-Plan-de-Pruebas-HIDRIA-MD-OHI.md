@@ -413,3 +413,14 @@ Los límites son de referencia MVP (`normative_limits.fuente`); validarlos contr
 | GAN-04 | Coordinador | Exportar CSV/JSON | Descarga con acciones y fechas |
 | GAN-05 | Offline | Abrir plan/exportar | Export deshabilitado, aviso; sin cola |
 | GAN-06 | Reporte M9 | Ver consolidado por marco | NOM/BHE/ISO/IVOH/alternativas/ODS + export CSV/JSON |
+
+## 16. F3-01 — EF-07 reporte ejecutivo completo
+
+| ID | Pre | Pasos | Esperado |
+|---|---|---|---|
+| REP-09 | Diagnóstico reportable 10/10 | Emitir EF-07 | PDF con matriz, NOM, custodia, plan/avance, semáforo, marcos; folio `-R1`; SHA-256; R2 |
+| REP-10 | Matriz <10/10 | Emitir | 409 `GATE_REPORTE_INCOMPLETO` con faltantes; sin PDF ni estado reportado |
+| REP-11 | Misma `Idempotency-Key` | Reintentar | Replay sin regenerar PDF/R2 |
+| REP-12 | Reporte emitido | Consultar M9 | Historial de emisiones y descarga prefirmada 900 s |
+| REP-13 | UI offline | Intentar emitir | Botón deshabilitado con aviso; sin emisión offline |
+| REP-14 | PDF generado | Inspeccionar secciones | NOM/EF-10, custodia/hashes, plan Gantt, marcos y leyenda NOM-151 |

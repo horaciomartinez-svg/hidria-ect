@@ -143,6 +143,18 @@ export interface ReportSummaryData {
   ivohSemaforo: string | null;
   bitacorasCerradas: number;
   alternativasValidadas: number;
+  nom?: Array<{
+    paramCode: string;
+    estado: string;
+    limite: number | null;
+    norma: string | null;
+  }>;
+  custodias?: Array<{ sampleId: string; secuencia: number; firma: string }>;
+  planAcciones?: number;
+  planCompletadas?: number;
+  avancePlan?: number;
+  semaforoAtraso?: string;
+  reprogramaciones?: number;
 }
 
 /** Muestra para EF-10 (dictamen de laboratorio). */
@@ -884,6 +896,13 @@ export function createServiceClient(
       ivohSemaforo: null,
       bitacorasCerradas: 0,
       alternativasValidadas: 0,
+      nom: [],
+      custodias: [],
+      planAcciones: 0,
+      planCompletadas: 0,
+      avancePlan: 0,
+      semaforoAtraso: "en_tiempo",
+      reprogramaciones: 0,
     };
     try {
       const [
@@ -896,7 +915,7 @@ export function createServiceClient(
       ] = await Promise.all([
         select<Record<string, unknown>>(
           `/rest/v1/diagnostics?id=eq.${encodeURIComponent(diagnosticId)}` +
-            "&select=company_id,organization_id,cat_estado,brecha_pct,fecha_inicio&limit=1",
+            "&select=company_id,organization_id,cat_estado,brecha_pct,fecha_inicio,semaforo_atraso,proximo_hito&limit=1",
         ),
         select<Record<string, unknown>>(
           `/rest/v1/iih_assets?diagnostic_id=eq.${
@@ -931,6 +950,18 @@ export function createServiceClient(
       const organizationId = typeof diagnostic.organization_id === "string"
         ? diagnostic.organization_id
         : null;
+      const [plans, reprogramming] = await Promise.all([
+        select<Record<string, unknown>>(
+          `/rest/v1/action_plans?diagnostic_id=eq.${
+            encodeURIComponent(diagnosticId)
+          }&select=id`,
+        ),
+        select<Record<string, unknown>>(
+          `/rest/v1/milestone_reprogramming?diagnostic_id=eq.${
+            encodeURIComponent(diagnosticId)
+          }&select=id`,
+        ),
+      ]);
       // SEC-PR83-01: las hijas de muestras se consultan SOLO por los sample_id del diagnóstico.
       const sampleIdValues = new Set(
         samples.map((row) => row.id).filter((value): value is string =>
@@ -968,12 +999,12 @@ export function createServiceClient(
           sampleFilter === null
             ? Promise.resolve([])
             : select<Record<string, unknown>>(
-              `/rest/v1/custody_transfers?select=sample_id,firma${sampleFilter}`,
+              `/rest/v1/custody_transfers?select=sample_id,secuencia,firma${sampleFilter}`,
             ),
           sampleFilter === null
             ? Promise.resolve([])
             : select<Record<string, unknown>>(
-              `/rest/v1/lab_results?select=id,dictamen,sample_id${sampleFilter}`,
+              `/rest/v1/lab_results?select=id,dictamen,param_code,limite_aplicable,norma_ref,dictamen_estado,sample_id${sampleFilter}`,
             ),
         ],
       );
@@ -1001,6 +1032,55 @@ export function createServiceClient(
       const fechaInicio = typeof diagnostic.fecha_inicio === "string"
         ? diagnostic.fecha_inicio
         : "";
+      const planIds = plans.flatMap((row) =>
+        typeof row.id === "string" ? [row.id] : []
+      );
+      const planItems = planIds.length === 0
+        ? []
+        : await select<Record<string, unknown>>(
+          `/rest/v1/action_plan_items?plan_id=in.(${
+            planIds.map((id) => encodeURIComponent(id)).join(",")
+          })&select=estado`,
+        );
+      const nom = lab.flatMap((row) => {
+        if (
+          typeof row.sample_id !== "string" ||
+          !sampleIdValues.has(row.sample_id)
+        ) return [];
+        if (typeof row.param_code !== "string") return [];
+        return [{
+          paramCode: row.param_code,
+          estado: typeof row.dictamen_estado === "string"
+            ? row.dictamen_estado
+            : "no_aplica",
+          limite: typeof row.limite_aplicable === "number"
+            ? row.limite_aplicable
+            : null,
+          norma: typeof row.norma_ref === "string" ? row.norma_ref : null,
+        }];
+      });
+      const custodias = custody.flatMap((row) => {
+        if (
+          typeof row.sample_id !== "string" ||
+          !sampleIdValues.has(row.sample_id)
+        ) return [];
+        if (
+          typeof row.firma !== "string" || row.firma.trim().length === 0
+        ) return [];
+        return [{
+          sampleId: row.sample_id,
+          secuencia: typeof row.secuencia === "number" ? row.secuencia : 0,
+          firma: row.firma,
+        }];
+      });
+      const planCompletadas = planItems.filter((row) =>
+        row.estado === "completada"
+      ).length;
+      const planActivas =
+        planItems.filter((row) => row.estado !== "cancelada").length;
+      const avancePlan = planActivas === 0
+        ? 0
+        : Math.round((planCompletadas * 1000) / planActivas) / 10;
       return {
         companyName: typeof companies[0]?.name === "string"
           ? companies[0].name
@@ -1019,18 +1099,26 @@ export function createServiceClient(
           ? diagnostic.brecha_pct
           : null,
         muestras: sampleIdValues.size,
-        custodiaCompleta: Array.from(custodyBySample.values()).filter((count) =>
-          count >= 3
-        ).length,
+        custodiaCompleta:
+          Array.from(custodyBySample.values()).filter((count) => count >= 3)
+            .length,
         resultadosLab: labCount,
         ivohTotal: typeof ivohRow?.ivoh === "number" ? ivohRow.ivoh : null,
         ivohSemaforo: typeof ivohRow?.semaforo === "string"
           ? ivohRow.semaforo
           : null,
         bitacorasCerradas: closedLogbooks,
-        alternativasValidadas: alternatives.filter((row) =>
-          row.validado_r4 === true
-        ).length,
+        alternativasValidadas:
+          alternatives.filter((row) => row.validado_r4 === true).length,
+        nom,
+        custodias,
+        planAcciones: planItems.length,
+        planCompletadas,
+        avancePlan,
+        semaforoAtraso: typeof diagnostic.semaforo_atraso === "string"
+          ? diagnostic.semaforo_atraso
+          : "verde",
+        reprogramaciones: reprogramming.length,
       };
     } catch {
       return fallback;

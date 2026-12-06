@@ -42,6 +42,9 @@ Deno.test("SEC-PR83-01: lab_results/custody filtrados por sample_id del diagnós
     if (path.endsWith("/rest/v1/v_ivoh_score")) return [];
     if (path.endsWith("/rest/v1/logbook_entries")) return [];
     if (path.endsWith("/rest/v1/alternatives")) return [];
+    if (path.endsWith("/rest/v1/action_plans")) return [];
+    if (path.endsWith("/rest/v1/milestone_reprogramming")) return [];
+    if (path.endsWith("/rest/v1/action_plan_items")) return [];
     if (path.endsWith("/rest/v1/water_balances")) return [];
     if (path.endsWith("/rest/v1/companies")) return [];
     if (path.endsWith("/rest/v1/organizations")) return [];
