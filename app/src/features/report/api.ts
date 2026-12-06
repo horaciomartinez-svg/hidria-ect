@@ -313,6 +313,81 @@ async function accessToken(): Promise<string> {
   return token;
 }
 
+export interface Nom151Signature {
+  id: string;
+  provider: string | null;
+  folio: string | null;
+  stamped_at: string | null;
+  constancia_sha256: string | null;
+  status: string;
+}
+
+export async function fetchNom151Signature(documentId: string): Promise<Nom151Signature | null> {
+  const { data, error } = await client()
+    .from('signatures')
+    .select('id,psc_provider,folio,stamped_at,constancia_sha256,status')
+    .eq('document_id', documentId)
+    .not('folio', 'is', null)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) return null;
+  return {
+    id: data.id as string,
+    provider: (data.psc_provider as string | null) ?? null,
+    folio: (data.folio as string | null) ?? null,
+    stamped_at: (data.stamped_at as string | null) ?? null,
+    constancia_sha256: (data.constancia_sha256 as string | null) ?? null,
+    status: data.status as string,
+  };
+}
+
+export async function requestNom151(documentId: string): Promise<
+  { ok: true; folio: string; stamped_at: string; provider: string } |
+  { ok: false; disabled: boolean; message: string }
+> {
+  const token = await accessToken();
+  let response: Response;
+  try {
+    response = await fetch(
+      `${SUPABASE_URL}/functions/v1/ef-13-nom151/reports/${documentId}/sign-nom151`,
+      {
+        method: 'POST',
+        headers: {
+          apikey: SUPABASE_ANON_KEY,
+          authorization: `Bearer ${token}`,
+          'content-type': 'application/json',
+          'idempotency-key': globalThis.crypto?.randomUUID?.() ?? '',
+        },
+        body: JSON.stringify({}),
+      },
+    );
+  } catch {
+    throw new ReportApiError('network', 'No fue posible contactar el servidor de firma.');
+  }
+  const text = await response.text();
+  const parsed = text ? JSON.parse(text) as Record<string, unknown> : {};
+  if (response.status === 503) {
+    return {
+      ok: false,
+      disabled: true,
+      message: 'Firma NOM-151 pendiente de activación institucional.',
+    };
+  }
+  if (!response.ok) {
+    const error = parsed.error as { message?: string } | undefined;
+    throw new ReportApiError(
+      response.status >= 500 ? 'unknown' : 'validation',
+      error?.message ?? 'No fue posible firmar el reporte.',
+    );
+  }
+  return {
+    ok: true,
+    folio: String(parsed.folio ?? ''),
+    stamped_at: String(parsed.stamped_at ?? ''),
+    provider: String(parsed.provider ?? ''),
+  };
+}
+
 export interface ReportEmission {
   id: string;
   revision: number;

@@ -71,7 +71,7 @@
 
 | Elemento | Estado |
 |---|---|
-| Repo/BD | `main` con BD=repo=**54**; 0 PRs abiertos |
+| Repo/BD | `main` con BD=repo=**55**; 0 PRs abiertos |
 | PWA | `https://hidria-staging.pages.dev` (HTTP 200, HTTPS, manifest/SW) |
 | Supabase | `zucalshlfcxejpukshxl` (sintético; E2 pendiente) |
 | Edge Functions | **11 ACTIVE** (EF-01…EF-10, EF-12) |
@@ -183,7 +183,7 @@ npm ci && npm run build            # dist/ con service worker + manifest
 Parametrizado por entorno (`ENV=staging|piloto`); **sin `CLOUDFLARE_ZONE` no se activan DNS/WAF/headers** y se opera en `*.pages.dev`.
 
 1. Variables (sin valores en repo): `${SUPABASE_PROJECT_REF_${ENV}}`, `${PAGES_PROJECT}`, `${PAGES_HOST}`, `${R2_ACCOUNT_ID}`, `${R2_BUCKET_*}`; secretos en Supabase secrets/Vault o CI secrets.
-2. Supabase: migraciones **54 forward-only**, seeds sintéticos (staging) o autorizados (piloto solo tras E2+E4), auth hook/JWKS y 11 EF; smoke de EF-08/EF-07.
+2. Supabase: migraciones **55 forward-only**, seeds sintéticos (staging) o autorizados (piloto solo tras E2+E4), auth hook/JWKS y 11 EF; smoke de EF-08/EF-07.
 3. R2: buckets privados por entorno, CORS solo origen PWA, versionado/lifecycle; sin dominio público.
 4. Cloudflare (cuando exista zone): Pages proxied, WAF managed en modo `log` → `block`, reglas de rutas sensibles y rate limit per-IP **solo** si `API_HOST` está proxied; Transform Rule HSTS/CSP/Referrer/Permissions.
 5. Verificación: `curl -I` de headers, preflight CORS, 401 sin token, EF-08 presign/PUT/register, EF-07 `-R1`; rollback por regla y redeploy de versión previa.
