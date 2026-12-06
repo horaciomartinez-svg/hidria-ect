@@ -1,9 +1,9 @@
 # HIDRIA — Informe Fase U2: EF-06 v2 (cuestionario IVOH) y gate R4
 
-**Estado:** **U2 implementada y validada localmente; pendiente CI final y validación del supervisor.**
+**Estado:** **U2 implementada, CI verde y BD=58; pendiente validación del supervisor y squash.**
 **Rama:** `feat/U2-ef06-gate-r4` · **Base:** `main@973a87d` (U1 mergeada, BD=repo=57)
 **Migraciones:** `20261206010000_u2_ef06_v2.sql` — **repo = 58 migraciones**
-**BD remota:** 57 al inicio; se aplicará la 58 en la verificación pre-merge, sin datos reales.
+**BD remota:** **58 migraciones** (migración 58 aplicada y registrada); 0 respuestas/checks/actas y 0 datos transaccionales.
 **Restricciones respetadas:** sin datos reales, `NOM151_ENABLED=false` sin cambios, sin tocar gates G0–G3 ni ADR-001…022, sin modificar `docs/02`, sin tocar `app/` fuera del alcance.
 
 ## 1. Resumen ejecutivo
@@ -68,7 +68,7 @@ Cobertura nueva: save-answer correcto, puntaje 11, evidencia vacía, code invál
 |---|---|
 | Nueva `281_u2_ef06_v2.sql` | **23/23** |
 | `150_f1_10_ivoh.sql` | **55/55** (compatibilidad legacy) |
-| Total repo | **33 archivos / 992 aserciones** (estimado; CI confirma) |
+| Total repo | **33 archivos / 992 aserciones** (CI pgTAP verde) |
 
 Cubre: 5 checks, UNIQUE, RLS cross-tenant, autoría, denegación de escritura directa, save-answer, factor-detail, validate 5.8, replay, 6 actas, semáforo amarillo, 43/44 y `v_ivoh_score` 5.8.
 
@@ -86,7 +86,7 @@ Cubre: 5 checks, UNIQUE, RLS cross-tenant, autoría, denegación de escritura di
 
 ### 4.4 CI
 
-Pendiente al emitir este informe; se registrarán los IDs y el resultado final antes del squash.
+**CI 6/6 requeridos (8/8 total)** en los runs `47696983754` (push) y `47696989562` (PR), head `8cd429d`; pgTAP incluye 33 archivos/992 aserciones y Deno 350/350.
 
 ## 5. Desviaciones y justificaciones
 
@@ -124,10 +124,10 @@ U2 deja listo:
 | Verificación | Resultado |
 |---|---|
 | Repo = 58 migraciones | Sí |
-| BD remota = 58 | Pendiente de aplicar tras CI |
+| BD remota = 58 | Sí; 58 migraciones, `ivoh_answers=0`, `ivoh_r4_checks=0` |
 | `docs/02` intacto | Sí |
 | Sin datos reales | Sí; fixtures sintéticas y rollback |
-| CI 6/6 | Pendiente |
+| CI 6/6 requeridos | Sí; runs `47696983754`/`47696989562`; 8/8 total |
 | Reporte en raíz | `coding_team_report35.md` |
 
 **Dictamen:** U2 lista para revisión del supervisor; no se inicia U3 hasta validación.
