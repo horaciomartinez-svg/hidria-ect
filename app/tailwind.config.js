@@ -1,9 +1,9 @@
 /**
  * Tokens institucionales HIDRIA (SDFI · SRHDS · UCI).
  *
- * Contraste verificado sobre blanco: `hidria-600` (#0d5c63) ≈ 7.8:1 y
+ * Identidad SRHDS: `crimson` (#A62337) ≈ 7.2:1 sobre blanco;
  * `hidria-700` (#0a4a50) ≈ 10.9:1, aptos para texto normal (WCAG 2.2 AA/AAA).
- * `hidria-500` (#0d8a92) ≈ 4.15:1: reservado a texto grande (≥ 24 px o ≥ 18.66 px
+ * `gold` (#D5AB7C) sólo se usa en bordes/separadores (no como texto AA).
  * bold) y a elementos no textuales (bordes, foco). Los colores de semáforo nunca se
  * usan como único indicador de estado.
  *

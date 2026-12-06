@@ -80,6 +80,8 @@ declare
   v_uid uuid := auth.uid();
   v_role text;
   v_diag public.diagnostics%rowtype;
+  v_checked_by uuid;
+  v_checked_at timestamptz;
   v_audit text;
 begin
   if v_uid is null then
@@ -106,14 +108,15 @@ begin
   end if;
 
   insert into public.ivoh_r4_checks (diagnostic_id, check_code, checked_by, checked_at, note)
-  values (p_diagnostic_id, p_check_code, v_uid, now(), nullif(btrim(coalesce(p_note,'')),''))
+  values (p_diagnostic_id, p_check_code, v_uid, now(), nullif(left(btrim(coalesce(p_note,'')),500),''))
   on conflict (diagnostic_id, check_code) do update
-    set checked_by = v_uid, checked_at = now(), note = excluded.note;
+    set checked_by = v_uid, checked_at = now(), note = excluded.note
+  returning checked_by, checked_at into v_checked_by, v_checked_at;
 
   v_audit := public.fn_audit_write(v_uid,'update','ivoh_r4_checks',p_diagnostic_id::text,
     jsonb_build_object('check_code',p_check_code));
   return jsonb_build_object('ok',true,'data',jsonb_build_object(
-    'diagnostic_id',p_diagnostic_id,'check_code',p_check_code,'checked_by',v_uid,'checked_at',now()),
+    'diagnostic_id',p_diagnostic_id,'check_code',p_check_code,'checked_by',v_checked_by,'checked_at',v_checked_at),
     'audit_ref','audit:'||v_audit);
 end; $$;
 revoke all on function public.fn_mark_ivoh_check(uuid,text,text) from public, anon;

@@ -24,7 +24,7 @@ import type {
  * M8 — capa de datos del IVOH (F1-10a).
  *
  * Lecturas: diagnóstico/versión vigente, factores/rúbricas/semáforo, evaluaciones (SELECT por
- * membresía) y vistas `v_ivoh_capture`/`v_ivoh_score`. Escritura: **solo EF-06** (`score`,
+ * membresía) y vistas `v_ivoh_capture`/`v_ivoh_score`. Escritura: **solo EF-06 v2** (`save-answer`,
  * `validate-r4`); no hay INSERT/UPDATE directo de `ivoh_evaluations` ni de `diagnostics`.
  */
 export type IvohErrorKind =
