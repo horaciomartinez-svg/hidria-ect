@@ -1,3 +1,11 @@
+@font-face {
+  font-family: 'Montserrat';
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url('/fonts/Montserrat-Regular.ttf') format('truetype');
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -9,7 +17,7 @@
 
 :root {
   color-scheme: light;
-  --hidria-focus: #0d5c63;
+  --hidria-focus: #A62337;
 }
 
 html {
@@ -19,7 +27,11 @@ html {
 
 body {
   margin: 0;
-  @apply bg-surface font-sans text-slate-900 antialiased;
+  @apply bg-surface font-sans text-ink antialiased;
+}
+
+h1, h2, h3, h4, .font-display {
+  font-family: 'Montserrat', Calibri, 'Segoe UI', system-ui, sans-serif;
 }
 
 code,

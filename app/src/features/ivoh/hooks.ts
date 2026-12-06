@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 import { useOnline } from '../../lib/online';
 import {
   IvohApiError,
+  getIvohAreasContext,
   getIvohContext,
   listIvohDiagnostics,
+  type IvohAreasContext,
   type IvohContextData,
 } from './api';
 import type { IvohListRow } from './types';
@@ -102,6 +104,52 @@ export function useIvohContext(
           error instanceof IvohApiError
             ? error
             : new IvohApiError('unknown', 'No fue posible cargar el IVOH.');
+        setState({ status: statusFromError(apiError), data: null, error: apiError });
+      });
+    return () => {
+      active = false;
+    };
+  }, [diagnosticId, userId, online, reloadKey]);
+  return state;
+}
+
+
+export interface IvohAreasState {
+  status: IvohStatus;
+  data: IvohAreasContext | null;
+  error: IvohApiError | null;
+}
+
+export function useIvohAreasContext(
+  diagnosticId: string | undefined,
+  userId: string | undefined,
+  reloadKey = 0,
+): IvohAreasState {
+  const online = useOnline();
+  const [state, setState] = useState<IvohAreasState>({ status: 'loading', data: null, error: null });
+  useEffect(() => {
+    if (!diagnosticId || !userId) {
+      setState({ status: 'empty', data: null, error: null });
+      return;
+    }
+    if (!online) {
+      setState((previous) => ({ ...previous, status: 'offline' }));
+      return;
+    }
+    let active = true;
+    setState((previous) => ({ ...previous, status: 'loading', error: null }));
+    void getIvohAreasContext(diagnosticId, userId)
+      .then((data) => {
+        if (!active) return;
+        if (!data) setState({ status: 'empty', data: null, error: null });
+        else setState({ status: 'ready', data, error: null });
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        const apiError =
+          error instanceof IvohApiError
+            ? error
+            : new IvohApiError('unknown', 'No fue posible cargar el cuestionario IVOH.');
         setState({ status: statusFromError(apiError), data: null, error: apiError });
       });
     return () => {
