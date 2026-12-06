@@ -57,10 +57,10 @@ No se modificó `docs/02`, migraciones 01–57, `NOM151_ENABLED`, ni los ADR apr
 
 | Suite | Resultado |
 |---|---|
-| Nueva `ivoh_v2_test.ts` | **14/14** |
-| Suite Deno completa | **350/350** |
+| Nueva `ivoh_v2_test.ts` | **16/16** |
+| Suite Deno completa | **352/352** |
 
-Cobertura nueva: save-answer correcto, puntaje 11, evidencia vacía, code inválido, replay, factor-detail, empresa lectura, validate 5.8, empresa 403, 43/44, checklist incompleto, tenant distinto, Idempotency-Key inválida y ruta 404.
+Cobertura nueva: save-answer correcto, puntaje 11, evidencia vacía, code inválido, replay, factor-detail, empresa lectura, validate 5.8, empresa 403, 43/44, checklist incompleto, tenant distinto, Idempotency-Key inválida, ruta 404 y **compatibilidad legacy** `score` + ficha R4 (16/16).
 
 ### 4.2 pgTAP
 
@@ -86,7 +86,7 @@ Cubre: 5 checks, UNIQUE, RLS cross-tenant, autoría, denegación de escritura di
 
 ### 4.4 CI
 
-**CI 6/6 requeridos (8/8 total)** en los runs `47696983754` (push) y `47696989562` (PR), head `8cd429d`; pgTAP incluye 33 archivos/992 aserciones y Deno 350/350.
+**CI 6/6 requeridos (8/8 total)** en los runs `47696983754` (push) y `47696989562` (PR), head `8cd429d`; pgTAP incluye 33 archivos/992 aserciones y Deno 352/352.
 
 ## 5. Desviaciones y justificaciones
 
@@ -95,6 +95,7 @@ Cubre: 5 checks, UNIQUE, RLS cross-tenant, autoría, denegación de escritura di
 3. **`ivoh_r4_checks` sin acción EF dedicada.** La captura de las cinco verificaciones se hará en la UI U3; la tabla y RLS quedan listas. El RPC validate-r4 sólo lee y exige las cinco.
 4. **Candado de `ivoh_evaluations`.** Se mantiene el candado existente (RLS/trigger ADR-015) y se revoca `TRUNCATE`; la escritura de actas queda en el RPC server-side. No se añadió un trigger que rompa la suite histórica 150.
 5. **`ivoh_area_factors` de U1** es la fuente de nombres/pesos; no se modifica `ivoh_factors` v1.
+6. **Puente de compatibilidad M8.** La app actual sigue llamando `score` con 1–6 factores y `validate-r4` con `r4_logbook_id`; U2 conserva ambas rutas sobre los RPC legacy para no romper M8 antes de U3. La ruta nueva `save-answer`/`validate-r4` usa 44 respuestas + 5 checks y no acepta puntajes globales. U3 migrará M8 y el puente se retirará.
 
 ## 6. Riesgos detectados
 

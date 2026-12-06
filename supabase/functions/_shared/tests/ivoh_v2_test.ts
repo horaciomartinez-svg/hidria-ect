@@ -79,7 +79,7 @@ function makeFake(options: FakeOptions = {}): {
 }
 
 async function call(
-  action: "save-answer" | "factor-detail" | "validate-r4",
+  action: "save-answer" | "factor-detail" | "validate-r4" | "score",
   body: Record<string, unknown> = {},
   fake: FakeOptions = {},
   requestOptions: Parameters<typeof makeRequest>[1] = {},
@@ -270,4 +270,34 @@ Deno.test("ruta desconocida devuelve 404", async () => {
     await makeRequest({}, {}, `/ivoh/${DIAG_ID}/no-existe`),
   );
   assertEquals(response.status, 404);
+});
+
+Deno.test("compat score: acción legacy llama fn_save_ivoh_score", async () => {
+  const { response, payload, recorded } = await call("score", {
+    scores: [{
+      factor_code: "F1",
+      puntaje: 6,
+      justificacion: "Compat M8",
+      evidencia: [{ tipo: "documento", ref: "doc-1" }],
+    }],
+  }, {
+    rpc: { ok: true, data: { factores_guardados: 1, estado: "borrador" } },
+  });
+  assertEquals(response.status, 200);
+  assertEquals(payload.factores_guardados, 1);
+  assertEquals(recorded.rpcCalls[0].fn, "fn_save_ivoh_score");
+});
+
+Deno.test("compat validate: ficha R4 usa flujo legacy", async () => {
+  const { response, payload, recorded } = await call("validate-r4", {
+    r4_logbook_id: "fa100000-0000-4000-8000-000000000004",
+  }, {
+    rpc: {
+      ok: true,
+      data: { total: 7, semaforo: "amarillo", semaforo_label: "En desarrollo" },
+    },
+  });
+  assertEquals(response.status, 200);
+  assertEquals(payload.total, 7);
+  assertEquals(recorded.rpcCalls[0].fn, "fn_validate_ivoh_r4");
 });
