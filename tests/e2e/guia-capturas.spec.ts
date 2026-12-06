@@ -178,7 +178,7 @@ test.describe('Guía del Usuario — capturas sintéticas', () => {
       await page.waitForTimeout(1400);
       await page.evaluate(() => { document.documentElement.style.zoom = '1.5'; });
       await page.waitForTimeout(300);
-      await page.screenshot({ path: `${OUT}/zoom-${shot.file}`, fullPage: false });
+      await page.screenshot({ path: `${OUT}/full-${shot.file}`, fullPage: true });
     });
   }
 });

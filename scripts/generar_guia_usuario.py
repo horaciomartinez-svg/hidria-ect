@@ -217,6 +217,11 @@ for style_name, size, color in (("Heading 1", 18, WINE), ("Heading 2", 12, TEAL)
     st.font.size = Pt(size)
     st.font.color.rgb = color
     st.paragraph_format.keep_with_next = True
+for name in ("TOC 1", "TOC 2"):
+    try:
+        styles[name].font.color.rgb = RGBColor(0x33, 0x33, 0x33)
+    except Exception:
+        pass
 for st in styles:
     try:
         if st.font is not None and st.font.name and "Courier" in st.font.name:
@@ -344,7 +349,7 @@ doc.add_page_break()
 # INTRO
 h1(doc, "Antes de empezar", "Guía rápida")
 body(doc, " HIDRIA acompaña el diagnóstico hídrico de una empresa a lo largo de seis semanas, desde la evidencia inicial hasta el reporte ejecutivo y el plan de acción. Esta guía resume el flujo operativo y los datos que debes capturar en cada módulo.", "Para qué sirve:")
-body(doc, " Las vistas de consulta pueden abrirse con conectividad intermitente. La captura sin red está limitada al alcance P2-03: CAT no captura offline y la cola sólo cubre fallos de red estando en línea; BHE/IIH pueden guardar borradores locales. La emisión de reporte, la reprogramación de hitos, M7, M12, M13 y la firma NOM-151 requieren conexión.", "Trabajo Offline-First:")
+body(doc, " Las vistas de consulta pueden abrirse con conectividad intermitente. La captura sin red está limitada al alcance P2-03: CAT guarda las respuestas en una cola local y las sincroniza al volver la red, pero no dispone de banco de preguntas offline ni valida gates sin conexión; BHE, IIH y el resto de formularios requieren conexión. La emisión de reporte, la reprogramación de hitos, M7, M12, M13 y la firma NOM-151 también requieren conexión.", "Trabajo Offline-First:")
 
 h2(doc, "Roles de trabajo")
 roles = [
@@ -414,7 +419,7 @@ fields_table(doc, [
     ("Latitud / longitud", "Decimal opcional", "Solo si se cuenta con coordenadas verificadas."),
 ])
 image(doc, "guia-02-empresa-form.png", 6.2)
-caption(doc, "Alta de empresa (M1). Los campos con * son obligatorios; las coordenadas son opcionales.")
+caption(doc, "Alta de empresa (M1): identificación y datos generales; completa domicilio, organismo operador y coordenadas en la misma tarjeta.")
 box(doc, "Validación crítica", "No uses datos personales de terceros en el nombre de la planta. Una empresa con RFC o razón social duplicada debe revisarse con la Coordinación antes de crear un segundo registro.", "FFF3D6", WINE)
 
 
@@ -453,7 +458,7 @@ fields_table(doc, [
     ("Folio", "Generado por servidor", "No se captura ni se modifica desde el cliente."),
 ])
 image(doc, "guia-05-checklist.png", 6.2)
-caption(doc, "Checklist de evidencias (M3) con estados y carga de documentos.")
+caption(doc, "Checklist de evidencias (M3): estados por requisito y carga documental (vista sin evidencias cargadas en este ejemplo).")
 box(doc, "Validación crítica", "Un documento sin hash o con folio distinto no cuenta para la matriz 10/10. Los archivos con datos reales deben permanecer en el nivel restringido; nunca los publiques en un bucket abierto.", "FFF3D6", WINE)
 
 
@@ -480,7 +485,7 @@ bullets(doc, [
     "Revisa el resumen antes de continuar al BHE.",
 ])
 image(doc, "guia-07-iih.png", 6.2)
-caption(doc, "Inventario IIH (M5) por etapas y activos verificados.")
+caption(doc, "Inventario IIH (M5): acceso por diagnóstico y resumen de activos (vista inicial del módulo).")
 box(doc, "Regla de validación", "Un activo sin tag o sin capacidad no puede considerarse verificado. La importación XLSX rechaza fórmulas fuera de las columnas permitidas y archivos que no sean ZIP/XLSX válidos.", "FFF3D6", WINE)
 
 h1(doc, "M6 · Balance Hídrico Enriquecido (BHE)", "Captura técnica")
@@ -520,7 +525,7 @@ bullets(doc, [
     "Cierra la ficha dentro de las 24 h; el temporizador se detiene al cerrar.",
 ])
 image(doc, "guia-10-bitacora.png", 6.2)
-caption(doc, "Bitácora (M10): fichas por hito, temporizador y evidencias.")
+caption(doc, "Bitácora (M10): fichas por hito y temporizador de cierre; el detalle de R2–R5 continúa al desplazar la vista.")
 box(doc, "Límite crítico", "El cierre de la bitácora debe ocurrir en ≤ 24 h. Una ficha vencida bloquea el gate correspondiente y puede afectar el semáforo del diagnóstico. La bitácora cerrada no se edita: se corrige con una ficha nueva.", "FFE8E8", WINE)
 
 
@@ -535,7 +540,7 @@ bullets(doc, [
     "Verifica el dictamen y la evidencia antes de cerrar.",
 ])
 image(doc, "guia-11-muestras.png", 6.2)
-caption(doc, "Muestreo (M7): muestras, custodia y resultados de laboratorio.")
+caption(doc, "Muestreo (M7): acceso a muestras y cadena de custodia (vista inicial del módulo).")
 box(doc, "Regla crítica", "Se requieren 3 firmas de custodia por muestra. Sin las tres transferencias el sistema bloquea el dictamen y el parámetro no cuenta para NOM. No sustituyas muestras ni firmas sin autorización.", "FFE8E8", WINE)
 
 doc.add_page_break()
@@ -550,10 +555,10 @@ bullets(doc, [
     "Consulta el historial de emisiones y la constancia NOM-151 cuando esté habilitada.",
 ])
 image(doc, "guia-12-reporte.png", 6.2)
-caption(doc, "M9: consolidado por marco, NOM-151 e historial de emisiones.")
+caption(doc, "M9: consolidado por marco; la constancia NOM-151 y el historial aparecen en las secciones siguientes de la misma vista.")
 body(doc, " El Plan de Acción traduce el diagnóstico en acciones con responsable y fechas. El Gantt compara la línea base con la fecha actual (reprogramaciones EF-12), muestra dependencias FS/SS y calcula el avance real.", "Plan de Acción Gantt:")
 image(doc, "guia-13-plan.png", 6.2)
-caption(doc, "Plan de Acción (M9): cronograma, línea base, avance y dependencias.")
+caption(doc, "Plan de Acción (M9): cronograma, línea base y avance; la tabla de dependencias continúa en la misma vista.")
 box(doc, "Matriz 10/10", "Sin matriz 10/10 y R5 cerrada no se puede emitir el reporte. La emisión es idempotente: si ya existe un folio, la plataforma devuelve el documento y una URL nueva; no genera un PDF duplicado. La firma NOM-151 permanece deshabilitada hasta la activación institucional (NOM151_ENABLED=false).", "FFF3D6", WINE)
 
 
@@ -568,8 +573,8 @@ bullets(doc, [
     "Comparte el folio de verificación; no publiques el JSON de la insignia con datos personales.",
 ])
 image(doc, "guia-14-aula.png", 6.2)
-caption(doc, "Aula MD-OHI (M12): módulos, examen y vitrina de insignias.")
-box(doc, "Regla de validación", "El examen se califica en el servidor. En el alcance MVP no hay límite de reintentos, pero cada intento queda auditado. La insignia se emite una vez aprobado y su verificación es pública mediante folio, sin exponer datos personales.", "FFF3D6", WINE)
+caption(doc, "Aula MD-OHI (M12): módulos, examen y acceso a la vitrina de insignias.")
+box(doc, "Regla de validación", "El examen se califica en el servidor. En el alcance MVP no hay límite de reintentos; cada intento queda auditado. La insignia se emite una vez aprobado y su verificación es pública mediante folio, sin exponer datos personales.", "FFF3D6", WINE)
 
 # M13
 h1(doc, "M13 · Tablero institucional CAP-01…04", "Dirección")
@@ -581,8 +586,8 @@ bullets(doc, [
     "Exporta CSV o JSON solo para uso institucional autorizado.",
 ])
 image(doc, "guia-15-indicadores.png", 6.2)
-caption(doc, "M13: indicadores CAP-01…04 con k-anonimato (k ≥ 3).")
-box(doc, "Privacidad", "El tablero no expone razón social, RFC, IDs de empresa, coordenadas ni valores crudos por planta. Los roles autorizados son coordinación SRHDS, administración institucional y observador institucional. Nunca intentes reidentificar una planta a partir de un grupo pequeño.", "E8F4F3", TEAL)
+caption(doc, "M13: tarjetas CAP-01…04 y desglose por corredor/sector con k-anonimato (k ≥ 3).")
+box(doc, "Privacidad", "El tablero no expone razón social, RFC, IDs de empresa, coordenadas ni valores crudos por planta. Los roles autorizados son coordinación SRHDS, administración institucional y observador (según asignación). Nunca intentes reidentificar una planta a partir de un grupo pequeño.", "E8F4F3", TEAL)
 
 
 
@@ -597,7 +602,7 @@ problems = [
     ("La reprogramación no se guarda", "Falta la ficha del hito cerrada, la justificación tiene menos de 20 caracteres o la fecha sale del calendario de seis semanas."),
     ("El balance BHE supera 10 %", "Revisa caudales y unidades; corrige las mediciones o documenta la justificación. No fuerces la validación."),
     ("El dictamen de laboratorio está bloqueado", "Faltan transferencias de custodia firmadas. Completa las 3 firmas y vuelve a intentar."),
-    ("Trabajo sin conexión", "Algunos formularios de campo guardan borradores locales; CAT no captura sin red y la cola sólo cubre fallos de red en línea. Emisión de reporte, reprogramación, M7, M12, M13 y NOM-151 requieren conexión."),
+    ("Trabajo sin conexión", "CAT guarda respuestas en cola local y las sincroniza al volver la red, sin banco de preguntas offline ni gates offline. BHE, IIH y el resto de formularios requieren conexión. Emisión de reporte, reprogramación, M7, M12, M13 y NOM-151 también."),
     ("La tabla institucional no muestra mi grupo", "El grupo tiene menos de 3 empresas y fue suprimido por k-anonimato. Es el comportamiento esperado de privacidad."),
 ]
 for title, text in problems:
