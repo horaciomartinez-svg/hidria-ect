@@ -176,7 +176,8 @@ function makeDeps(options: FakeOptions = {}): {
     fetchReportState: () => Promise.resolve(state),
     fetchReportDocument: () => Promise.resolve(document),
     fetchReportSummary: () => Promise.resolve(SUMMARY),
-    fetchAcceptancePending: () => Promise.resolve(options.acceptancePending ?? []),
+    fetchAcceptancePending: () =>
+      Promise.resolve(options.acceptancePending ?? []),
     isDocumentReferenced: (() => {
       let calls = 0;
       return () => {
@@ -444,7 +445,10 @@ Deno.test("EF-07 U4: checklist de aceptación incompleto bloquea la emisión", a
   const { deps, recorded } = makeDeps({ acceptancePending: ["Anexos I–V"] });
   const handler = createReportHandler(CONFIG, deps);
   const response = await handler(
-    await makeRequest({}, { method: "POST", path: `/ef-07-report/diagnostics/${DIAG_ID}/emit-report` }),
+    await makeRequest({}, {
+      method: "POST",
+      path: `/ef-07-report/diagnostics/${DIAG_ID}/emit-report`,
+    }),
   );
   assertEquals(response.status, 409);
   const payload = await response.json();
