@@ -232,3 +232,7 @@ Ventanas: despliegues a piloto en horario hábil acordado (martes/jueves, ≤ 30
 ---
 
 *Fin del plan. La ejecución real de cada runbook queda registrada (quién, cuándo, evidencia) en el registro de despliegues del repo; este documento se actualiza cuando cambie el stack o los proveedores.*
+
+## Estado de migraciones (cierre F3-03)
+
+- **BD=repo=56**; migración `20261205050000_f3_03_m13.sql` forward-only (vista/RPC agregados anonimizados). `docs/02` intacto.
