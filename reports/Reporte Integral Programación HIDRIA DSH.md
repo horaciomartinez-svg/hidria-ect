@@ -84,7 +84,7 @@ El modelo de ejecución es de **Triple Hélice**: SRHDS, empresa, universidad y 
 
 | CI | **6 checks requeridos** verdes; jobs auxiliares de alcance y E2E real no requerido |
 
-| Seguridad | RLS en **51/51** tablas públicas; **120 políticas**; **83 triggers** habilitados; 9 de inmutabilidad |
+| Seguridad | RLS en **51/51** tablas públicas; **120 políticas**; **71 triggers** en `public`; 9 de inmutabilidad |
 
 | Documentación | `docs/01`–`docs/08`, ADR-000…ADR-022, `qa/trazabilidad.md`, 140 archivos de reporte en `hidria_coding_team/reports/` (4 `coding_team_report*.md`) |
 
@@ -296,7 +296,7 @@ Supabase Auth ── custom_access_token_hook ──► Postgres (RLS 51 tablas)
 
 | Vistas `public` | 14 |
 
-| Triggers habilitados | 83 |
+| Triggers habilitados en `public` | 71 |
 
 | Triggers de inmutabilidad | 9 |
 
@@ -1224,7 +1224,7 @@ Las siguientes consultas se ejecutaron el **2026-12-06** contra `zucalshlfcxejpu
 | `select count(*) from pg_tables where schemaname='public'` | 51 |
 | `select count(*) from pg_tables where schemaname='public' and rowsecurity` | 51 |
 | `select count(*) from pg_policies where schemaname='public'` | 120 |
-| `select count(*) from pg_trigger where not tgisinternal and tgenabled='O'` | 83 |
+| `select count(*) from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace where not t.tgisinternal and t.tgenabled='O' and n.nspname='public'` | 71 |
 | `select count(*) from pg_views where schemaname='public'` | 14 |
 | `select count(*) from public.quiz_questions` | 14 |
 | `select has_table_privilege('authenticated','public.quiz_questions','SELECT')` | `false` |
@@ -1245,5 +1245,5 @@ Las siguientes consultas se ejecutaron el **2026-12-06** contra `zucalshlfcxejpu
 
 4. Este documento no crea migraciones, no modifica código funcional, no altera `docs/02` y no inserta datos en la base remota.
 
-5. Nomenclatura oficial: **SDFI – SRHDS**, **UCI**; no se emplean denominaciones antiguas.
+5. Nomenclatura oficial: **SDFI – SRHDS**, **UCI**. «SDFI» es la sigla programática usada en la orden de cierre; la denominación institucional vigente es **SRHDS · Subsecretaría de Desarrollo y Fomento Industrial**. No se emplean denominaciones antiguas.
 
