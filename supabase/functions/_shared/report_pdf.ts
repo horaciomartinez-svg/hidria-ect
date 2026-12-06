@@ -193,7 +193,16 @@ export function buildReportLines(input: ReportPdfInput): string[] {
   push("");
   push("Marcos de sostenibilidad");
   push(
-    "ISO 46001/14001/59020 · GRI 303/306 · ODS 6/9/12/17: evidencia integrada en BHE, IVOH, alternativas y plan de acción.",
+    `ISO 46001: BHE ${summary.bheEstado} · ISO 14001/59020: IVOH ${
+      summary.ivohTotal === null ? "—" : summary.ivohTotal
+    } (${summary.ivohSemaforo ?? "—"})`,
+  );
+  push(
+    `GRI 303/306: brecha ${
+      summary.brechaPct === null ? "—" : `${summary.brechaPct}%`
+    } · ODS 6/9/12/17: plan ${summary.avancePlan ?? 0}% (${
+      summary.semaforoAtraso ?? "—"
+    })`,
   );
   push("");
   push(

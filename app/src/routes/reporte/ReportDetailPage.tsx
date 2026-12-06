@@ -52,6 +52,7 @@ export function ReportDetailPage() {
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [history, setHistory] = useState<ReportEmission[]>([]);
+  const [historyError, setHistoryError] = useState<string | null>(null);
 
   const diagnostic = data?.diagnostic ?? null;
   const matrix = data?.matrix ?? [];
@@ -75,9 +76,14 @@ export function ReportDetailPage() {
     let cancelled = false;
     void fetchReportHistory(diagnosticId)
       .then((rows) => {
-        if (!cancelled) setHistory(rows);
+        if (!cancelled) {
+          setHistory(rows);
+          setHistoryError(null);
+        }
       })
-      .catch(() => undefined);
+      .catch((failure: unknown) => {
+        if (!cancelled) setHistoryError(failure instanceof Error ? failure.message : 'No fue posible cargar el historial.');
+      });
     return () => {
       cancelled = true;
     };
@@ -290,7 +296,9 @@ export function ReportDetailPage() {
 
       <section className="mt-4 rounded-lg border border-line bg-panel p-4" aria-labelledby="report-history-title" data-testid="report-history">
         <h2 id="report-history-title" className="text-sm font-semibold text-hidria-900">Historial de emisiones</h2>
-        {history.length === 0 ? (
+        {historyError ? (
+          <p className="mt-2 text-xs text-semaforo-crit" role="alert" data-testid="report-history-error">{historyError}</p>
+        ) : history.length === 0 ? (
           <p className="mt-2 text-xs text-slate-500" data-testid="report-history-empty">Sin emisiones registradas.</p>
         ) : (
           <ul className="mt-2 space-y-1 text-xs">

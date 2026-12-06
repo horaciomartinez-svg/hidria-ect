@@ -30,7 +30,7 @@ Se conserva: matriz 10/10, folio `-R1`, R2 `hidria-reports`, HEAD/rehash, `repor
 
 | Suite | Resultado |
 |---|---|
-| Deno | **324/324** (PDF avanzado + handler/gate/idempotencia) |
+| Deno | **325/325** (PDF avanzado + integración `fetchReportSummary` + handler/gate/idempotencia) |
 | pgTAP | 29/886 sin cambios (EF-07 F1-12) |
 | Vitest | 28/28 |
 | Playwright | `reporte` 8/8 (historial incluido) + `plan` 2/2 |
