@@ -12,6 +12,10 @@ export interface GanttItem {
   fecha_inicio_actual: string;
   fecha_fin_actual: string;
   fecha_reprogramada: string | null;
+  prioridad?: 'alta' | 'media' | 'baja' | null;
+  indicador?: string | null;
+  meta?: string | null;
+  responsable_rol?: string | null;
 }
 
 export interface GanttRow {

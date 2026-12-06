@@ -109,3 +109,38 @@ export function sanitizeText(value: unknown, maxLength = 1000): string {
 }
 
 export const NOM_LEGEND = 'Referencia NOM-151 en proceso';
+
+
+export interface ReportAcceptanceItem {
+  check_code: string;
+  label: string;
+  orden: number;
+}
+
+export interface ReportAcceptanceCheck {
+  check_code: string;
+  label: string;
+  checked_by: string;
+  checked_at: string;
+  note: string | null;
+}
+
+
+/** U4: el checklist TdR §2.5 exige los 13 criterios; la matriz 10/10 se evalúa aparte. */
+export function acceptanceComplete(
+  items: ReportAcceptanceItem[],
+  checks: ReportAcceptanceCheck[],
+): boolean {
+  return items.length > 0 &&
+    items.every((item) => checks.some((check) => check.check_code === item.check_code));
+}
+
+
+export interface ReferenceSource {
+  id: number;
+  fuente: string;
+  dependencia: string;
+  url: string | null;
+  seccion_tdr: string;
+  uso_recomendado: string;
+}

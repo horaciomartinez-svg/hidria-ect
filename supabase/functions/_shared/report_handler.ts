@@ -70,6 +70,8 @@ export interface ReportClient {
   readonly fetchReportSummary: (
     diagnosticId: string,
   ) => Promise<ReportSummaryData>;
+  /** U4: criterios de aceptación pendientes (TdR §2.5). */
+  readonly fetchAcceptancePending: (diagnosticId: string) => Promise<string[]>;
   readonly listMemberUserIds: (diagnosticId: string) => Promise<string[]>;
   readonly insertNotifications: (
     rows: Array<{
@@ -333,15 +335,34 @@ export function createReportHandler(
           { estado: state.estado, fase_actual: state.faseActual },
         );
       }
+      const acceptancePending = await deps.client.fetchAcceptancePending(
+        diagnosticId,
+      );
       const emitible = matrix.length > 0 &&
         matrix.every((row) => row.reporteEmitible === true) &&
-        matrix.every((row) => row.ok === true);
+        matrix.every((row) => row.ok === true) &&
+        acceptancePending.length === 0;
       if (!emitible) {
+        try {
+          await deps.client.callRpc("fn_audit_write", {
+            p_user: context.userId,
+            p_action: "create",
+            p_entity: "report_emission",
+            p_entity_id: diagnosticId,
+            p_meta: {
+              event: "report_emit_blocked",
+              criterios_pendientes: acceptancePending,
+            },
+          });
+        } catch {
+          // La auditoría del bloqueo no debe enmascarar el gate.
+        }
         throw new ApiError(
           "GATE_REPORTE_INCOMPLETO",
-          "La matriz de completitud 10/10 no está satisfecha.",
+          "La matriz 10/10 y/o el checklist de aceptación TdR §2.5 no están completos.",
           {
             faltantes: matrix.filter((row) => !row.ok).map((row) => row.nombre),
+            criterios_pendientes: acceptancePending,
           },
         );
       }

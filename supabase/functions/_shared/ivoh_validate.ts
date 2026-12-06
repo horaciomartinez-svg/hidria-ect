@@ -289,9 +289,7 @@ export function createIvohHandler(
           diagnostic_id: diagnosticId,
         });
       }
-      const endpoint = matched.action === "score"
-        ? "EF-06.score"
-        : "EF-06.validate-r4";
+      const endpoint = "EF-06.validate-r4";
       const authorization = await guardEndpoint(
         context,
         endpoint,

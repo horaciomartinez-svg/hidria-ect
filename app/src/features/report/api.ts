@@ -8,7 +8,11 @@ import type {
   PhotoRow,
   ReportDiagnostic,
   ReporteMeta,
+  ReportAcceptanceItem,
+  ReportAcceptanceCheck,
+  ReferenceSource,
 } from './types';
+import { acceptanceComplete as acceptanceIsComplete } from './types';
 
 /**
  * M9 — capa de datos del Reporte (F1-12a).
@@ -190,6 +194,10 @@ export interface ReportContextData {
   photos: PhotoRow[];
   reporte: ReporteMeta | null;
   reportError: string | null;
+  acceptanceItems: ReportAcceptanceItem[];
+  acceptanceChecks: ReportAcceptanceCheck[];
+  acceptanceComplete: boolean;
+  referenceSources: ReferenceSource[];
 }
 
 async function fetchMatrix(diagnosticId: string): Promise<CompletenessRow[]> {
@@ -250,7 +258,7 @@ export async function getReportContext(
   const diagnostic = await getReportDiagnostic(diagnosticId, userId);
   if (!diagnostic) return null;
 
-  const [matrix, entriesResult, photosResult] = await Promise.all([
+  const [matrix, entriesResult, photosResult, acceptanceItemsResult, acceptanceChecksResult, sourcesResult] = await Promise.all([
     fetchMatrix(diagnosticId),
     db
       .from('logbook_entries')
@@ -262,9 +270,18 @@ export async function getReportContext(
       .from('photo_log')
       .select('id, entry_id, folio, document_id, asset_folio, descripcion')
       .order('id', { ascending: true }),
+    db.from('report_acceptance_items').select('check_code,label,orden').order('orden', { ascending: true }),
+    db
+      .from('report_acceptance_checks')
+      .select('check_code,label,checked_by,checked_at,note')
+      .eq('diagnostic_id', diagnosticId),
+    db.from('reference_sources').select('id,fuente,dependencia,url,seccion_tdr,uso_recomendado').order('id', { ascending: true }),
   ]);
   if (entriesResult.error) throw postgresError(entriesResult.error);
   if (photosResult.error) throw postgresError(photosResult.error);
+  if (acceptanceItemsResult.error) throw postgresError(acceptanceItemsResult.error);
+  if (acceptanceChecksResult.error) throw postgresError(acceptanceChecksResult.error);
+  if (sourcesResult.error) throw postgresError(sourcesResult.error);
 
   const entries = (entriesResult.data ?? []) as LogbookEntryMin[];
   const entryMap = new Map(entries.map((entry) => [entry.id, entry]));
@@ -287,10 +304,18 @@ export async function getReportContext(
     }
   }
 
+  const acceptanceItems = (acceptanceItemsResult.data ?? []) as ReportAcceptanceItem[];
+  const acceptanceChecks = (acceptanceChecksResult.data ?? []) as ReportAcceptanceCheck[];
+  const acceptanceComplete = acceptanceIsComplete(acceptanceItems, acceptanceChecks);
+
   return {
     diagnostic,
     matrix,
     reporteEmitible: matrix.some((row) => row.reporte_emitible === true),
+    acceptanceItems,
+    acceptanceChecks,
+    acceptanceComplete,
+    referenceSources: (sourcesResult.data ?? []) as ReferenceSource[],
     r5Entries: entries.filter((entry) => entry.clave === 'R5'),
     photoEntries: entries.filter((entry) => entry.clave !== 'R5'),
     photos,
@@ -460,6 +485,22 @@ export async function emitReport(diagnosticId: string): Promise<EmitReportResult
     matriz: (Array.isArray(data.matriz) ? data.matriz : []) as CompletenessRow[],
     faltantes: Array.isArray(data.faltantes) ? (data.faltantes as string[]) : undefined,
   };
+}
+
+export async function markReportAcceptance(
+  diagnosticId: string,
+  item: ReportAcceptanceItem,
+): Promise<void> {
+  const { error } = await client().from('report_acceptance_checks').upsert(
+    {
+      diagnostic_id: diagnosticId,
+      check_code: item.check_code,
+      label: item.label,
+      note: null,
+    },
+    { onConflict: 'diagnostic_id,check_code' },
+  );
+  if (error) throw postgresError(error);
 }
 
 /* ------------------------------------------------------------------------- */

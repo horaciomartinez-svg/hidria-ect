@@ -911,7 +911,6 @@ export type EndpointId =
   | "EF-04.submit"
   | "EF-04.validate-r2"
   | "EF-05"
-  | "EF-06.score"
   | "EF-06.save-answer"
   | "EF-06.factor-detail"
   | "EF-06.validate-r4"
@@ -1041,16 +1040,6 @@ export const ENDPOINTS: readonly EndpointDefinition[] = [
     policy: { kind: "diagnostic", roles: COORDINADOR_EQUIPO },
     tenantRequired: true,
     docRef: "docs/04 §4 EF-05",
-  },
-  {
-    id: "EF-06.score",
-    ef: "EF-06",
-    method: "POST",
-    path: "/ivoh/{diagnostic_id}/score",
-    scope: { kind: "diagnostic", param: "diagnostic_id" },
-    policy: { kind: "diagnostic", roles: COORDINADOR_EQUIPO },
-    tenantRequired: true,
-    docRef: "docs/04 §4 EF-06 (score)",
   },
   {
     id: "EF-06.save-answer",

@@ -23,13 +23,11 @@ import type { DiagnosticRow, RpcResult } from "./db.ts";
 import { ApiError, errorResponse } from "./errors.ts";
 import { readJsonObject } from "./http.ts";
 import { sha256Hex } from "./r2.ts";
-import { validateScores } from "./ivoh_validate.ts";
 
 export type IvohV2Action =
   | "save-answer"
   | "factor-detail"
-  | "validate-r4"
-  | "score";
+  | "validate-r4";
 
 export interface IvohV2Client {
   readonly resolveRole: ResolveDiagnosticRole;
@@ -79,7 +77,7 @@ export function matchIvohV2Route(
   }
   if (
     upper === "POST" &&
-    (action === "save-answer" || action === "validate-r4" || action === "score")
+    (action === "save-answer" || action === "validate-r4")
   ) {
     return {
       action,
@@ -193,51 +191,10 @@ export function createIvohV2Handler(
         ? "EF-06.save-answer"
         : matched.action === "factor-detail"
         ? "EF-06.factor-detail"
-        : matched.action === "score"
-        ? "EF-06.score"
         : "EF-06.validate-r4";
       await guardEndpoint(context, endpoint, { diagnostic_id: diagnosticId }, {
         resolveRole: deps.client.resolveRole,
       });
-
-      if (matched.action === "score") {
-        // Puente de compatibilidad M8 pre-U3: la app aún envía puntajes por
-        // factor. U3 migrará la UI a save-answer (44 preguntas).
-        const body = await readJsonObject(request);
-        const scores = validateScores(body.scores);
-        const idempotencyKey = request.headers.get("idempotency-key");
-        if (idempotencyKey !== null && !isUuid(idempotencyKey)) {
-          throw new ApiError(
-            "VALIDATION_IDEMPOTENCY_KEY",
-            "La cabecera Idempotency-Key debe ser un UUID.",
-            { header: "Idempotency-Key" },
-          );
-        }
-        const requestHash = await sha256Hex(JSON.stringify({
-          endpoint,
-          diagnostic_id: diagnosticId,
-          scores,
-        }));
-        const result = await deps.client.callRpc<RpcResult>(
-          "fn_save_ivoh_score",
-          {
-            p_user_id: context.userId,
-            p_diagnostic_id: diagnosticId,
-            p_scores: scores,
-            p_idempotency_key: idempotencyKey,
-            p_request_hash: requestHash,
-          },
-        );
-        if (result.ok !== true) throw rpcError(result);
-        const data = (result.data ?? {}) as Record<string, unknown>;
-        return json(request, config, {
-          diagnostic_id: diagnosticId,
-          version_id: data.version_id ?? null,
-          estado: data.estado ?? "borrador",
-          factores_guardados: data.factores_guardados ?? scores.length,
-          replayed: result.replayed === true,
-        });
-      }
 
       if (matched.action === "factor-detail") {
         const result = await deps.client.callRpc<RpcResult>(
