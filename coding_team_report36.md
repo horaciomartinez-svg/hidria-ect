@@ -1,6 +1,6 @@
 # HIDRIA — Informe Fase U3: M8 (cuestionario IVOH por áreas) e identidad visual
 
-**Estado:** **U3 implementada y validada localmente; pendiente CI/PR y validación del supervisor.**
+**Estado:** **U3 implementada, CI verde; pendiente validación del supervisor y squash.**
 **Rama:** `feat/U3-m8-ivoh-areas-tema` · **Base:** `main@0891a77` (U2 mergeada, BD=repo=58)
 **Migraciones:** **sin migración nueva** (U3 no requiere DDL; BD=repo=58)
 **Restricciones respetadas:** sin datos reales, `NOM151_ENABLED=false`, sin tocar gates G0–G3 ni ADR-001…022, sin `docs/02`, sin logotipos del Gobierno en la PWA.
@@ -88,7 +88,7 @@ Cubre: acordeón de cuatro niveles, captura conjunta, checklist 5/5, bloqueo pos
 
 ### 5.3 CI
 
-Pendiente al emitir este informe; se registrarán los IDs y el resultado final antes del squash.
+**CI 6/6 requeridos (8/8 total)** en los runs `47705159824` (PR) y `47705148761` (push), head `c4af5ee`; Playwright U3 y suites existentes verdes.
 
 ## 6. Desviaciones y justificaciones
 
@@ -130,7 +130,7 @@ U3 deja listo:
 | Sin datos reales/PII/secretos | Sí |
 | Vitest | 36/36 |
 | Playwright U3 | 5/5 local |
-| CI 6/6 | Pendiente |
+| CI 6/6 | Sí: `47705159824`/`47705148761`; 8/8 total |
 | Reporte en raíz | `coding_team_report36.md` |
 
 **Dictamen:** U3 lista para revisión del supervisor; no se inicia U4 hasta validación.
