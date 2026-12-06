@@ -49,6 +49,13 @@ declare
   v_samples_total bigint;
   v_alt_total bigint;
   v_lab_total bigint;
+  v_samples_empresas bigint;
+  v_alt_empresas bigint;
+  v_lab_empresas bigint;
+  v_quiz_users bigint;
+  v_badge_users bigint;
+  v_nom151_users bigint;
+  v_sign_users bigint;
   v_conformes bigint;
   v_no_conformes bigint;
   v_no_aplica bigint;
@@ -82,12 +89,16 @@ begin
     into v_cap01
     from public.v_m13_cap_indicators;
 
-  select coalesce(sum(caudal_momentaneo), 0), count(*)
-    into v_caudal, v_samples_total
-    from public.samples;
-  select coalesce(sum(ahorro_m3_anio), 0), count(*)
-    into v_reuso, v_alt_total
-    from public.alternatives;
+  select coalesce(sum(s.caudal_momentaneo), 0), count(*),
+         count(distinct d.company_id)
+    into v_caudal, v_samples_total, v_samples_empresas
+    from public.samples s
+    join public.diagnostics d on d.id = s.diagnostic_id;
+  select coalesce(sum(a.ahorro_m3_anio), 0), count(*),
+         count(distinct d.company_id)
+    into v_reuso, v_alt_total, v_alt_empresas
+    from public.alternatives a
+    join public.diagnostics d on d.id = a.diagnostic_id;
   select round(avg(brecha_pct)::numeric, 2)
     into v_brecha
     from public.diagnostics;
@@ -98,7 +109,8 @@ begin
     into v_ivoh_verde, v_ivoh_amarillo, v_ivoh_rojo
     from public.v_ivoh_score;
 
-  if v_empresas < v_k or v_samples_total < v_k or v_alt_total < v_k then
+  if v_empresas < v_k or v_samples_total < v_k or v_alt_total < v_k
+     or v_samples_empresas < v_k or v_alt_empresas < v_k then
     v_cap02 := jsonb_build_object('suprimido', true, 'motivo', 'k');
   else
     v_cap02 := jsonb_build_object(
@@ -114,14 +126,17 @@ begin
 
   select count(*) filter (where l.dictamen_estado = 'cumple'),
          count(*) filter (where l.dictamen_estado = 'fuera_de_norma'),
-         count(*) filter (where l.dictamen_estado = 'no_aplica')
-    into v_conformes, v_no_conformes, v_no_aplica
-    from public.lab_results l;
+         count(*) filter (where l.dictamen_estado = 'no_aplica'),
+         count(*), count(distinct d.company_id)
+    into v_conformes, v_no_conformes, v_no_aplica, v_lab_total, v_lab_empresas
+    from public.lab_results l
+    join public.samples s on s.id = l.sample_id
+    join public.diagnostics d on d.id = s.diagnostic_id;
 
   select count(*) into v_alt_validas
     from public.alternatives where validado_r4 = true;
 
-  if v_empresas < v_k or v_lab_total < v_k then
+  if v_empresas < v_k or v_lab_total < v_k or v_lab_empresas < v_k then
     v_cap03 := jsonb_build_object('suprimido', true, 'motivo', 'k');
   else
     v_cap03 := jsonb_build_object(
@@ -137,12 +152,21 @@ begin
     );
   end if;
 
-  select count(*) filter (where passed = true) into v_quiz from public.quiz_attempts;
-  select count(*) into v_badges from public.open_badges where revoked_at is null;
-  select count(*) into v_nom151 from public.signatures where folio is not null and folio <> '';
-  select count(*) into v_sign_audit from public.audit_log where action = 'sign';
+  select count(*) filter (where passed = true),
+         count(distinct user_id) filter (where passed = true)
+    into v_quiz, v_quiz_users
+    from public.quiz_attempts;
+  select count(*), count(distinct user_id)
+    into v_badges, v_badge_users
+    from public.open_badges where revoked_at is null;
+  select count(*), count(distinct signer_user_id)
+    into v_nom151, v_nom151_users
+    from public.signatures where folio is not null and folio <> '';
+  select count(*), count(distinct user_id)
+    into v_sign_audit, v_sign_users
+    from public.audit_log where action = 'sign';
 
-  if least(v_quiz, v_badges, v_nom151, v_sign_audit) < v_k then
+  if least(v_quiz_users, v_badge_users, v_nom151_users, v_sign_users) < v_k then
     v_cap04 := jsonb_build_object('suprimido', true, 'motivo', 'k');
   else
     v_cap04 := jsonb_build_object(
