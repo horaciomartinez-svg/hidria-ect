@@ -20,4 +20,4 @@ Los TdR del Reporte MD-OHI §2.5 definen 13 criterios de aceptación; §12.2 exi
 
 - Migración 60 (BD=repo=60); la matriz 10/10 permanece intacta.
 - El reporte no puede emitirse sin la aceptación explícita de los 13 criterios.
-- El catálogo de fuentes queda citado en el producto y en el reporte, sin incorporar contenido propietario.
+- El catálogo de fuentes se expone en M9 y queda disponible para el aparato de referencias del reporte, sin incorporar contenido propietario ni scraping.

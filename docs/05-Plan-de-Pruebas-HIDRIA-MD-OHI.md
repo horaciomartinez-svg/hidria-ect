@@ -345,7 +345,7 @@ Reglas de datos: nada de datos reales del Programa en `local`/`staging`; en `pil
 
 | Suite | Evidencia |
 |---|---|
-| pgTAP | **34 archivos** (hasta `283`), **961** aserciones (U4: `283_u4_tdr.sql` 11/11) |
+| pgTAP | **34 archivos** (hasta `283`), **963** aserciones (U4: `283_u4_tdr.sql` 13/13) |
 | Deno (`_shared` + EFs) | **352** tests |
 | Vitest UI | **38** tests (`npm run test:unit`) |
 | Playwright E2E | U4: **10/10** M9 (incluye checklist incompleto) y **6/6** M8; suite completa en CI |

@@ -169,6 +169,31 @@ create trigger report_acceptance_label
   for each row execute function public.trg_report_acceptance_label();
 revoke all on function public.trg_report_acceptance_label() from public, anon, authenticated;
 
+-- B3/B6: inmutabilidad de claves/autoría y candado post-emisión.
+create or replace function public.trg_report_acceptance_guard()
+returns trigger language plpgsql security definer set search_path=public,pg_temp as $$
+declare v_estado text; v_doc uuid;
+begin
+  select d.estado, d.reporte_document_id into v_estado, v_doc
+    from public.diagnostics d where d.id = new.diagnostic_id;
+  if v_estado = 'reportado' or v_doc is not null then
+    raise exception 'El reporte ya fue emitido; el checklist de aceptación es inmutable.' using errcode='42501';
+  end if;
+  if tg_op = 'UPDATE' then
+    if new.diagnostic_id <> old.diagnostic_id
+       or new.check_code <> old.check_code
+       or new.checked_by <> old.checked_by then
+      raise exception 'diagnostic_id, check_code y checked_by son inmutables.' using errcode='42501';
+    end if;
+  end if;
+  return new;
+end; $$;
+drop trigger if exists report_acceptance_guard on public.report_acceptance_checks;
+create trigger report_acceptance_guard
+  before insert or update on public.report_acceptance_checks
+  for each row execute function public.trg_report_acceptance_guard();
+revoke all on function public.trg_report_acceptance_guard() from public, anon, authenticated;
+
 -- 4. Fuentes oficiales TdR §5.8 (catálogo de sólo lectura para equipo).
 create table if not exists public.reference_sources (
   id              bigint generated always as identity primary key,
@@ -228,9 +253,9 @@ returns boolean language sql stable set search_path=public,pg_temp as $$
   select
     (select coalesce(bool_and(ok), false) from public.fn_completeness(p_diagnostic_id))
     and
-    (select count(*) from public.report_acceptance_checks c
-      where c.diagnostic_id = p_diagnostic_id)
-    = (select count(*) from public.report_acceptance_items);
+    (select count(*) from public.report_acceptance_items) = 13
+    and (select count(*) from public.report_acceptance_checks c
+      where c.diagnostic_id = p_diagnostic_id) = 13;
 $$;
 
 revoke all on function public.fn_reporte_emitible(uuid) from public, anon;

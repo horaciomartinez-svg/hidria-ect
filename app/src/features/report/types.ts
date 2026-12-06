@@ -134,3 +134,13 @@ export function acceptanceComplete(
   return items.length > 0 &&
     items.every((item) => checks.some((check) => check.check_code === item.check_code));
 }
+
+
+export interface ReferenceSource {
+  id: number;
+  fuente: string;
+  dependencia: string;
+  url: string | null;
+  seccion_tdr: string;
+  uso_recomendado: string;
+}

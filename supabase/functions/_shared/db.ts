@@ -791,6 +791,9 @@ export function createServiceClient(
         encodeURIComponent(diagnosticId)
       }&select=check_code`,
     );
+    if (items.length !== 13) {
+      return ["Catálogo de aceptación incompleto o no disponible"];
+    }
     const done = new Set(checks.map((row) => String(row.check_code)));
     return items
       .filter((row) => !done.has(String(row.check_code)))

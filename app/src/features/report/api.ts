@@ -10,6 +10,7 @@ import type {
   ReporteMeta,
   ReportAcceptanceItem,
   ReportAcceptanceCheck,
+  ReferenceSource,
 } from './types';
 import { acceptanceComplete as acceptanceIsComplete } from './types';
 
@@ -196,6 +197,7 @@ export interface ReportContextData {
   acceptanceItems: ReportAcceptanceItem[];
   acceptanceChecks: ReportAcceptanceCheck[];
   acceptanceComplete: boolean;
+  referenceSources: ReferenceSource[];
 }
 
 async function fetchMatrix(diagnosticId: string): Promise<CompletenessRow[]> {
@@ -256,7 +258,7 @@ export async function getReportContext(
   const diagnostic = await getReportDiagnostic(diagnosticId, userId);
   if (!diagnostic) return null;
 
-  const [matrix, entriesResult, photosResult, acceptanceItemsResult, acceptanceChecksResult] = await Promise.all([
+  const [matrix, entriesResult, photosResult, acceptanceItemsResult, acceptanceChecksResult, sourcesResult] = await Promise.all([
     fetchMatrix(diagnosticId),
     db
       .from('logbook_entries')
@@ -273,11 +275,13 @@ export async function getReportContext(
       .from('report_acceptance_checks')
       .select('check_code,label,checked_by,checked_at,note')
       .eq('diagnostic_id', diagnosticId),
+    db.from('reference_sources').select('id,fuente,dependencia,url,seccion_tdr,uso_recomendado').order('id', { ascending: true }),
   ]);
   if (entriesResult.error) throw postgresError(entriesResult.error);
   if (photosResult.error) throw postgresError(photosResult.error);
   if (acceptanceItemsResult.error) throw postgresError(acceptanceItemsResult.error);
   if (acceptanceChecksResult.error) throw postgresError(acceptanceChecksResult.error);
+  if (sourcesResult.error) throw postgresError(sourcesResult.error);
 
   const entries = (entriesResult.data ?? []) as LogbookEntryMin[];
   const entryMap = new Map(entries.map((entry) => [entry.id, entry]));
@@ -311,6 +315,7 @@ export async function getReportContext(
     acceptanceItems,
     acceptanceChecks,
     acceptanceComplete,
+    referenceSources: (sourcesResult.data ?? []) as ReferenceSource[],
     r5Entries: entries.filter((entry) => entry.clave === 'R5'),
     photoEntries: entries.filter((entry) => entry.clave !== 'R5'),
     photos,

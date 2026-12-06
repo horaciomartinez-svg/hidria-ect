@@ -1,6 +1,6 @@
 -- U4 — pgTAP migracion 60: ficha, aceptación, fuentes y gate adicional.
 begin;
-select plan(11);
+select plan(13);
 insert into public.organizations (id,name,org_type) values
   ('a8000000-0000-4000-8000-0000000000a1','Org U4 A','srhds'),
   ('a8000000-0000-4000-8000-0000000000b1','Org U4 B','empresa');
@@ -43,6 +43,9 @@ reset request.jwt.claims;
 select is(public.fn_reporte_emitible('d8000000-0000-4000-8000-000000000001'),false,'gate sigue falso sin matriz 10/10');
 select throws_ok($sql$ insert into public.ivoh_r4_checks(diagnostic_id,check_code,checked_by,note) values ('d8000000-0000-4000-8000-000000000001','datos_generales','c8000000-0000-4000-8000-000000000001',repeat('x',501)) $sql$, '23514', NULL, 'tope note 500');
 select is((select count(*) from public.report_acceptance_checks where diagnostic_id='d8000000-0000-4000-8000-000000000001'),13::bigint,'13 marcas por diagnóstico');
+select throws_ok($sql$ update public.report_acceptance_checks set check_code='anexos' where diagnostic_id='d8000000-0000-4000-8000-000000000001' and check_code='portada_firmas' $sql$, '42501', NULL, 'claves inmutables');
+update public.diagnostics set estado='reportado' where id='d8000000-0000-4000-8000-000000000001';
+select throws_ok($sql$ update public.report_acceptance_checks set note='post-emisión' where diagnostic_id='d8000000-0000-4000-8000-000000000001' and check_code='portada_firmas' $sql$, '42501', NULL, 'post-emisión inmutable');
 
 select * from finish();
 rollback;

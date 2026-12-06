@@ -21,7 +21,7 @@ El ciclo cierra con M8 sobre 44 preguntas, R4 con acta inmutable, M9 con emisió
 | Archivo | Cambio |
 |---|---|
 | `supabase/migrations/20261206030000_u4_tdr_report_cierre.sql` | Migración 60: ficha de acción, aceptación, fuentes, tope de note y gate |
-| `supabase/tests/283_u4_tdr.sql` | 11 aserciones pgTAP (catálogo, RLS, gate, note, ficha) |
+| `supabase/tests/283_u4_tdr.sql` | 13 aserciones pgTAP (catálogo, RLS, gate, note, ficha, inmutabilidad) |
 | `supabase/functions/_shared/report_handler.ts` | EF-07 bloquea con `criterios_pendientes` |
 | `supabase/functions/_shared/db.ts` | `fetchAcceptancePending` |
 | `supabase/functions/_shared/tests/report_handler_test.ts` | Prueba EF-07 del checklist incompleto |
@@ -63,10 +63,10 @@ El ciclo cierra con M8 sobre 44 preguntas, R4 con acta inmutable, M9 con emisió
 
 | Suite | Resultado local |
 |---|---|
-| pgTAP `283_u4_tdr.sql` | **11/11** |
+| pgTAP `283_u4_tdr.sql` | **13/13** |
 | Deno (`_shared` + EFs) | **352/352** |
 | Vitest app | **38/38** |
-| Playwright M9 | **10/10** (incluye checklist incompleto) |
+| Playwright M9 | **10/10** (incluye checklist incompleto y fuentes) |
 | Playwright M8 | **6/6** (U3) |
 | CI | **8/8** en `00cf0ff` (runs `47712475979`/`47712483237`); código en `c4500e9` |
 

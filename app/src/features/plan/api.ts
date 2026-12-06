@@ -37,3 +37,25 @@ export async function fetchAvance(diagnosticId: string): Promise<number> {
   const value = Number(data);
   return Number.isFinite(value) ? value : 0;
 }
+
+
+export interface PlanItemFields {
+  prioridad: 'alta' | 'media' | 'baja';
+  indicador: string | null;
+  meta: string | null;
+  responsable_rol: string | null;
+}
+
+/** U4/TdR §12.2: edición de la ficha priorizada; RLS exige membresía del diagnóstico. */
+export async function updatePlanItem(id: string, fields: PlanItemFields): Promise<void> {
+  const { error } = await client()
+    .from('action_plan_items')
+    .update({
+      prioridad: fields.prioridad,
+      indicador: fields.indicador,
+      meta: fields.meta,
+      responsable_rol: fields.responsable_rol,
+    })
+    .eq('id', id);
+  if (error) throw new PlanApiError(error.message);
+}

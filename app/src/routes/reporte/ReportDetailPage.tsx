@@ -508,6 +508,19 @@ export function ReportDetailPage() {
             </p>
           </div>
 
+          {(data?.referenceSources.length ?? 0) > 0 && (
+            <div className="mt-3 rounded-lg border border-line bg-beige/40 p-3" data-testid="report-sources">
+              <h3 className="text-xs font-semibold text-black-title">Fuentes oficiales TdR §5.8</h3>
+              <ul className="mt-1 list-inside list-disc text-[11px] text-gray-note">
+                {(data?.referenceSources ?? []).map((source) => (
+                  <li key={source.id}>
+                    {sanitizeText(source.fuente, 120)} · {sanitizeText(source.dependencia, 120)}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           <button
             type="button"
             onClick={() => void submitEmit()}
@@ -540,6 +553,17 @@ export function ReportDetailPage() {
                 {faltantes.map((name) => <li key={name}>{sanitizeText(name)}</li>)}
               </ul>
             </>
+          )}
+          {Array.isArray((actionError.details as { criterios_pendientes?: unknown } | undefined)?.criterios_pendientes) &&
+            ((actionError.details as { criterios_pendientes: string[] }).criterios_pendientes.length > 0) && (
+              <>
+                <p className="mt-1 text-xs font-medium">Criterios de aceptación pendientes:</p>
+                <ul className="mt-1 list-inside list-disc text-xs" data-testid="report-error-criteria">
+                  {(actionError.details as { criterios_pendientes: string[] }).criterios_pendientes.map((name) => (
+                    <li key={name}>{sanitizeText(name)}</li>
+                  ))}
+                </ul>
+              </>
           )}
         </div>
       )}

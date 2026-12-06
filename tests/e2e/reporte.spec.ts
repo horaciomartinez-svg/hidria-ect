@@ -160,6 +160,9 @@ async function mockReport(page: Page, overrides: Partial<MockState> = {}): Promi
     'Metodología','Balance hídrico','Laboratorio','Cumplimiento normativo','Evaluación IVOH',
     'Conclusiones','Plan de Acción','Anexos',
   ].map((label, index) => ({ check_code: `acc_${index + 1}`, label, orden: index + 1 }));
+  await page.route('**/rest/v1/reference_sources**', (route) =>
+    json(route, 200, [{ id: 1, fuente: 'SCIAN', dependencia: 'INEGI', url: 'https://www.inegi.org.mx', seccion_tdr: '5.8', uso_recomendado: 'Clasificar actividad' }]),
+  );
   await page.route('**/rest/v1/report_acceptance_items**', (route) => json(route, 200, acceptanceItems));
   await page.route('**/rest/v1/report_acceptance_checks**', (route) =>
     json(route, 200, state.acceptanceComplete
