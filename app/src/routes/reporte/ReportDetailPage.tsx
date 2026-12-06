@@ -122,7 +122,7 @@ export function ReportDetailPage() {
       if (!result.ok) {
         setNom151Notice(result.message);
       } else {
-        setNom151Notice(`Constancia NOM-151 emitida: ${result.folio}.`);
+        setNom151Notice(`Constancia ${result.provider === 'mock' ? 'mock/sandbox' : 'NOM-151'} emitida: ${result.folio}.`);
         setReloadKey((value) => value + 1);
       }
     } catch (failure: unknown) {

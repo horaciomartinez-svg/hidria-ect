@@ -13,8 +13,8 @@ insert into public.profiles (user_id,organization_id,full_name,email,global_role
   ('cd000000-0000-4000-8000-000000000002','ad000000-0000-4000-8000-0000000000b1','Otro NOM','nom2@example.invalid','empresa');
 insert into public.companies (id,organization_id,razon_social,nombre_planta,giro,calle,colonia_parque,cp,municipio,organismo_operador) values
   ('bd000000-0000-4000-8000-000000000001','ad000000-0000-4000-8000-0000000000a1','Empresa NOM','Planta','manufacturera','Calle','Parque','87000','Victoria','COMAPA');
-insert into public.diagnostics (id,organization_id,company_id,tipo,fecha_inicio,fecha_fin,index_version_id) values
-  ('dd000000-0000-4000-8000-000000000001','ad000000-0000-4000-8000-0000000000a1','bd000000-0000-4000-8000-000000000001','inicial','2026-01-01','2026-02-12','00000000-0000-4000-8000-0000000000a1');
+insert into public.diagnostics (id,organization_id,company_id,tipo,estado,fecha_inicio,fecha_fin,index_version_id) values
+  ('dd000000-0000-4000-8000-000000000001','ad000000-0000-4000-8000-0000000000a1','bd000000-0000-4000-8000-000000000001','inicial','reportado','2026-01-01','2026-02-12','00000000-0000-4000-8000-0000000000a1');
 insert into public.project_members(diagnostic_id,user_id,organization_id,role)
 values ('dd000000-0000-4000-8000-000000000001','cd000000-0000-4000-8000-000000000001','ad000000-0000-4000-8000-0000000000a1','coordinador');
 insert into public.documents(id,organization_id,diagnostic_id,company_id,doc_type,title,r2_key,sha256,mime,size_bytes,uploaded_by)

@@ -3,6 +3,7 @@ import { ApiError } from "./errors.ts";
 import type { Nom151Client, Nom151Config, Nom151Document } from "./nom151.ts";
 import {
   buildReportsR2Config,
+  deleteObject,
   downloadObject,
   MAX_REPORT_BYTES,
   putObject,
@@ -82,6 +83,34 @@ export function createNom151Runtime(
     uploadConstancia: async (key, bytes) => {
       await putObject(r2Reports, key, bytes, "application/xml", fetchImpl);
     },
+    deleteConstancia: async (key) => {
+      await deleteObject(r2Reports, key, {
+        organizationId: key.split("/")[1] ?? "",
+        diagnosticId: key.split("/")[3] ?? "",
+      }, fetchImpl);
+    },
+    precheckIdempotency: async (userId, key) => {
+      const query = `user_id=eq.${
+        encodeURIComponent(userId)
+      }&endpoint=eq.EF-13&key=eq.${
+        encodeURIComponent(key)
+      }&select=request_hash,response_body&limit=1`;
+      const response = await fetchImpl(
+        `${supabaseUrl}/rest/v1/api_idempotency?${query}`,
+        { headers },
+      );
+      if (!response.ok) return null;
+      const rows = await response.json() as Array<Record<string, unknown>>;
+      const row = rows[0];
+      if (
+        !row || typeof row.request_hash !== "string" || !row.response_body ||
+        typeof row.response_body !== "object"
+      ) return null;
+      return {
+        requestHash: row.request_hash,
+        body: row.response_body as Record<string, unknown>,
+      };
+    },
     stamp: () =>
       Promise.reject(
         new ApiError(
@@ -98,7 +127,8 @@ export function createNom151Runtime(
       auth: runtime.config.auth,
       cors: runtime.config.cors,
       enabled,
-      provider: env.PSC_PROVIDER?.trim() || "mock",
+      provider: env.PSC_PROVIDER?.trim() || "psc",
+      mockAllowed: (env.NOM151_ALLOW_MOCK ?? "false").toLowerCase() === "true",
       pscBaseUrl: env.PSC_BASE_URL?.trim() || null,
       pscAllowedHosts: (env.PSC_ALLOWED_HOSTS ?? "").split(",").map((host) =>
         host.trim()

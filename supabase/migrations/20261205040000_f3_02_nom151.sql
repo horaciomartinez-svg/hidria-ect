@@ -72,6 +72,18 @@ begin
   if v_doc.doc_type is distinct from 'reporte' then
     return jsonb_build_object('ok', false, 'code', 'VALIDATION_NOM151', 'message', 'Solo el reporte emitido puede sellarse.');
   end if;
+  if v_doc.upload_status is distinct from 'registered' then
+    return jsonb_build_object('ok', false, 'code', 'VALIDATION_NOM151', 'message', 'El documento no está registrado.');
+  end if;
+  if not exists (
+    select 1 from public.diagnostics d
+     where d.id = v_doc.diagnostic_id and d.estado = 'reportado'
+  ) then
+    return jsonb_build_object('ok', false, 'code', 'VALIDATION_NOM151', 'message', 'El diagnóstico no está reportado.');
+  end if;
+  if p_constancia_r2_key not like 'org/%/diag/%/nom151/%' then
+    return jsonb_build_object('ok', false, 'code', 'VALIDATION_NOM151', 'message', 'Ruta de constancia inválida.');
+  end if;
   if exists (select 1 from public.signatures where document_id = p_document_id and folio is not null) then
     return jsonb_build_object('ok', false, 'code', 'CONFLICT_STATE', 'message', 'El documento ya tiene constancia NOM-151.');
   end if;
@@ -82,7 +94,7 @@ begin
     constancia_r2_key, constancia_sha256, stamped_at, timestamp_token
   ) values (
     v_doc.organization_id, p_document_id, p_user_id,
-    coalesce(v_profile.full_name, v_profile.email, 'Firmante'),
+    coalesce(nullif(v_profile.full_name, ''), 'Firmante'),
     coalesce(v_profile.global_role, 'coordinador'),
     coalesce(v_org.name, 'Organización'),
     1, 'firmado', p_provider, p_folio, p_stamped_at,

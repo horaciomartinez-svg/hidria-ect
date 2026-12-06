@@ -52,6 +52,11 @@ export interface Nom151Client {
     document: Nom151Document;
   }) => Promise<Nom151Stamp>;
   register: (args: Record<string, unknown>) => Promise<RpcResult>;
+  precheckIdempotency?: (
+    userId: string,
+    key: string,
+  ) => Promise<{ requestHash: string; body: Record<string, unknown> } | null>;
+  deleteConstancia?: (r2Key: string) => Promise<void>;
 }
 
 export interface Nom151Config {
@@ -62,6 +67,8 @@ export interface Nom151Config {
   pscBaseUrl: string | null;
   pscAllowedHosts: readonly string[];
   pscApiKey: string | null;
+  mockAllowed: boolean;
+  pscFetch?: typeof fetch;
 }
 
 export interface Nom151Deps {
@@ -159,7 +166,7 @@ async function stampWithPsc(
   }
   let response: Response;
   try {
-    response = await fetch(url, {
+    response = await (config.pscFetch ?? fetch)(url, {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -174,6 +181,7 @@ async function stampWithPsc(
         format: "xml+rfc3161",
       }),
       signal: AbortSignal.timeout(10_000),
+      redirect: "error",
     });
   } catch {
     throw new ApiError("EXT_PSC", "El PSC no respondió.");
@@ -195,9 +203,12 @@ async function stampWithPsc(
     typeof folio !== "string" || folio.length === 0 ||
     typeof stampedAt !== "string" || Number.isNaN(Date.parse(stampedAt)) ||
     typeof token !== "string" || typeof constanciaXml !== "string" ||
-    constanciaXml.length === 0
+    constanciaXml.length === 0 || payload.constancia_valid !== true
   ) {
-    throw new ApiError("EXT_PSC", "Constancia del PSC incompleta.");
+    throw new ApiError(
+      "EXT_PSC",
+      "Constancia del PSC incompleta o no verificada.",
+    );
   }
   return { provider: args.provider, folio, stampedAt, token, constanciaXml };
 }
@@ -215,6 +226,12 @@ export function createNom151Handler(
         return json(request, config, {
           error: { code: "NOT_FOUND", message: "Ruta no disponible." },
         }, 404);
+      }
+      if (!config.enabled) {
+        throw new ApiError(
+          "FEATURE_DISABLED",
+          "Firma NOM-151 pendiente de activación institucional.",
+        );
       }
       const context = await authenticate(request, config.auth);
       if (!(await deps.client.verifyProfile(context))) {
@@ -249,15 +266,18 @@ export function createNom151Handler(
           },
         );
       }
-      const body = await readJsonObject(request);
-      const bodyProvider = body.psc_provider;
-      const provider = typeof bodyProvider === "string"
-        ? bodyProvider
-        : config.provider;
+      void await readJsonObject(request);
+      const provider = config.provider;
       if (!(ALLOWED_PROVIDERS as readonly string[]).includes(provider)) {
-        throw new ApiError("VALIDATION_NOM151", "psc_provider inválido.", {
+        throw new ApiError("VALIDATION_NOM151", "Proveedor PSC inválido.", {
           provider,
         });
+      }
+      if (provider === "mock" && !config.mockAllowed) {
+        throw new ApiError(
+          "FEATURE_DISABLED",
+          "Proveedor mock no habilitado en este entorno.",
+        );
       }
       const idempotencyKey = request.headers.get("idempotency-key");
       if (idempotencyKey !== null && !isUuid(idempotencyKey)) {
@@ -265,6 +285,28 @@ export function createNom151Handler(
           "VALIDATION_IDEMPOTENCY_KEY",
           "Idempotency-Key debe ser UUID.",
         );
+      }
+
+      const requestHash = await sha256OfString(JSON.stringify({
+        endpoint: NOM151_ENDPOINT,
+        document_id: document.id,
+        provider,
+        hash: document.sha256,
+      }));
+      if (idempotencyKey !== null && deps.client.precheckIdempotency) {
+        const existing = await deps.client.precheckIdempotency(
+          context.userId,
+          idempotencyKey,
+        );
+        if (existing) {
+          if (existing.requestHash !== requestHash) {
+            throw new ApiError(
+              "CONFLICT_STATE",
+              "Idempotency-Key reutilizada con otro payload.",
+            );
+          }
+          return json(request, config, { ...existing.body, replayed: true });
+        }
       }
 
       const objectBytes = await deps.client.downloadObject(document.r2Key);
@@ -287,27 +329,28 @@ export function createNom151Handler(
         constanciaBytes,
       );
       const constanciaKey =
-        `org/${document.organizationId}/diag/${document.diagnosticId}/nom151/${document.id}.xml`;
+        `org/${document.organizationId}/diag/${document.diagnosticId}/nom151/${document.id}-${crypto.randomUUID()}.xml`;
       await deps.client.uploadConstancia(constanciaKey, constanciaBytes);
-
-      const requestHash = await sha256OfString(JSON.stringify({
-        endpoint: NOM151_ENDPOINT,
-        document_id: document.id,
-        provider,
-        hash: actualHash,
-      }));
-      const result = await deps.client.register({
-        p_user_id: context.userId,
-        p_document_id: document.id,
-        p_provider: stamp.provider,
-        p_folio: stamp.folio,
-        p_constancia_r2_key: constanciaKey,
-        p_constancia_sha256: constanciaSha,
-        p_stamped_at: stamp.stampedAt,
-        p_token: stamp.token,
-        p_idempotency_key: idempotencyKey,
-        p_request_hash: requestHash,
-      });
+      let result: RpcResult;
+      try {
+        result = await deps.client.register({
+          p_user_id: context.userId,
+          p_document_id: document.id,
+          p_provider: stamp.provider,
+          p_folio: stamp.folio,
+          p_constancia_r2_key: constanciaKey,
+          p_constancia_sha256: constanciaSha,
+          p_stamped_at: stamp.stampedAt,
+          p_token: stamp.token,
+          p_idempotency_key: idempotencyKey,
+          p_request_hash: requestHash,
+        });
+      } catch (failure) {
+        await deps.client.deleteConstancia?.(constanciaKey).catch(() =>
+          undefined
+        );
+        throw failure;
+      }
       if (result.ok !== true) {
         throw new ApiError(
           typeof result.code === "string" ? result.code : "INTERNAL_ERROR",

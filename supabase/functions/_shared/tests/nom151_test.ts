@@ -29,6 +29,7 @@ function config(enabled: boolean): Nom151Config {
     pscBaseUrl: null,
     pscAllowedHosts: [],
     pscApiKey: null,
+    mockAllowed: true,
   };
 }
 
@@ -36,6 +37,7 @@ interface Recorded {
   downloaded: string[];
   uploaded: string[];
   registered: Array<Record<string, unknown>>;
+  fetched: number;
 }
 
 function client(options: {
@@ -43,15 +45,21 @@ function client(options: {
   hash?: string;
   rpc?: RpcResult;
 } = {}): { client: Nom151Client; recorded: Recorded } {
-  const recorded: Recorded = { downloaded: [], uploaded: [], registered: [] };
+  const recorded: Recorded = {
+    downloaded: [],
+    uploaded: [],
+    registered: [],
+    fetched: 0,
+  };
   return {
     recorded,
     client: {
       verifyProfile: () => Promise.resolve(true),
       resolveRole: () =>
         Promise.resolve((options.role ?? "coordinador") as "coordinador"),
-      fetchDocument: () =>
-        Promise.resolve({
+      fetchDocument: () => {
+        recorded.fetched += 1;
+        return Promise.resolve({
           id: DOC_ID,
           organizationId: ORG_ID,
           diagnosticId: DIAG_ID,
@@ -59,7 +67,8 @@ function client(options: {
           sha256: HASH,
           mime: "application/pdf",
           docType: "reporte",
-        }),
+        });
+      },
       downloadObject: (key) => {
         recorded.downloaded.push(key);
         return Promise.resolve(new TextEncoder().encode("reporte"));
@@ -118,6 +127,7 @@ Deno.test("EF-13 flag off: 503 FEATURE_DISABLED sin R2/PSC/BD", async () => {
   const { response, payload } = await call(false, fake);
   assertEquals(response.status, 503);
   assertEquals((payload.error as { code: string }).code, "FEATURE_DISABLED");
+  assertEquals(fake.recorded.fetched, 0);
   assertEquals(fake.recorded.downloaded.length, 0);
   assertEquals(fake.recorded.uploaded.length, 0);
   assertEquals(fake.recorded.registered.length, 0);
@@ -175,4 +185,81 @@ Deno.test("EF-13: Idempotency-Key se envía a la RPC y replay se refleja", async
   );
   assertEquals(USER_EQUIPO.length > 0, true);
   assertEquals(SERVICE_KEY.length > 0, true);
+});
+
+Deno.test("EF-13: provider del body se ignora (server-side)", async () => {
+  const fake = client();
+  const { response, payload } = await call(true, fake, {
+    body: { psc_provider: "psc" },
+  });
+  assertEquals(response.status, 200);
+  assertEquals(payload.provider, "mock");
+  assertEquals(fake.recorded.fetched, 1);
+});
+
+Deno.test("EF-13: mock no permitido ⇒ FEATURE_DISABLED", async () => {
+  const fake = client();
+  const handler = createNom151Handler({ ...config(true), mockAllowed: false }, {
+    client: fake.client,
+    sha256: () => Promise.resolve(HASH),
+  });
+  const response = await handler(
+    await makeRequest({}, {
+      path: `/reports/${DOC_ID}/sign-nom151`,
+    }, "/reports/x/sign-nom151"),
+  );
+  assertEquals(response.status, 503);
+  assertEquals(fake.recorded.uploaded.length, 0);
+});
+
+Deno.test("EF-13: PSC 302/redirect ⇒ EXT_PSC sin subir constancia", async () => {
+  const fake = client();
+  const pscFetch = (() =>
+    Promise.resolve(
+      new Response("", {
+        status: 302,
+        headers: { location: "http://127.0.0.1/" },
+      }),
+    )) as typeof fetch;
+  const handler = createNom151Handler({
+    ...config(true),
+    provider: "psc",
+    pscBaseUrl: "https://psc.example",
+    pscAllowedHosts: ["psc.example"],
+    pscFetch,
+  }, { client: fake.client, sha256: () => Promise.resolve(HASH) });
+  const response = await handler(
+    await makeRequest({}, {
+      path: `/reports/${DOC_ID}/sign-nom151`,
+    }, "/reports/x/sign-nom151"),
+  );
+  assertEquals(response.status, 502);
+  assertEquals(fake.recorded.uploaded.length, 0);
+  assertEquals(fake.recorded.registered.length, 0);
+});
+
+Deno.test("EF-13: replay por api_idempotency no repite R2/PSC", async () => {
+  const fake = client();
+  fake.client.precheckIdempotency = () =>
+    crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(JSON.stringify({
+        endpoint: "EF-13",
+        document_id: DOC_ID,
+        provider: "mock",
+        hash: HASH,
+      })),
+    ).then((digest) => ({
+      requestHash: Array.from(new Uint8Array(digest)).map((byte) =>
+        byte.toString(16).padStart(2, "0")
+      ).join(""),
+      body: { document_id: DOC_ID, folio: "NOM151-PREV" },
+    }));
+  const { payload } = await call(true, fake, {
+    idempotency: "a1000000-0000-4000-8000-000000000002",
+  });
+  assertEquals(payload.replayed, true);
+  assertEquals(payload.folio, "NOM151-PREV");
+  assertEquals(fake.recorded.downloaded.length, 0);
+  assertEquals(fake.recorded.registered.length, 0);
 });
