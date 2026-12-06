@@ -89,27 +89,31 @@ export function createNom151Runtime(
         diagnosticId: key.split("/")[3] ?? "",
       }, fetchImpl);
     },
-    precheckIdempotency: async (userId, key) => {
-      const query = `user_id=eq.${
-        encodeURIComponent(userId)
-      }&endpoint=eq.EF-13&key=eq.${
-        encodeURIComponent(key)
-      }&select=request_hash,response_body&limit=1`;
-      const response = await fetchImpl(
-        `${supabaseUrl}/rest/v1/api_idempotency?${query}`,
-        { headers },
+    reserveIdempotency: async (userId, key, requestHash) => {
+      const result = await runtime.client.callRpc<
+        { ok: boolean; status?: string; body?: unknown }
+      >(
+        "fn_reserve_nom151",
+        { p_user_id: userId, p_key: key, p_request_hash: requestHash },
       );
-      if (!response.ok) return null;
-      const rows = await response.json() as Array<Record<string, unknown>>;
-      const row = rows[0];
+      const status = typeof result.status === "string"
+        ? result.status
+        : "invalid";
       if (
-        !row || typeof row.request_hash !== "string" || !row.response_body ||
-        typeof row.response_body !== "object"
-      ) return null;
-      return {
-        requestHash: row.request_hash,
-        body: row.response_body as Record<string, unknown>,
-      };
+        status === "replay" && result.body && typeof result.body === "object"
+      ) {
+        return {
+          status: "replay",
+          body: result.body as Record<string, unknown>,
+        };
+      }
+      if (
+        status === "reserved" || status === "conflict" ||
+        status === "in_progress"
+      ) {
+        return { status };
+      }
+      return { status: "invalid" };
     },
     stamp: () =>
       Promise.reject(

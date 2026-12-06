@@ -52,10 +52,16 @@ export interface Nom151Client {
     document: Nom151Document;
   }) => Promise<Nom151Stamp>;
   register: (args: Record<string, unknown>) => Promise<RpcResult>;
-  precheckIdempotency?: (
+  reserveIdempotency?: (
     userId: string,
     key: string,
-  ) => Promise<{ requestHash: string; body: Record<string, unknown> } | null>;
+    requestHash: string,
+  ) => Promise<
+    | { status: "reserved" }
+    | { status: "replay"; body: Record<string, unknown> }
+    | { status: "conflict" | "in_progress" | "invalid" }
+  >;
+  releaseIdempotency?: (userId: string, key: string) => Promise<void>;
   deleteConstancia?: (r2Key: string) => Promise<void>;
 }
 
@@ -293,19 +299,35 @@ export function createNom151Handler(
         provider,
         hash: document.sha256,
       }));
-      if (idempotencyKey !== null && deps.client.precheckIdempotency) {
-        const existing = await deps.client.precheckIdempotency(
+      if (idempotencyKey !== null && deps.client.reserveIdempotency) {
+        const reservation = await deps.client.reserveIdempotency(
           context.userId,
           idempotencyKey,
+          requestHash,
         );
-        if (existing) {
-          if (existing.requestHash !== requestHash) {
-            throw new ApiError(
-              "CONFLICT_STATE",
-              "Idempotency-Key reutilizada con otro payload.",
-            );
-          }
-          return json(request, config, { ...existing.body, replayed: true });
+        if (reservation.status === "replay") {
+          const body = reservation.body as Record<string, unknown>;
+          const data = (body.data ?? {}) as Record<string, unknown>;
+          return json(request, config, {
+            document_id: data.document_id ?? body.document_id ?? document.id,
+            signature_id: data.signature_id,
+            folio: data.folio,
+            provider: data.provider,
+            stamped_at: data.stamped_at,
+            constancia: {
+              sha256: data.constancia_sha256,
+              document_id: data.document_id ?? document.id,
+            },
+            replayed: true,
+          });
+        }
+        if (reservation.status !== "reserved") {
+          throw new ApiError(
+            "CONFLICT_STATE",
+            reservation.status === "in_progress"
+              ? "Solicitud de firma en curso."
+              : "Idempotency-Key reutilizada con otro payload.",
+          );
         }
       }
 
@@ -341,7 +363,7 @@ export function createNom151Handler(
           p_constancia_r2_key: constanciaKey,
           p_constancia_sha256: constanciaSha,
           p_stamped_at: stamp.stampedAt,
-          p_token: stamp.token,
+          p_token: await sha256OfString(stamp.token),
           p_idempotency_key: idempotencyKey,
           p_request_hash: requestHash,
         });
@@ -352,6 +374,9 @@ export function createNom151Handler(
         throw failure;
       }
       if (result.ok !== true) {
+        await deps.client.deleteConstancia?.(constanciaKey).catch(() =>
+          undefined
+        );
         throw new ApiError(
           typeof result.code === "string" ? result.code : "INTERNAL_ERROR",
           typeof result.message === "string" ? result.message : undefined,

@@ -1,6 +1,6 @@
 -- F3-02 — pgTAP NOM-151: RPC, constancia, audit, idempotencia y RLS.
 begin;
-select plan(10);
+select plan(14);
 
 insert into public.organizations (id,name,org_type) values
   ('ad000000-0000-4000-8000-0000000000a1','Org NOM A','srhds'),
@@ -22,23 +22,33 @@ values ('ed000000-0000-4000-8000-000000000001','ad000000-0000-4000-8000-00000000
 
 set local role service_role;
 set local request.jwt.claims='{}';
+select is(public.fn_reserve_nom151(
+  'cd000000-0000-4000-8000-000000000001','f0000000-0000-4000-8000-000000000001','hash-r'
+)->>'status','reserved','reserva idempotencia');
+select is(public.fn_reserve_nom151(
+  'cd000000-0000-4000-8000-000000000001','f0000000-0000-4000-8000-000000000001','hash-r'
+)->>'status','in_progress','segunda reserva en curso');
 select is((public.fn_register_nom151(
   'cd000000-0000-4000-8000-000000000001','ed000000-0000-4000-8000-000000000001','mock',
-  'NOM151-MOCK-1','org/a/diag/d/nom151/reporte.xml',repeat('b',64),now(),
+  'NOM151-MOCK-1','org/ad000000-0000-4000-8000-0000000000a1/diag/dd000000-0000-4000-8000-000000000001/nom151/reporte.xml',repeat('b',64),now(),
   'token-1','e0000000-0000-4000-8000-000000000001','hash-1'
 ))->>'ok','true','registra constancia');
 select is((select count(*) from public.signatures where document_id='ed000000-0000-4000-8000-000000000001' and folio='NOM151-MOCK-1'),1::bigint,'firma persistida');
 select is((select folio_nom151 from public.documents where id='ed000000-0000-4000-8000-000000000001'),'NOM151-MOCK-1','folio en documento');
-select is((select constancia_r2_key from public.signatures where document_id='ed000000-0000-4000-8000-000000000001'),'org/a/diag/d/nom151/reporte.xml','constancia R2 key');
+select is((select signer_name from public.signatures where document_id='ed000000-0000-4000-8000-000000000001'),'Firmante autorizado','sin PII en firmante');
+select is(public.fn_reserve_nom151(
+  'cd000000-0000-4000-8000-000000000001','e0000000-0000-4000-8000-000000000001','hash-1'
+)->>'status','replay','reserva replay');
+select is((select constancia_r2_key from public.signatures where document_id='ed000000-0000-4000-8000-000000000001'),'org/ad000000-0000-4000-8000-0000000000a1/diag/dd000000-0000-4000-8000-000000000001/nom151/reporte.xml','constancia R2 key');
 select ok((select count(*) from public.audit_log where entity='documents' and action='sign')>0,'audit sign');
 select is((public.fn_register_nom151(
   'cd000000-0000-4000-8000-000000000001','ed000000-0000-4000-8000-000000000001','mock',
-  'NOM151-MOCK-1','org/a/diag/d/nom151/reporte.xml',repeat('b',64),now(),
+  'NOM151-MOCK-1','org/ad000000-0000-4000-8000-0000000000a1/diag/dd000000-0000-4000-8000-000000000001/nom151/reporte.xml',repeat('b',64),now(),
   'token-1','e0000000-0000-4000-8000-000000000001','hash-1'
 ))->>'replayed','true','replay idempotente');
 select is((public.fn_register_nom151(
   'cd000000-0000-4000-8000-000000000001','ed000000-0000-4000-8000-000000000001','mock',
-  'NOM151-MOCK-2','org/a/diag/d/nom151/reporte2.xml',repeat('c',64),now(),
+  'NOM151-MOCK-2','org/ad000000-0000-4000-8000-0000000000a1/diag/dd000000-0000-4000-8000-000000000001/nom151/reporte2.xml',repeat('c',64),now(),
   'token-2',null,null
 ))->>'code','CONFLICT_STATE','segunda constancia 409');
 reset role;

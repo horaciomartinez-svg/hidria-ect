@@ -38,6 +38,7 @@ interface Recorded {
   uploaded: string[];
   registered: Array<Record<string, unknown>>;
   fetched: number;
+  deleted: string[];
 }
 
 function client(options: {
@@ -50,6 +51,7 @@ function client(options: {
     uploaded: [],
     registered: [],
     fetched: 0,
+    deleted: [],
   };
   return {
     recorded,
@@ -86,6 +88,10 @@ function client(options: {
             data: { signature_id: "s1" },
           } as RpcResult,
         );
+      },
+      deleteConstancia: (key) => {
+        recorded.deleted.push(key);
+        return Promise.resolve();
       },
     },
   };
@@ -240,21 +246,21 @@ Deno.test("EF-13: PSC 302/redirect ⇒ EXT_PSC sin subir constancia", async () =
 
 Deno.test("EF-13: replay por api_idempotency no repite R2/PSC", async () => {
   const fake = client();
-  fake.client.precheckIdempotency = () =>
-    crypto.subtle.digest(
-      "SHA-256",
-      new TextEncoder().encode(JSON.stringify({
-        endpoint: "EF-13",
-        document_id: DOC_ID,
-        provider: "mock",
-        hash: HASH,
-      })),
-    ).then((digest) => ({
-      requestHash: Array.from(new Uint8Array(digest)).map((byte) =>
-        byte.toString(16).padStart(2, "0")
-      ).join(""),
-      body: { document_id: DOC_ID, folio: "NOM151-PREV" },
-    }));
+  fake.client.reserveIdempotency = () =>
+    Promise.resolve({
+      status: "replay" as const,
+      body: {
+        ok: true,
+        data: {
+          document_id: DOC_ID,
+          signature_id: "s-prev",
+          folio: "NOM151-PREV",
+          provider: "mock",
+          stamped_at: "2026-12-05T18:00:00Z",
+          constancia_sha256: "c".repeat(64),
+        },
+      },
+    });
   const { payload } = await call(true, fake, {
     idempotency: "a1000000-0000-4000-8000-000000000002",
   });
@@ -262,4 +268,15 @@ Deno.test("EF-13: replay por api_idempotency no repite R2/PSC", async () => {
   assertEquals(payload.folio, "NOM151-PREV");
   assertEquals(fake.recorded.downloaded.length, 0);
   assertEquals(fake.recorded.registered.length, 0);
+});
+
+Deno.test("EF-13: ok:false de la RPC compensa constancia R2", async () => {
+  const fake = client({
+    rpc: { ok: false, code: "CONFLICT_STATE", message: "ya existe" },
+  });
+  const { response } = await call(true, fake);
+  assertEquals(response.status, 409);
+  assertEquals(fake.recorded.uploaded.length, 1);
+  assertEquals(fake.recorded.deleted.length, 1);
+  assertEquals(fake.recorded.deleted[0].includes("/nom151/"), true);
 });

@@ -81,7 +81,7 @@ begin
   ) then
     return jsonb_build_object('ok', false, 'code', 'VALIDATION_NOM151', 'message', 'El diagnóstico no está reportado.');
   end if;
-  if p_constancia_r2_key not like 'org/%/diag/%/nom151/%' then
+  if p_constancia_r2_key not like 'org/' || v_doc.organization_id::text || '/diag/' || v_doc.diagnostic_id::text || '/nom151/%' then
     return jsonb_build_object('ok', false, 'code', 'VALIDATION_NOM151', 'message', 'Ruta de constancia inválida.');
   end if;
   if exists (select 1 from public.signatures where document_id = p_document_id and folio is not null) then
@@ -94,9 +94,9 @@ begin
     constancia_r2_key, constancia_sha256, stamped_at, timestamp_token
   ) values (
     v_doc.organization_id, p_document_id, p_user_id,
-    coalesce(nullif(v_profile.full_name, ''), 'Firmante'),
-    coalesce(v_profile.global_role, 'coordinador'),
-    coalesce(v_org.name, 'Organización'),
+    'Firmante autorizado',
+    'coordinador',
+    'SRHDS',
     1, 'firmado', p_provider, p_folio, p_stamped_at,
     p_constancia_r2_key, p_constancia_sha256, p_stamped_at, p_token
   ) returning id into v_sig;
@@ -120,7 +120,10 @@ begin
 
   if v_key is not null then
     insert into public.api_idempotency(user_id, endpoint, key, request_hash, status_code, response_body, response_ref, completed_at)
-    values (p_user_id, 'EF-13', v_key, coalesce(p_request_hash, ''), 200, v_resp, 'audit:' || v_audit, now());
+    values (p_user_id, 'EF-13', v_key, coalesce(p_request_hash, ''), 200, v_resp, 'audit:' || v_audit, now())
+    on conflict (user_id, endpoint, key) do update
+      set status_code = 200, response_body = excluded.response_body,
+          response_ref = excluded.response_ref, completed_at = now();
   end if;
   return v_resp;
 end; $$;
@@ -130,3 +133,56 @@ grant execute on function public.fn_register_nom151(uuid,uuid,text,text,text,tex
 
 comment on function public.fn_register_nom151 is
   'F3-02: registra constancia NOM-151 (R2 document_id→signatures) con audit e idempotencia; service_role.';
+
+create or replace function public.fn_reserve_nom151(
+  p_user_id uuid,
+  p_key text,
+  p_request_hash text
+) returns jsonb language plpgsql security definer
+set search_path = public, pg_temp as $$
+declare v_row public.api_idempotency%rowtype;
+  v_existed boolean;
+begin
+  if p_user_id is null or p_key is null or p_request_hash is null then
+    return jsonb_build_object('status', 'invalid');
+  end if;
+  select exists(
+    select 1 from public.api_idempotency
+     where user_id = p_user_id and endpoint = 'EF-13' and key = p_key
+  ) into v_existed;
+  insert into public.api_idempotency(user_id, endpoint, key, request_hash, status_code, completed_at)
+  values (p_user_id, 'EF-13', p_key, p_request_hash, 102, null)
+  on conflict (user_id, endpoint, key) do nothing;
+  select * into v_row from public.api_idempotency
+   where user_id = p_user_id and endpoint = 'EF-13' and key = p_key
+   for update;
+  if v_row.request_hash is distinct from p_request_hash then
+    return jsonb_build_object('status', 'conflict');
+  end if;
+  if v_row.response_body is not null then
+    return jsonb_build_object('status', 'replay', 'body', v_row.response_body);
+  end if;
+  if not v_existed then
+    return jsonb_build_object('status', 'reserved');
+  end if;
+  if v_row.status_code = 102 and v_row.created_at < now() - interval '30 seconds' then
+    update public.api_idempotency set status_code = 102, created_at = now()
+     where user_id = p_user_id and endpoint = 'EF-13' and key = p_key;
+    return jsonb_build_object('status', 'reserved');
+  end if;
+  if v_row.status_code = 102 then
+    return jsonb_build_object('status', 'in_progress');
+  end if;
+  return jsonb_build_object('status', 'reserved');
+end; $$;
+revoke all on function public.fn_reserve_nom151(uuid,text,text) from public, anon, authenticated;
+grant execute on function public.fn_reserve_nom151(uuid,text,text) to service_role;
+
+create or replace function public.fn_release_nom151(p_user_id uuid, p_key text)
+returns void language sql security definer set search_path = public, pg_temp as $$
+  delete from public.api_idempotency
+   where user_id = p_user_id and endpoint = 'EF-13' and key = p_key
+     and response_body is null;
+$$;
+revoke all on function public.fn_release_nom151(uuid,text) from public, anon, authenticated;
+grant execute on function public.fn_release_nom151(uuid,text) to service_role;
