@@ -2,7 +2,7 @@
 
 begin;
 
-select plan(52);
+select plan(55);
 
 -- ---------------------------------------------------------------------------
 
@@ -88,7 +88,7 @@ select ok((select texto from public.ivoh_questions where code='P1.1') like '%Tod
 select is((select count(*) from (select factor,orden from public.ivoh_questions group by factor,orden having count(*)>1) x), 0::bigint, 'orden único por factor');
 
 select is((select count(*) from public.v_ivoh_questions), 44::bigint, 'vista de preguntas 44');
-select is((select md5(string_agg(code || '|' || texto, E'\n' order by factor, orden)) from public.ivoh_questions), '7b0c7abbd43c220e083e444b15369ac7', 'checksum de los 44 textos');
+select is((select md5(string_agg(code || '|' || texto || '|' || rubrica_02 || '|' || rubrica_35 || '|' || rubrica_68 || '|' || rubrica_910, E'\n' order by factor, orden)) from public.ivoh_questions), '6cd32ae566996689844ee97af356628b', 'checksum de los 44 textos y rúbricas');
 select is((select count(*) from public.ivoh_area_factors), 6::bigint, 'catálogo de 6 factores de área');
 select is((select round(sum(peso),2) from public.ivoh_area_factors), 1.00::numeric, 'pesos de área suman 100%');
 select is((select nombre from public.ivoh_area_factors where factor_code='F1'), 'Medición, datos y balance hídrico', 'nombre oficial F1');
@@ -145,6 +145,15 @@ select is((select updated_by from public.ivoh_answers
   where diagnostic_id='df000000-0000-4000-8000-000000000001'
     and question_id=(select id from public.v_ivoh_questions where code='P1.1')),
   'cf000000-0000-4000-8000-000000000001'::uuid, 'updated_by no se puede falsificar');
+
+update public.ivoh_answers set created_by='cf000000-0000-4000-8000-000000000003'
+where diagnostic_id='df000000-0000-4000-8000-000000000001'
+  and question_id=(select id from public.v_ivoh_questions where code='P1.2');
+
+select is((select created_by from public.ivoh_answers
+  where diagnostic_id='df000000-0000-4000-8000-000000000001'
+    and question_id=(select id from public.v_ivoh_questions where code='P1.2')),
+  'cf000000-0000-4000-8000-000000000001'::uuid, 'created_by no se puede falsificar en UPDATE');
 
 select throws_ok($sql$
   update public.ivoh_answers set diagnostic_id='df000000-0000-4000-8000-000000000002'
@@ -328,6 +337,18 @@ select throws_ok($sql$
   where diagnostic_id='df000000-0000-4000-8000-000000000001'
     and question_id=(select id from public.v_ivoh_questions where code='P1.1')
 $sql$, '42501', NULL, 'respuestas bloqueadas tras R4');
+
+select throws_ok($sql$
+  insert into public.ivoh_answers (diagnostic_id,question_id,score,evidence)
+  select 'df000000-0000-4000-8000-000000000001', id, 5, 'Intento post-R4'
+  from public.v_ivoh_questions where code='P2.5'
+$sql$, '42501', NULL, 'alta bloqueada tras R4');
+
+select throws_ok($sql$
+  delete from public.ivoh_answers
+  where diagnostic_id='df000000-0000-4000-8000-000000000001'
+    and question_id=(select id from public.v_ivoh_questions where code='P1.3')
+$sql$, '42501', NULL, 'baja bloqueada tras R4');
 reset role;
 reset request.jwt.claims;
 

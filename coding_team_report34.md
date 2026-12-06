@@ -12,14 +12,14 @@ La Fase U1 incorpora el **modelo de datos de la Nueva Herramienta de Calificaci�
 
 Se añadió la vista `v_ivoh_factor_detail`, que calcula por factor: preguntas totales, calificadas, puntos obtenidos, puntos máximos y calificación con **redondeo único a un decimal**. La vista devuelve `NULL` mientras la captura sea parcial, para no promediar sobre preguntas faltantes. La vista histórica `v_ivoh_score` se renombró a `v_ivoh_score_legacy` y se dejó una vista de compatibilidad temporal `v_ivoh_score` para no romper M13 ni informes históricos.
 
-La suite pgTAP nueva, `280_u1_ivoh_areas.sql`, contiene **52 aserciones** y pasó **52/52** en ejecución transaccional contra el esquema remoto (sin persistir cambios). Incluye el ejemplo oficial F1 (7+6+5+7+7+6+4 = 42/70 = 6.0), captura parcial, RLS cross-tenant, grants del banco y restricciones.
+La suite pgTAP nueva, `280_u1_ivoh_areas.sql`, contiene **55 aserciones** y pasó **55/55** en ejecución transaccional contra el esquema remoto (sin persistir cambios). Incluye el ejemplo oficial F1 (7+6+5+7+7+6+4 = 42/70 = 6.0), captura parcial, RLS cross-tenant, grants del banco y restricciones.
 
 ## 2. Cambios y archivos tocados
 
 | Archivo | Cambio |
 |---|---|
 | `supabase/migrations/20261206000000_u1_ivoh_areas.sql` | Migración 57: tablas, seed, RLS, vistas y compatibilidad |
-| `supabase/tests/280_u1_ivoh_areas.sql` | Suite pgTAP U1, 52 aserciones |
+| `supabase/tests/280_u1_ivoh_areas.sql` | Suite pgTAP U1, 55 aserciones |
 | `coding_team_report34.md` | Este informe de cierre |
 
 No se modificó `docs/02-supabase_schema_hidria_mdohi.sql`, ni `app/`, ni `supabase/functions/`, ni `NOM151_ENABLED`, ni migraciones 01–56.
@@ -76,8 +76,8 @@ F1: 7 + 6 + 5 + 7 + 7 + 6 + 4 = **42/70 → 6.0**. La suite lo verifica en `preg
 | Concepto | Resultado |
 |---|---|
 | Archivo | `supabase/tests/280_u1_ivoh_areas.sql` |
-| Plan | 52 aserciones |
-| Ejecución | **52/52 OK** |
+| Plan | 55 aserciones |
+| Ejecución | **55/55 OK** |
 | Entorno | Transacción contra `zucalshlfcxejpukshxl` con migración 57 y fixtures sintéticas; **ROLLBACK** al final |
 | Datos persistentes | 0 filas; 56 migraciones y `auth.users=0` verificados después del rollback |
 
@@ -87,11 +87,11 @@ Cobertura de la suite:
 3. Grants: `authenticated` sin SELECT en `ivoh_questions`; `service_role` con SELECT; vista accesible.
 4. RLS: tenant A ve sus 7 respuestas y no las de B; B no puede insertar en A.
 5. UNIQUE de respuestas; score >10 y <0 rechazados; evidencia NULL y vacía rechazadas.
-6. Autoría: `created_by/updated_by` forzados a `auth.uid()`; spoof ignorado.
-7. Claves `diagnostic_id`/`question_id` inmutables; rol `empresa` no puede calificar (42501); respuestas bloqueadas tras R4.
+6. Autoría: `created_by/updated_by` forzados a `auth.uid()`; spoof ignorado, incluso al cambiar `created_by` en UPDATE.
+7. Claves `diagnostic_id`/`question_id` inmutables; rol `empresa` no puede calificar (42501); respuestas bloqueadas tras R4 en INSERT/UPDATE/DELETE.
 8. Cálculo F1 42/70 = 6.0; seis factores; peso F1=0.15; F2 máximos 80.
 9. Captura parcial 6/7: calificación NULL, `completo=false`.
-10. Checksum de los 44 textos; paridad de columnas legacy/compat; compatibilidad y aislamiento por tenant.
+10. Checksum de 44 textos + 4 rúbricas; catálogo de 6 factores; paridad de columnas legacy/compat; compatibilidad y aislamiento por tenant.
 
 ### 4.2 Idempotencia
 
@@ -134,7 +134,7 @@ U1 deja listo para U2:
 - `v_ivoh_score_legacy` y `v_ivoh_score` permiten que M13 siga funcionando mientras U2 cambia la fuente del puntaje.
 - Tests base reutilizables: fixtures de dos tenants, ejemplo F1=6.0, RLS y grants.
 
-**Hallazgos de seguridad corregidos:** `created_by/updated_by` se fuerzan con trigger `before insert/update` a `auth.uid()` y tienen `default auth.uid()`; las claves diagnostic/question son inmutables; `empresa` sólo lee; evidencia vacía rechazada; respuestas bloqueadas tras R4. **Pendiente para U2 (no iniciado):** reescribir EF-06 (`save-answer`, `factor-detail`, `validate-r4`), candado de `ivoh_evaluations` (ADR-010), snapshot inmutable del acta R4 y pruebas Deno. No se avanzó a U2.
+**Hallazgos de seguridad corregidos:** `created_by/updated_by` se fuerzan con trigger `before insert/update` a `auth.uid()` y tienen `default auth.uid()`; las claves diagnostic/question son inmutables; `created_by` no cambia en UPDATE; `empresa` sólo lee; evidencia vacía rechazada; respuestas bloqueadas tras R4 en alta, cambio y baja. **Pendiente para U2 (no iniciado):** reescribir EF-06 (`save-answer`, `factor-detail`, `validate-r4`), candado de `ivoh_evaluations` (ADR-010), snapshot inmutable del acta R4 y pruebas Deno. No se avanzó a U2.
 
 ## 8. Verificación pre-merge (a completar)
 

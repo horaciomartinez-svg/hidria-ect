@@ -211,6 +211,7 @@ begin
        or new.question_id is distinct from old.question_id then
       raise exception 'IVOH: claves de respuesta inmutables.' using errcode='42501';
     end if;
+    new.created_by := old.created_by;
   end if;
   if auth.uid() is not null then
     if tg_op = 'INSERT' then
