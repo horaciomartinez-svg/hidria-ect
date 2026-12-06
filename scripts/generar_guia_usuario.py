@@ -351,7 +351,7 @@ doc.add_page_break()
 # INTRO
 h1(doc, "Antes de empezar", "Guía rápida")
 body(doc, " HIDRIA acompaña el diagnóstico hídrico de una empresa a lo largo de seis semanas, desde la evidencia inicial hasta el reporte ejecutivo y el plan de acción. Esta guía resume el flujo operativo y los datos que debes capturar en cada módulo.", "Para qué sirve:")
-body(doc, " Las vistas de consulta pueden abrirse con conectividad intermitente. La captura sin red está limitada al alcance P2-03: CAT requiere conexión para cargar el banco de preguntas y **no captura sin red**; la cola local sólo cubre fallos de red estando en línea. BHE, IIH y el resto de formularios también requieren conexión. La emisión de reporte, la reprogramación de hitos, M7, M12, M13 y la firma NOM-151 también requieren conexión.", "Trabajo Offline-First:")
+body(doc, " Las vistas de consulta pueden abrirse con conectividad intermitente. La captura sin red está limitada al alcance P2-03: CAT requiere conexión para abrir el formulario y cargar el banco; no hay banco de preguntas offline. Si la red falla con el formulario ya cargado, la respuesta se encola y se sincroniza al volver la red, sin validar gates offline. BHE, IIH y el resto de formularios requieren conexión. La emisión de reporte, la reprogramación de hitos, M7, M12, M13 y la firma NOM-151 también requieren conexión.", "Trabajo Offline-First:")
 
 h2(doc, "Roles de trabajo")
 roles = [
@@ -604,7 +604,7 @@ problems = [
     ("La reprogramación no se guarda", "Falta la ficha del hito cerrada, la justificación tiene menos de 20 caracteres o la fecha sale del calendario de seis semanas."),
     ("El balance BHE supera 10 %", "Revisa caudales y unidades; corrige las mediciones o documenta la justificación. No fuerces la validación."),
     ("El dictamen de laboratorio está bloqueado", "Faltan transferencias de custodia firmadas. Completa las 3 firmas y vuelve a intentar."),
-    ("Trabajo sin conexión", "CAT requiere conexión para cargar el banco y no captura sin red; su cola sólo cubre fallos de red en línea. BHE, IIH y el resto de formularios requieren conexión. Emisión de reporte, reprogramación, M7, M12, M13 y NOM-151 también."),
+    ("Trabajo sin conexión", "CAT requiere conexión para abrir el formulario y cargar el banco; no hay banco de preguntas offline. Si la red falla con el formulario ya cargado, la respuesta se encola y sincroniza, sin gates offline. BHE, IIH y el resto de formularios requieren conexión. Emisión de reporte, reprogramación, M7, M12, M13 y NOM-151 también."),
     ("La tabla institucional no muestra mi grupo", "El grupo tiene menos de 3 empresas y fue suprimido por k-anonimato. Es el comportamiento esperado de privacidad."),
 ]
 for title, text in problems:
