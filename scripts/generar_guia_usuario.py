@@ -19,14 +19,14 @@ ROOT = Path(__file__).resolve().parents[1]
 CAP = ROOT / "docs" / "guia_usuario" / "capturas"
 OUT = ROOT / "docs" / "guia_usuario" / "HIDRIA_Guia_Usuario_v1.0.docx"
 
-WINE = RGBColor(0x62, 0x18, 0x2D)
-GOLD = RGBColor(0xB8, 0x91, 0x56)
-TEAL = RGBColor(0x2E, 0x7D, 0x7B)
-CREAM = "FAF9F5"
-WINE_HEX = "62182D"
-GOLD_HEX = "B89156"
-TEAL_HEX = "2E7D7B"
-AMBER_HEX = "FFF3D6"
+WINE = RGBColor(0xA6, 0x23, 0x37)
+GOLD = RGBColor(0xD5, 0xAB, 0x7C)
+TEAL = RGBColor(0x1A, 0x1A, 0x1A)
+CREAM = "F5EFEA"
+WINE_HEX = "A62337"
+GOLD_HEX = "D5AB7C"
+TEAL_HEX = "1A1A1A"
+AMBER_HEX = "F5EFEA"
 
 
 def shade(cell, hex_color: str) -> None:
@@ -193,12 +193,12 @@ def add_page_number(paragraph):
 # ---------------------------------------------------------------- documento
 doc = Document()
 cp = doc.core_properties
-cp.title = "HIDRIA — Guía Práctica del Usuario v1.0"
-cp.author = "SDFI – SRHDS / UCI"
-cp.subject = "Guía operativa de la Plataforma HIDRIA (MD-OHI)"
+cp.title = "Guía Práctica del Usuario de HIDRIA — MD-OHI"
+cp.author = "Subsecretaría de Desarrollo y Fomento Industrial — SRHDS Tamaulipas"
+cp.subject = "Metodología de Diagnóstico para la Optimización Hídrica Industrial (MD-OHI)"
 cp.comments = "Documento institucional sintético; sin datos reales."
 cp.created = __import__("datetime").datetime(2026, 12, 5, 9, 0, 0)
-cp.last_modified_by = "SDFI – SRHDS / UCI"
+cp.last_modified_by = "Subsecretaría de Desarrollo y Fomento Industrial — SRHDS Tamaulipas"
 section = doc.sections[0]
 section.page_width = Inches(8.5)  # Carta (Letter)
 section.page_height = Inches(11.0)
@@ -210,98 +210,153 @@ section.right_margin = Cm(1.6)
 styles = doc.styles
 normal = styles["Normal"]
 normal.font.name = "Calibri"
-normal.font.size = Pt(10)
+normal.font.size = Pt(11)
 normal.paragraph_format.space_after = Pt(3)
-normal.paragraph_format.line_spacing = 1.05
-for style_name, size, color in (("Heading 1", 18, WINE), ("Heading 2", 12, TEAL)):
+normal.paragraph_format.line_spacing = 1.2
+for style_name, size, color in (("Heading 1", 14, WINE), ("Heading 2", 12, TEAL)):
     st = styles[style_name]
-    st.font.name = "Calibri"
+    st.font.name = "Montserrat"
     st.font.size = Pt(size)
     st.font.color.rgb = color
     st.paragraph_format.keep_with_next = True
-for name in ("TOC 1", "TOC 2"):
+for name, size in (("TOC 1", 12), ("TOC 2", 11)):
     try:
         styles[name].font.color.rgb = RGBColor(0x33, 0x33, 0x33)
+        styles[name].font.name = "Montserrat"
+        styles[name].font.size = Pt(size)
     except Exception:
         pass
 for st in styles:
     try:
         if st.font is not None and st.font.name and "Courier" in st.font.name:
-            st.font.name = "Calibri"
+            st.font.name = "Montserrat"
     except Exception:
         pass
 
-# Header/footer
+# Header/footer institucional (SRHDS)
+def _border(paragraph, edge: str, color: str = GOLD_HEX):
+    pPr = paragraph._p.get_or_add_pPr()
+    borders = OxmlElement("w:pBdr")
+    node = OxmlElement(f"w:{edge}")
+    node.set(qn("w:val"), "single")
+    node.set(qn("w:sz"), "8")
+    node.set(qn("w:space"), "0")
+    node.set(qn("w:color"), color)
+    borders.append(node)
+    pPr.append(borders)
+
+
+def _tab_stops(paragraph):
+    pPr = paragraph._p.get_or_add_pPr()
+    tabs = OxmlElement("w:tabs")
+    tab = OxmlElement("w:tab")
+    tab.set(qn("w:val"), "right")
+    tab.set(qn("w:pos"), "9360")
+    tabs.append(tab)
+    pPr.append(tabs)
+
+
 header = section.header.paragraphs[0]
-header.text = "HIDRIA · Guía Práctica del Usuario v1.0 · SDFI – SRHDS"
-header.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-for run in header.runs:
-    run.font.size = Pt(7.5)
-    run.font.color.rgb = RGBColor(0x88, 0x88, 0x88)
-
-footer = section.footer.paragraphs[0]
-footer.alignment = WD_ALIGN_PARAGRAPH.CENTER
-r = footer.add_run("Documento institucional · UCI · Página ")
-r.font.size = Pt(7.5)
-r.font.color.rgb = RGBColor(0x88, 0x88, 0x88)
-add_page_number(footer)
-
-# PORTADA
-p = doc.add_paragraph()
-p.paragraph_format.space_after = Pt(0)
-r = p.add_run("PROGRAMA EMPRESAS HÍDRICAMENTE RESPONSABLES")
-r.font.size = Pt(8)
-r.font.bold = True
-r.font.color.rgb = GOLD
-
-cover = doc.add_table(rows=1, cols=1)
-cover.alignment = WD_TABLE_ALIGNMENT.CENTER
-cell = cover.cell(0, 0)
-shade(cell, WINE_HEX)
-set_cell_margins(cell, 500, 500, 350, 350)
-cp = cell.paragraphs[0]
-r = cp.add_run("HIDRIA")
-r.font.size = Pt(44)
-r.font.bold = True
-r.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
-cp2 = cell.add_paragraph()
-r = cp2.add_run("Plataforma del Ecosistema de Circularidad Tecnológica")
-r.font.size = Pt(15)
-r.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
-cp3 = cell.add_paragraph()
-r = cp3.add_run("Guía Práctica del Usuario · v1.0")
-r.font.size = Pt(20)
-r.font.bold = True
-r.font.color.rgb = RGBColor(0xD9, 0xC2, 0x8E)
-cp4 = cell.add_paragraph()
-r = cp4.add_run("Metodología MD-OHI · Diagnóstico, plan de acción y verificación")
-r.font.size = Pt(10.5)
-r.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
-
-p = doc.add_paragraph()
-p.paragraph_format.space_before = Pt(20)
-r = p.add_run("SDFI – SRHDS · Gobierno del Estado de Tamaulipas")
-r.font.size = Pt(12)
+header.text = ""
+header.paragraph_format.tab_stops.add_tab_stop(Inches(6.5), 2)  # 2 = RIGHT
+r = header.add_run("Guía del Usuario MD-OHI")
+r.font.name = "Montserrat"
+r.font.size = Pt(11)
 r.bold = True
 r.font.color.rgb = WINE
-p = doc.add_paragraph()
-r = p.add_run("Secretaría de Desarrollo Energético · Dirección de Sustentabilidad")
-r.font.size = Pt(9)
-r.font.color.rgb = RGBColor(0x55, 0x55, 0x55)
-p = doc.add_paragraph()
-r = p.add_run("UCI · Unidades de Circularidad Industrial")
-r.font.size = Pt(9)
-r.font.color.rgb = TEAL
+header.add_run("\t")
+r = header.add_run("SRHDS · Tamaulipas")
+r.font.name = "Montserrat"
+r.font.size = Pt(11)
+r.font.color.rgb = RGBColor(0x59, 0x59, 0x59)
+_border(header, "bottom")
+
+footer = section.footer.paragraphs[0]
+footer.text = ""
+footer.paragraph_format.tab_stops.add_tab_stop(Inches(6.5), 2)
+r = footer.add_run("Subsecretaría de Desarrollo y Fomento Industrial — SRHDS")
+r.font.name = "Calibri"
+r.font.size = Pt(11)
+r.font.color.rgb = RGBColor(0x59, 0x59, 0x59)
+footer.add_run("\t")
+r = footer.add_run("Página ")
+r.font.name = "Montserrat"
+r.font.size = Pt(11)
 r.bold = True
+r.font.color.rgb = WINE
+add_page_number(footer)
+_border(footer, "top")
+
+# PORTADA (identidad institucional SRHDS)
+logo = ROOT / "docs" / "guia_usuario" / "assets" / "logo_institucional.png"
+p = doc.add_paragraph()
+p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+p.add_run().add_picture(str(logo), width=Inches(6.25))
+p.paragraph_format.space_after = Pt(24)
 
 p = doc.add_paragraph()
-p.paragraph_format.space_before = Pt(80)
-r = p.add_run("Versión 1.0 · Diciembre 2026 · Documento de uso operativo")
-r.font.size = Pt(8.5)
-r.font.color.rgb = RGBColor(0x77, 0x77, 0x77)
-r.italic = True
+p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+r = p.add_run("Guía Práctica del Usuario de HIDRIA")
+r.font.name = "Montserrat"
+r.font.size = Pt(20)
+r.bold = True
+r.font.color.rgb = WINE
+p.paragraph_format.space_after = Pt(8)
 
+p = doc.add_paragraph()
+p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+r = p.add_run("Metodología de Diagnóstico para la Optimización Hídrica Industrial (MD-OHI)")
+r.font.name = "Montserrat"
+r.font.size = Pt(11)
+r.bold = True
+r.font.color.rgb = GOLD
+p.paragraph_format.space_after = Pt(10)
 
+p = doc.add_paragraph()
+p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+r = p.add_run("Programa «Empresas Hídricamente Responsables»")
+r.font.name = "Montserrat"
+r.font.size = Pt(12)
+r.bold = True
+r.font.color.rgb = RGBColor(0x1A, 0x1A, 0x1A)
+p.paragraph_format.space_after = Pt(18)
+
+for line in [
+    "Subsecretaría de Desarrollo y Fomento Industrial",
+    "Secretaría de Recursos Hidráulicos para el Desarrollo Social de Tamaulipas",
+    "Gobierno del Estado de Tamaulipas",
+]:
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    r = p.add_run(line)
+    r.font.name = "Montserrat"
+    r.font.size = Pt(11)
+    r.font.color.rgb = RGBColor(0x33, 0x33, 0x33)
+    p.paragraph_format.space_after = Pt(2)
+
+p = doc.add_paragraph()
+p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+p.paragraph_format.space_before = Pt(14)
+r = p.add_run("La MD-OHI es implementada por la Secretaría de Recursos Hidráulicos para el Desarrollo Social de Tamaulipas, a través de la Subsecretaría de Desarrollo y Fomento Industrial.")
+r.font.name = "Calibri"
+r.font.size = Pt(11)
+r.font.color.rgb = RGBColor(0x33, 0x33, 0x33)
+
+p = doc.add_paragraph()
+p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+p.paragraph_format.space_before = Pt(18)
+r = p.add_run("HIDRIA · Plataforma del Ecosistema de Circularidad Tecnológica")
+r.font.name = "Montserrat"
+r.font.size = Pt(11)
+r.font.color.rgb = RGBColor(0x59, 0x59, 0x59)
+
+p = doc.add_paragraph()
+p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+p.paragraph_format.space_before = Pt(36)
+r = p.add_run("Tamaulipas, México — Diciembre de 2026")
+r.font.name = "Montserrat"
+r.font.size = Pt(11)
+r.font.color.rgb = RGBColor(0x59, 0x59, 0x59)
 
 # CONTENIDO
 doc.add_page_break()
@@ -317,40 +372,46 @@ fld.append(run)
 toc._p.append(fld)
 doc.add_page_break()
 
-# FLUJO
-h1(doc, "El recorrido en seis semanas", "Mapa del programa")
-body(doc, " El diagnóstico avanza por hitos V1–V3 y R1–R5. Cada hito exige evidencia y una ficha de bitácora cerrada. La coordinación valida los gates y la empresa participa en las reuniones de seguimiento.", "Cómo se organiza:")
+# FLUJO / CRONOGRAMA OFICIAL MD-OHI (Manual §7 y Taller, 6 semanas)
+h1(doc, "El recorrido en seis semanas", "Cronograma MD-OHI")
+body(doc, " El diagnóstico se ejecuta en un máximo de seis semanas naturales, con tres visitas de campo (semanas 2, 3 y 5) y cinco reuniones con la empresa (R1, R2, R3, R4 y R5). Cada semana cierra con un entregable verificable que se integra al expediente.", "Ruta crítica:")
 flow = [
-    ("Semana 1", "Arranque y checklist", "M1, M2, M3", "Documentación básica y plan de trabajo."),
-    ("Semana 2", "CAT e inventario", "M4, M5", "Análisis técnico y activos hidráulicos."),
-    ("Semana 3", "Balance hídrico", "M6", "Producción, caudales y brecha ≤ 10 %."),
-    ("Semana 4", "IVOH y alternativas", "M8, M9", "Oportunidades y cartera R4."),
-    ("Semana 5", "Muestreo y custodia", "M7", "Tres firmas por muestra y resultados NOM."),
-    ("Semana 6", "Cierre y reporte", "M9, M12", "Matriz 10/10, PDF y plan de acción."),
+    ("Semana 1", "Arranque y documentación: R1 (máx. 2 h), entrega de los 5 documentos básicos, envío del CAT y acuerdo de calendario.", "M1, M2, M3, M4", "Expediente validado y minuta R1."),
+    ("Semana 2", "Análisis documental y Campo I: gabinete, visita V1 (1 jornada), verificación del inventario, R2.", "M2, M3, M4, M5, M10", "Registro de visita V1 y cuestionario."),
+    ("Semana 3", "Campo II: visita V2 (1 jornada), medición de caudales, muestreo del efluente y cadena de custodia.", "M7, M10", "Mediciones y muestras en custodia."),
+    ("Semana 4", "Balance y laboratorio: resultados, BHE de 12 meses, indicadores base y R3.", "M6, M7, M10", "Balance validado e informe preliminar."),
+    ("Semana 5", "IVOH y alternativas: calificación de factores, cartera, visita V3 (½ jornada) y R4.", "M8, M9, M10", "IVOH calculado y cartera priorizada."),
+    ("Semana 6", "Reporte y Plan de Acción: integración del reporte, Gantt, R5 y firma del plan.", "M9, M10", "Reporte y Plan de Acción firmados."),
 ]
 t = doc.add_table(rows=1, cols=4)
 t.style = "Table Grid"
-for i, title in enumerate(("Semana", "Hito", "Módulos", "Entregable")):
+t.alignment = WD_TABLE_ALIGNMENT.CENTER
+for i, title in enumerate(("Semana", "Qué se hace / visita o reunión", "Módulos", "Entregable")):
     c = t.rows[0].cells[i]
     c.text = ""
     rr = c.paragraphs[0].add_run(title)
     rr.bold = True
+    rr.font.name = "Calibri"
+    rr.font.size = Pt(11)
     rr.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
-    rr.font.size = Pt(8.5)
     shade(c, WINE_HEX)
 for idx, row in enumerate(flow):
     cells = t.add_row().cells
     for i, value in enumerate(row):
-        cells[i].text = value
-        cells[i].paragraphs[0].runs[0].font.size = Pt(8.5)
+        cells[i].text = ""
+        rr = cells[i].paragraphs[0].add_run(value)
+        rr.font.name = "Calibri"
+        rr.font.size = Pt(11)
+        if i == 0:
+            rr.bold = True
         if idx % 2 == 0:
             shade(cells[i], CREAM)
-box(doc, "Regla de oro", "El reporte no se emite si falta un solo requisito de la matriz 10/10. La bitácora cierra en ≤ 24 h y el BHE no se valida por encima del 10 % de brecha.", "FFF3D6", WINE)
+box(doc, "Reglas de la ruta", "El reporte no se emite sin matriz 10/10; la bitácora cierra en ≤ 24 h; la brecha del BHE no debe superar 10 %. Las visitas V1, V2 y V3 y las reuniones R1–R5 son hitos del expediente.", "F5EFEA", WINE)
 doc.add_page_break()
 
 # INTRO
 h1(doc, "Antes de empezar", "Guía rápida")
-body(doc, " HIDRIA acompaña el diagnóstico hídrico de una empresa a lo largo de seis semanas, desde la evidencia inicial hasta el reporte ejecutivo y el plan de acción. Esta guía resume el flujo operativo y los datos que debes capturar en cada módulo.", "Para qué sirve:")
+body(doc, " La Secretaría de Recursos Hidráulicos para el Desarrollo Social de Tamaulipas, a través de la Subsecretaría de Desarrollo y Fomento Industrial, implementa el Programa «Empresas Hídricamente Responsables» y la Metodología de Diagnóstico para la Optimización Hídrica Industrial (MD-OHI). HIDRIA acompaña el diagnóstico de una planta a lo largo de seis semanas, desde la evidencia inicial hasta el reporte ejecutivo y el Plan de Acción. Esta guía resume el cronograma, los entregables y los datos que debes capturar en cada módulo.", "Para qué sirve:")
 body(doc, " Las vistas de consulta pueden abrirse con conectividad intermitente. La captura sin red está limitada al alcance P2-03: CAT requiere conexión para abrir el formulario y cargar el banco; no hay banco de preguntas offline. Si la red falla con el formulario ya cargado, la respuesta se encola y se sincroniza al volver la red, sin validar gates offline. BHE, IIH y el resto de formularios requieren conexión. La emisión de reporte, la reprogramación de hitos, M7, M12, M13 y la firma NOM-151 también requieren conexión.", "Trabajo Offline-First:")
 
 h2(doc, "Roles de trabajo")
@@ -382,7 +443,8 @@ for rol, alcance in roles:
     for c in cells:
         set_cell_margins(c, 40, 40, 80, 80)
 
-box(doc, "Reglas de oro", "Usa siempre el correo institucional, activa el segundo factor (2FA) y no compartas tu sesión. Nomenclatura oficial: SDFI – SRHDS y UCI. No se usan denominaciones antiguas.", "FFF8E8", WINE)
+box(doc, "Reglas de oro", "Usa siempre el correo institucional, activa el segundo factor (2FA) y no compartas tu sesión. Nomenclatura oficial: SRHDS, Subsecretaría de Desarrollo y Fomento Industrial y UCI.", "F5EFEA", WINE)
+body(doc, " Todo el diagnóstico se concentra en tres productos verificables que nacen de la misma evidencia: el balance hídrico enriquecido, la calificación IVOH y el Reporte con Plan de Acción. Cada uno tiene un módulo y un entregable semanal asociado.", "Tres productos del diagnóstico:")
 
 
 
@@ -396,7 +458,7 @@ caption(doc, "Pantalla de acceso institucional. No introduzcas credenciales pers
 body(doc, " El panel muestra la sesión verificada, la organización y los módulos disponibles. Desde la barra superior puedes cambiar de organización (si tienes acceso a más de una), revisar notificaciones y cerrar sesión.", "Dashboard:")
 image(doc, "guia-01-dashboard.png", 6.7)
 caption(doc, "Panel de inicio: estado de sesión, organización y acceso a los módulos M1–M13.")
-box(doc, "2FA y sesión", "Si el 2FA está activo, el acceso solicita el código de tu aplicación autenticadora. No cierres la pestaña durante la validación: el token se renueva automáticamente.", "E8F4F3", TEAL)
+box(doc, "2FA y sesión", "Si el 2FA está activo, el acceso solicita el código de tu aplicación autenticadora. No cierres la pestaña durante la validación: el token se renueva automáticamente.", "F5EFEA", TEAL)
 
 
 
@@ -422,7 +484,7 @@ fields_table(doc, [
 ])
 image(doc, "guia-02-empresa-form.png", 6.7)
 caption(doc, "Alta de empresa (M1): identificación y datos generales; completa domicilio, organismo operador y coordenadas en la misma tarjeta.")
-box(doc, "Validación crítica", "No uses datos personales de terceros en el nombre de la planta. Una empresa con RFC o razón social duplicada debe revisarse con la Coordinación antes de crear un segundo registro.", "FFF3D6", WINE)
+box(doc, "Validación crítica", "No uses datos personales de terceros en el nombre de la planta. Una empresa con RFC o razón social duplicada debe revisarse con la Coordinación antes de crear un segundo registro.", "F5EFEA", WINE)
 
 
 
@@ -440,7 +502,7 @@ caption(doc, "Listado de diagnósticos con folio, fase, próximo hito y semáfor
 body(doc, " La reprogramación exige una ficha del hito cerrada, una fecha nueva dentro del calendario de seis semanas y una justificación de al menos 20 caracteres. El servidor recalcula el semáforo: una reprogramación por causa de la empresa pasa a amarillo; dos o más del mismo hito pasan a rojo.", "Reprogramar un hito:")
 image(doc, "guia-04-diagnostico-detalle.png", 6.7)
 caption(doc, "Detalle del diagnóstico: formulario de reprogramación e historial de hitos.")
-box(doc, "Regla de validación", "La fecha nueva no puede ser anterior a la original ni posterior al cierre de las seis semanas. La reprogramación no crea fichas de bitácora: la ficha del hito debe existir y estar cerrada. Si el botón está deshabilitado, revisa el rol o la conexión.", "FFF3D6", WINE)
+box(doc, "Regla de validación", "La fecha nueva no puede ser anterior a la original ni posterior al cierre de las seis semanas. La reprogramación no crea fichas de bitácora: la ficha del hito debe existir y estar cerrada. Si el botón está deshabilitado, revisa el rol o la conexión.", "F5EFEA", WINE)
 
 
 
@@ -461,7 +523,7 @@ fields_table(doc, [
 ])
 image(doc, "guia-05-checklist.png", 6.7)
 caption(doc, "Checklist de evidencias (M3): estados por requisito y carga documental (vista sin evidencias cargadas en este ejemplo).")
-box(doc, "Validación crítica", "Un documento sin hash o con folio distinto no cuenta para la matriz 10/10. Los archivos con datos reales deben permanecer en el nivel restringido; nunca los publiques en un bucket abierto.", "FFF3D6", WINE)
+box(doc, "Validación crítica", "Un documento sin hash o con folio distinto no cuenta para la matriz 10/10. Los archivos con datos reales deben permanecer en el nivel restringido; nunca los publiques en un bucket abierto.", "F5EFEA", WINE)
 
 
 
@@ -476,7 +538,7 @@ bullets(doc, [
 ])
 image(doc, "guia-06-cat.png", 6.7)
 caption(doc, "Módulo CAT (M4). El avance se calcula por secciones y respuestas válidas.")
-box(doc, "Regla de validación", "No se puede validar el CAT si faltan respuestas obligatorias. El envío es idempotente: no repitas el clic; si hay error de red, espera y reintenta.", "FFF3D6", WINE)
+box(doc, "Regla de validación", "No se puede validar el CAT si faltan respuestas obligatorias. El envío es idempotente: no repitas el clic; si hay error de red, espera y reintenta.", "F5EFEA", WINE)
 
 h1(doc, "M5 · Inventario IIH", "Captura técnica")
 body(doc, " Registra los activos de infraestructura hidráulica por etapa, con folio, capacidad y verificación V1. Puedes capturar manualmente o importar una plantilla XLSX autorizada.", "Flujo:")
@@ -488,7 +550,7 @@ bullets(doc, [
 ])
 image(doc, "guia-07-iih.png", 6.7)
 caption(doc, "Inventario IIH (M5): acceso por diagnóstico y resumen de activos (vista inicial del módulo).")
-box(doc, "Regla de validación", "Un activo sin tag o sin capacidad no puede considerarse verificado. La importación XLSX rechaza fórmulas fuera de las columnas permitidas y archivos que no sean ZIP/XLSX válidos.", "FFF3D6", WINE)
+box(doc, "Regla de validación", "Un activo sin tag o sin capacidad no puede considerarse verificado. La importación XLSX rechaza fórmulas fuera de las columnas permitidas y archivos que no sean ZIP/XLSX válidos.", "F5EFEA", WINE)
 
 h1(doc, "M6 · Balance Hídrico Enriquecido (BHE)", "Captura técnica")
 body(doc, " El BHE integra producción, consumos, descargas y calidad. La brecha hídrica se calcula contra la línea base y es el indicador principal del ahorro.", "Flujo:")
@@ -515,7 +577,7 @@ bullets(doc, [
 ])
 image(doc, "guia-09-ivoh.png", 6.7)
 caption(doc, "IVOH (M8): puntaje, semáforo y factores de oportunidad.")
-box(doc, "Regla de validación", "No se puede calcular el IVOH sin BHE validado (R3). El resultado es informativo hasta que la coordinación cierre R4; no modifiques el puntaje desde el cliente.", "FFF3D6", WINE)
+box(doc, "Regla de validación", "No se puede calcular el IVOH sin BHE validado (R3). El resultado es informativo hasta que la coordinación cierre R4; no modifiques el puntaje desde el cliente.", "F5EFEA", WINE)
 
 # M10
 h1(doc, "M10 · Bitácora operativa", "Operación")
@@ -561,7 +623,7 @@ caption(doc, "M9: consolidado por marco; la constancia NOM-151 y el historial ap
 body(doc, " El Plan de Acción traduce el diagnóstico en acciones con responsable y fechas. El Gantt compara la línea base con la fecha actual (reprogramaciones EF-12), muestra dependencias FS/SS y calcula el avance real.", "Plan de Acción Gantt:")
 image(doc, "guia-13-plan.png", 6.7)
 caption(doc, "Plan de Acción (M9): cronograma, línea base y avance; la tabla de dependencias continúa en la misma vista.")
-box(doc, "Matriz 10/10", "Sin matriz 10/10 y R5 cerrada no se puede emitir el reporte. La emisión es idempotente: si ya existe un folio, la plataforma devuelve el documento y una URL nueva; no genera un PDF duplicado. La firma NOM-151 permanece deshabilitada hasta la activación institucional (NOM151_ENABLED=false).", "FFF3D6", WINE)
+box(doc, "Matriz 10/10", "Sin matriz 10/10 y R5 cerrada no se puede emitir el reporte. La emisión es idempotente: si ya existe un folio, la plataforma devuelve el documento y una URL nueva; no genera un PDF duplicado. La firma NOM-151 permanece deshabilitada hasta la activación institucional (NOM151_ENABLED=false).", "F5EFEA", WINE)
 
 
 
@@ -576,7 +638,7 @@ bullets(doc, [
 ])
 image(doc, "guia-14-aula.png", 6.7)
 caption(doc, "Aula MD-OHI (M12): módulos, examen y acceso a la vitrina de insignias.")
-box(doc, "Regla de validación", "El examen se califica en el servidor. En el alcance MVP no hay límite de reintentos; cada intento queda auditado. La insignia se emite una vez aprobado y su verificación es pública mediante folio, sin exponer datos personales.", "FFF3D6", WINE)
+box(doc, "Regla de validación", "El examen se califica en el servidor. En el alcance MVP no hay límite de reintentos; cada intento queda auditado. La insignia se emite una vez aprobado y su verificación es pública mediante folio, sin exponer datos personales.", "F5EFEA", WINE)
 
 # M13
 h1(doc, "M13 · Tablero institucional CAP-01…04", "Dirección")
@@ -589,7 +651,7 @@ bullets(doc, [
 ])
 image(doc, "guia-15-indicadores.png", 6.7)
 caption(doc, "M13: tarjetas CAP-01…04 y desglose por corredor/sector con k-anonimato (k ≥ 3).")
-box(doc, "Privacidad", "El tablero no expone razón social, RFC, IDs de empresa, coordenadas ni valores crudos por planta. Los roles autorizados son coordinación SRHDS, administración institucional y observador (el catálogo reconoce el perfil directivo cuando esté asignado). Nunca intentes reidentificar una planta a partir de un grupo pequeño.", "E8F4F3", TEAL)
+box(doc, "Privacidad", "El tablero no expone razón social, RFC, IDs de empresa, coordenadas ni valores crudos por planta. Los roles autorizados son coordinación SRHDS, administración institucional y observador (el catálogo reconoce el perfil directivo cuando esté asignado). Nunca intentes reidentificar una planta a partir de un grupo pequeño.", "F5EFEA", TEAL)
 
 
 
@@ -616,13 +678,37 @@ for title, text in problems:
     p.paragraph_format.space_after = Pt(2)
 
 doc.add_paragraph()
-box(doc, "Soporte", "Coordina cualquier incidencia con la Coordinación SRHDS y el equipo UCI. Conserva el folio del diagnóstico y la hora del error; no envíes capturas con datos personales ni credenciales.", "E8F4F3", TEAL)
+box(doc, "Soporte", "Coordina cualquier incidencia con la Coordinación SRHDS y el equipo UCI. Conserva el folio del diagnóstico y la hora del error; no envíes capturas con datos personales ni credenciales.", "F5EFEA", TEAL)
 p = doc.add_paragraph()
 p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-r = p.add_run("HIDRIA · Guía Práctica del Usuario v1.0 · SDFI – SRHDS · UCI")
+r = p.add_run("HIDRIA · Guía Práctica del Usuario v1.0 · SRHDS · UCI")
 r.font.size = Pt(8)
 r.font.color.rgb = RGBColor(0x99, 0x99, 0x99)
 r.italic = True
+
+def enforce_min_font(document, minimum: float = 11.0):
+    def fix_paragraph(paragraph, default_font: str = "Calibri"):
+        for run in paragraph.runs:
+            if run.font.size is None or run.font.size.pt < minimum:
+                run.font.size = Pt(minimum)
+            if not run.font.name:
+                run.font.name = default_font
+
+    for paragraph in document.paragraphs:
+        heading = paragraph.style is not None and paragraph.style.name.startswith("Heading")
+        fix_paragraph(paragraph, "Montserrat" if heading else "Calibri")
+    for table in document.tables:
+        for row in table.rows:
+            for cell in row.cells:
+                for paragraph in cell.paragraphs:
+                    fix_paragraph(paragraph, "Calibri")
+    for section in document.sections:
+        for part in (section.header, section.footer):
+            for paragraph in part.paragraphs:
+                fix_paragraph(paragraph, "Montserrat")
+
+
+enforce_min_font(doc, 11.0)
 
 OUT.parent.mkdir(parents=True, exist_ok=True)
 doc.save(OUT)
