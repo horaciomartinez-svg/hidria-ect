@@ -28,7 +28,7 @@
 
 | Migraciones | **BD = repo = 56** |
 
-| Estado de PRs | **0 abiertos** |
+| Estado de PRs | **0 previos; #134 en revisión** |
 
 | `docs/02` SHA-256 | `2A7B6F8888040990B109F580F6BE50F7F03BF7D9FF7B2299D7BD50BC85442CB5` |
 
@@ -58,6 +58,8 @@ HIDRIA es la plataforma digital del **Programa «Empresas Hídricamente Responsa
 
 
 
+**Nota de nomenclatura:** «SDFI – SRHDS» es la denominación programática usada en la orden de cierre; la portada institucional vigente de la Guía del Usuario usa **SRHDS** y **Subsecretaría de Desarrollo y Fomento Industrial**. Ambas identifican a la misma entidad responsable.
+
 El modelo de ejecución es de **Triple Hélice**: SRHDS, empresa, universidad y CIT trabajan con contrapartes designadas, un solo expediente por planta y tres productos verificables: **Balance Hídrico Enriquecido (BHE)**, **Calificación IVOH** y **Reporte con Plan de Acción**.
 
 
@@ -84,7 +86,7 @@ El modelo de ejecución es de **Triple Hélice**: SRHDS, empresa, universidad y 
 
 | Seguridad | RLS en **51/51** tablas públicas; **120 políticas**; **83 triggers** habilitados; 9 de inmutabilidad |
 
-| Documentación | `docs/01`–`docs/08`, ADR-000…ADR-022, `qa/trazabilidad.md`, 33 informes de cierre |
+| Documentación | `docs/01`–`docs/08`, ADR-000…ADR-022, `qa/trazabilidad.md`, 140 archivos de reporte en `hidria_coding_team/reports/` (4 `coding_team_report*.md`) |
 
 | Despliegue | Piloto **no iniciado**; pendiente E2/E4, WAF/B10, PSC real y acta legal |
 
@@ -98,13 +100,13 @@ El modelo de ejecución es de **Triple Hélice**: SRHDS, empresa, universidad y 
 
 |---|---|---|---|
 
-| **G0 — Validación** | AMARILLO-OPERATIVO | `reports/F0/00-supervisor_estado.md`, PR #2/#3 | E1/E3 resueltas; E2/E4 abiertas y autorizadas como excepciones |
+| **G0 — Validación** | AMARILLO-OPERATIVO | `hidria_coding_team/reports/F0/00-supervisor_estado.md`, PR #2/#3 | E1/E3 resueltas; E2/E4 abiertas y autorizadas como excepciones |
 
 | **G1 — MVP núcleo** | VERDE-OPERATIVO | `reports/F1/F1-18_verificacion_g1.md`, PR #105 | E2/E4 y Ola P2 explícitas |
 
-| **G2 — Plataforma completa** | VERDE | `coding_team_report30.md`, checkpoint F2-05 | 0 PRs, CI 7/7, BD=repo=54, `docs/02` intacto |
+| **G2 — Plataforma completa** | VERDE | `hidria_coding_team/reports/F2/F2-05_impl.md` | 0 PRs, CI 7/7, BD=repo=54, `docs/02` intacto |
 
-| **G3 — Piloto / cierre técnico** | VERDE | `coding_team_report33.md`, `CHECKPOINT_2026-12-05_F3-03_G3.md` | 0 PRs, CI 7/7, BD=repo=56, sin datos reales |
+| **G3 — Piloto / cierre técnico** | VERDE | `hidria_coding_team/reports/F3/F3-03_impl.md` | 0 PRs, CI 7/7, BD=repo=56, sin datos reales |
 
 
 
@@ -404,7 +406,7 @@ Supabase Auth ── custom_access_token_hook ──► Postgres (RLS 51 tablas)
 
 | F1-14 | Laboratorio y dictamen EF-10 | #90–#94, cierre `14629f3` | 50 | VERDE |
 
-| F1-15 | Alternativas R4 y EF-15 | #95–#98, cierre `7064237` | 50 | VERDE |
+| F1-15 | Alternativas R4 y RPC de alternativas | #95–#98, cierre `7064237` | 50 | VERDE |
 
 | F1-16 | JWKS/ES256 en Edge Functions | #99 `473df7e` | 50 | VERDE |
 
@@ -440,7 +442,7 @@ Supabase Auth ── custom_access_token_hook ──► Postgres (RLS 51 tablas)
 
 
 
-> **Hallazgo de backlog:** `BACKLOG.md` aún marca F1-02b como pendiente y F2-06 sin fila de cierre. El código y los merges demuestran que la PWA instalable se completó en #21/#22 y que M5 quedó implementado dentro de F1-08. Se recomienda corregir el tablero en el próximo mantenimiento documental; no afecta la línea base.
+> **Hallazgo de backlog:** `BACKLOG.md` aún marca F1-02b como pendiente y no tiene fila de estado para F2-06 (aunque este reporte la reconstruye en §3.2). El código y los merges demuestran que la PWA instalable se completó en #21/#22 y que M5 quedó implementado dentro de F1-08. Se recomienda corregir el tablero en el próximo mantenimiento documental; no afecta la línea base.
 
 
 
@@ -806,7 +808,7 @@ Supabase Auth ── custom_access_token_hook ──► Postgres (RLS 51 tablas)
 
 | Snapshot | `C:\Proyectos\hidria_backups\snapshot_pre_piloto_2026-12-05.sql`; 862,335 bytes; SHA-256 `83C1FBE106EE6DF651E44E2C1F3A3BF73EFF20924BF27B81491D7DBE89A000DF` |
 
-| Contenido | 56/56 migraciones; 79 tablas creadas (65 públicas + auth/migraciones); catálogos 47/8/20/14 |
+| Contenido | 56/56 migraciones; 79 tablas creadas en el dump; estado actual 51 tablas públicas + 14 vistas; catálogos 47/8/20/14 |
 
 | Limpieza DB | `auth.users=0`, `organizations=0`, `profiles=0`, `diagnostics=0`, `documents=0`, `samples=0`, `lab_results=0`, `report_emissions=0`, `signatures=0`, `open_badges=0`, `audit_log=0`, `api_idempotency=0` |
 
@@ -907,6 +909,8 @@ Supabase Auth ── custom_access_token_hook ──► Postgres (RLS 51 tablas)
 
 
 ## Anexo A — Historial de merges (PR #1–#133)
+
+> Relación de commits squash de first-parent. Los PR #30, #109–#112, #114 y #116 no dejaron un commit de merge/squash en `main` (se cerraron sin squash o se integraron por commits directos); su detalle vive en el historial de GitHub, no como fila de este anexo.
 
 
 
@@ -1180,15 +1184,15 @@ Supabase Auth ── custom_access_token_hook ──► Postgres (RLS 51 tablas)
 
 |---|---|
 
-| Cierre F2-05/G2 | `coding_team_report30.md` |
+| Cierre F2-05/G2 | `hidria_coding_team/reports/F2/F2-05_impl.md` |
 
-| Cierre F3-03/G3 | `coding_team_report33.md`; `hidria_coding_team/reports/CHECKPOINT_2026-12-05_F3-03_G3.md` |
+| Cierre F3-03/G3 | `hidria_coding_team/reports/F3/F3-03_impl.md` |
 
 | Limpieza pre-piloto | `hidria_coding_team/reports/deploy/PILOTO_CLEAN_READY.md` |
 
-| Gate G1 | `hidria_coding_team/reports/F1/F1-18_verificacion_g1.md`; `coding_team_report22.md` |
+| Gate G1 | `hidria_coding_team/reports/F1/F1-18_verificacion_g1.md` |
 
-| Gate G0 | `reports/F0/00-supervisor_estado.md`; `tasks/F0/F0-12_gate_g0.md` |
+| Gate G0 | `hidria_coding_team/reports/F0/00-supervisor_estado.md`; `hidria_coding_team/tasks/F0/F0-12_gate_g0.md` |
 
 | Backlog | `hidria_coding_team/tasks/BACKLOG.md` |
 
@@ -1210,7 +1214,26 @@ Supabase Auth ── custom_access_token_hook ──► Postgres (RLS 51 tablas)
 
 
 
-## Anexo C — Criterios de auditoría aplicados
+## Anexo C — Consultas crudas y criterios de auditoría
+
+Las siguientes consultas se ejecutaron el **2026-12-06** contra `zucalshlfcxejpukshxl` (rol `postgres`, SSL) y R2 con `list_objects_v2`:
+
+| Consulta / operación | Resultado |
+|---|---|
+| `select count(*) from supabase_migrations.schema_migrations` | 56 |
+| `select count(*) from pg_tables where schemaname='public'` | 51 |
+| `select count(*) from pg_tables where schemaname='public' and rowsecurity` | 51 |
+| `select count(*) from pg_policies where schemaname='public'` | 120 |
+| `select count(*) from pg_trigger where not tgisinternal and tgenabled='O'` | 83 |
+| `select count(*) from pg_views where schemaname='public'` | 14 |
+| `select count(*) from public.quiz_questions` | 14 |
+| `select has_table_privilege('authenticated','public.quiz_questions','SELECT')` | `false` |
+| `select has_table_privilege('service_role','public.quiz_questions','SELECT')` | `true` |
+| `list_objects_v2(Bucket='hidria-docs')` | 0 objetos |
+| `list_objects_v2(Bucket='hidria-reports')` | 0 objetos |
+| `auth.users`, `diagnostics`, `audit_log` | 0 / 0 / 0 |
+
+## Anexo D — Criterios de auditoría aplicados
 
 
 
