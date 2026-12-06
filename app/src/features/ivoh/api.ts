@@ -3,7 +3,6 @@ import { supabase } from '../../lib/supabase';
 import { sanitizeText } from './types';
 import type {
   FactorCode,
-  FactorDraft,
   IvohCapture,
   IvohDiagnostic,
   IvohEvaluation,
@@ -12,6 +11,13 @@ import type {
   IvohRubric,
   IvohScore,
   IvohSemaforo,
+  IvohQuestion,
+  IvohAnswerRow,
+  IvohR4Check,
+  IvohR4Entry,
+  IvohAreaFactor,
+  IvohFactorDetailResponse,
+  IvohCheckCode,
 } from './types';
 
 /**
@@ -300,29 +306,25 @@ async function accessToken(): Promise<string> {
   return token;
 }
 
-export interface IvohScorePayload {
-  factor_code: FactorCode;
-  puntaje: number;
-  justificacion: string;
-  evidencia: Array<{ tipo: string; ref: string; descripcion?: string }>;
-}
-
-export interface IvohSaveResult {
-  diagnostic_id: string;
-  version_id: string;
-  estado: 'borrador';
-  factores_guardados: number;
+async function fetchWithTimeout(input: string, init: RequestInit, timeoutMs = 15000): Promise<Response> {
+  const controller = new AbortController();
+  const timer = globalThis.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } finally {
+    globalThis.clearTimeout(timer);
+  }
 }
 
 async function callEf06<T>(
   diagnosticId: string,
-  action: 'score' | 'validate-r4',
+  action: 'save-answer' | 'validate-r4',
   body: Record<string, unknown>,
 ): Promise<T> {
   const token = await accessToken();
   let response: Response;
   try {
-    response = await fetch(
+    response = await fetchWithTimeout(
       `${SUPABASE_URL}/functions/v1/ef-06-ivoh/ivoh/${diagnosticId}/${action}`,
       {
         method: 'POST',
@@ -349,30 +351,6 @@ async function callEf06<T>(
   return parsed as T;
 }
 
-/** Guarda un subconjunto 1–6 de factores (autosave parcial) vía EF-06. */
-export async function saveIvohScores(
-  diagnosticId: string,
-  scores: IvohScorePayload[],
-): Promise<IvohSaveResult> {
-  return callEf06<IvohSaveResult>(diagnosticId, 'score', { scores });
-}
-
-/** Convierte el borrador de un factor al payload de EF-06. */
-export function factorPayload(factor: FactorCode, draft: FactorDraft): IvohScorePayload {
-  return {
-    factor_code: factor,
-    puntaje: Number(draft.puntaje),
-    justificacion: sanitizeText(draft.justificacion.trim(), 4000),
-    evidencia: draft.evidencia.map((evidence) => ({
-      tipo: evidence.tipo,
-      ref: sanitizeText(evidence.ref.trim(), 500),
-      ...(evidence.descripcion?.trim()
-        ? { descripcion: sanitizeText(evidence.descripcion.trim(), 500) }
-        : {}),
-    })),
-  };
-}
-
 export interface IvohValidateResult {
   diagnostic_id: string;
   total: number;
@@ -386,11 +364,175 @@ export interface IvohValidateResult {
   }>;
 }
 
-export async function validateIvohR4(
+
+
+/* ------------------------------------------------------------------------- */
+/* U3 — cuestionario por áreas                                                */
+/* ------------------------------------------------------------------------- */
+
+async function getEf06<T>(diagnosticId: string, action: string): Promise<T> {
+  const token = await accessToken();
+  let response: Response;
+  try {
+    response = await fetchWithTimeout(
+      `${SUPABASE_URL}/functions/v1/ef-06-ivoh/ivoh/${diagnosticId}/${action}`,
+      {
+        method: 'GET',
+        headers: {
+          apikey: SUPABASE_ANON_KEY,
+          authorization: `Bearer ${token}`,
+          accept: 'application/json',
+        },
+      },
+    );
+  } catch {
+    throw new IvohApiError('network', 'No fue posible contactar el servidor de HIDRIA. Revisa tu conexión.');
+  }
+  const text = await response.text();
+  let parsed: unknown = null;
+  try {
+    parsed = text.length > 0 ? JSON.parse(text) : null;
+  } catch {
+    parsed = null;
+  }
+  if (!response.ok) throw efError(response.status, parsed);
+  return parsed as T;
+}
+
+export interface IvohAreasContext {
+  diagnostic: IvohDiagnostic;
+  questions: IvohQuestion[];
+  answers: IvohAnswerRow[];
+  checks: IvohR4Check[];
+  r4Entries: IvohR4Entry[];
+  bheReady: boolean;
+  factors: IvohAreaFactor[];
+  detail: IvohFactorDetailResponse;
+  validated: boolean;
+  score: IvohScore | null;
+}
+
+export async function getIvohAreasContext(
+  diagnosticId: string,
+  userId: string,
+): Promise<IvohAreasContext | null> {
+  const db = client();
+  const diagnostic = await getIvohDiagnostic(diagnosticId, userId);
+  if (!diagnostic) return null;
+
+  const [questionsResult, answersResult, checksResult, r4Result, bheResult, factorsResult, evaluationsResult] =
+    await Promise.all([
+      db
+        .from('v_ivoh_questions')
+        .select('id, code, factor, orden, texto, rubrica_02, rubrica_35, rubrica_68, rubrica_910, version, activo')
+        .eq('version', 'v1')
+        .order('factor', { ascending: true })
+        .order('orden', { ascending: true }),
+      db
+        .from('ivoh_answers')
+        .select('diagnostic_id, question_id, score, evidence')
+        .eq('diagnostic_id', diagnosticId),
+      db
+        .from('ivoh_r4_checks')
+        .select('diagnostic_id, check_code, checked_by, checked_at, note')
+        .eq('diagnostic_id', diagnosticId),
+      db
+        .from('logbook_entries')
+        .select('id, folio, clave, estado, fecha')
+        .eq('diagnostic_id', diagnosticId)
+        .eq('clave', 'R4')
+        .eq('estado', 'cerrada'),
+      db
+        .from('water_balances')
+        .select('id, estado')
+        .eq('diagnostic_id', diagnosticId)
+        .eq('estado', 'validado_r3')
+        .limit(1),
+      db.from('ivoh_area_factors').select('factor_code, nombre, peso, preguntas_esperadas'),
+      diagnostic.index_version_id
+        ? db
+            .from('ivoh_evaluations')
+            .select('factor_code, estado')
+            .eq('diagnostic_id', diagnosticId)
+            .eq('version_id', diagnostic.index_version_id)
+        : Promise.resolve({ data: [], error: null }),
+    ]);
+
+  for (const result of [questionsResult, answersResult, checksResult, r4Result, bheResult, factorsResult, evaluationsResult]) {
+    if (result.error) throw postgresError(result.error);
+  }
+
+  const evaluations = (evaluationsResult.data ?? []) as Array<{ estado: string }>;
+  const validated =
+    evaluations.length === 6 && evaluations.every((row) => row.estado === 'validado_r4');
+
+  let score: IvohScore | null = null;
+  if (validated && diagnostic.index_version_id) {
+    const { data, error } = await db
+      .from('v_ivoh_score')
+      .select('diagnostic_id, version_id, ivoh, semaforo, semaforo_label, por_factor, serie_factores')
+      .eq('diagnostic_id', diagnosticId)
+      .eq('version_id', diagnostic.index_version_id)
+      .maybeSingle();
+    if (error) throw postgresError(error);
+    score = (data ?? null) as unknown as IvohScore | null;
+  }
+
+  const detail = await getEf06<IvohFactorDetailResponse>(diagnosticId, 'factor-detail');
+
+  return {
+    diagnostic,
+    questions: (questionsResult.data ?? []) as unknown as IvohQuestion[],
+    answers: (answersResult.data ?? []) as unknown as IvohAnswerRow[],
+    checks: (checksResult.data ?? []) as unknown as IvohR4Check[],
+    r4Entries: (r4Result.data ?? []) as unknown as IvohR4Entry[],
+    bheReady: (bheResult.data ?? []).length > 0,
+    factors: (factorsResult.data ?? []) as unknown as IvohAreaFactor[],
+    detail,
+    validated,
+    score,
+  };
+}
+
+export async function saveIvohAnswer(
+  diagnosticId: string,
+  code: string,
+  score: number,
+  evidence: string,
+): Promise<{ answered: number; total: number; replayed: boolean }> {
+  return callEf06(diagnosticId, 'save-answer', {
+    code,
+    score,
+    evidence: sanitizeText(evidence.trim(), 2000),
+  });
+}
+
+export async function markIvohCheck(
+  diagnosticId: string,
+  checkCode: IvohCheckCode,
+  note?: string,
+): Promise<void> {
+  const db = client();
+  const { data, error } = await db.rpc('fn_mark_ivoh_check', {
+    p_diagnostic_id: diagnosticId,
+    p_check_code: checkCode,
+    p_note: note ? sanitizeText(note, 500) : null,
+  });
+  if (error) throw postgresError(error);
+  const payload = (data ?? {}) as { ok?: boolean; code?: string; message?: string };
+  if (payload.ok !== true) {
+    throw new IvohApiError('conflict', payload.message ?? 'No fue posible marcar la verificación.', {
+      code: payload.code,
+    });
+  }
+}
+
+export async function validateIvohAreas(
   diagnosticId: string,
   r4LogbookId: string,
 ): Promise<IvohValidateResult> {
   return callEf06<IvohValidateResult>(diagnosticId, 'validate-r4', {
+    mode: 'areas',
     r4_logbook_id: r4LogbookId,
   });
 }

@@ -4,35 +4,54 @@ import { useAuth } from '../../lib/auth/AuthProvider';
 import { useOnline } from '../../lib/online';
 import {
   IvohApiError,
-  factorPayload,
-  saveIvohScores,
-  validateIvohR4,
+  markIvohCheck,
+  saveIvohAnswer,
+  validateIvohAreas,
 } from '../../features/ivoh/api';
-import { useIvohContext } from '../../features/ivoh/hooks';
+import { useIvohAreasContext } from '../../features/ivoh/hooks';
 import {
-  EVIDENCE_TYPES,
-  EVIDENCE_TYPE_LABEL,
   FACTOR_CODES,
-  UUID_RE,
-  canCapture,
-  canValidateR4,
-  draftFromEvaluation,
-  emptyDraft,
-  evidenceLabel,
+  IVOH_CHECK_CODES,
+  IVOH_CHECK_LABELS,
+  answerComplete,
   formatScore,
-  rubricForPuntaje,
   sanitizeText,
-  serieEntries,
+  scoreRangeLabel,
   validScore,
-  validateDraft,
-  weightLabel,
   type FactorCode,
-  type FactorDraft,
-  type IvohEvidence,
+  type IvohAnswerDraft,
+  type IvohCheckCode,
+  type IvohQuestion,
 } from '../../features/ivoh/types';
 
 const inputClass =
-  'w-full rounded-md border border-line px-3 py-2 text-sm disabled:bg-slate-50';
+  'w-full rounded-md border border-line bg-panel px-3 py-2 text-sm text-ink disabled:bg-beige';
+
+const RUBRIC_LEVELS = [
+  { key: 'rubrica_02', label: '0–2 · Incipiente', tone: 'border-semaforo-crit/40 bg-red-50' },
+  { key: 'rubrica_35', label: '3–5 · Básico', tone: 'border-semaforo-warn/40 bg-amber-50' },
+  { key: 'rubrica_68', label: '6–8 · Consolidado', tone: 'border-semaforo-ok/40 bg-emerald-50' },
+  { key: 'rubrica_910', label: '9–10 · Referente', tone: 'border-blue-alt/30 bg-blue-50' },
+] as const;
+
+/** Acordeón de rúbrica de cuatro niveles (exportado para Vitest). */
+export function RubricAccordion({ question }: { question: IvohQuestion }) {
+  return (
+    <details className="mt-2 rounded-md border border-gold/50 bg-beige/60" data-testid={`ivoh-rubric-${question.code}`}>
+      <summary className="cursor-pointer px-3 py-2 text-xs font-semibold text-crimson">
+        Ver rúbrica de cuatro niveles
+      </summary>
+      <div className="grid gap-2 px-3 pb-3 text-xs leading-relaxed text-ink sm:grid-cols-2">
+        {RUBRIC_LEVELS.map((level) => (
+          <div key={level.key} className={`rounded border p-2 ${level.tone}`}>
+            <p className="font-semibold text-black-title">{level.label}</p>
+            <p className="mt-1">{sanitizeText(question[level.key], 1000)}</p>
+          </div>
+        ))}
+      </div>
+    </details>
+  );
+}
 
 function RadialChart({
   values,
@@ -50,70 +69,30 @@ function RadialChart({
     const angle = angleFor(index);
     return { x: center + Math.cos(angle) * radius * ratio, y: center + Math.sin(angle) * radius * ratio };
   };
-  const points = FACTOR_CODES.map((factor, index) => {
-    const value = values.find((entry) => entry.factor === factor)?.puntaje ?? 0;
-    return point(index, value);
-  });
+  const points = FACTOR_CODES.map((factor, index) =>
+    point(index, values.find((entry) => entry.factor === factor)?.puntaje ?? 0),
+  );
   const polygon = points.map((entry) => `${entry.x.toFixed(1)},${entry.y.toFixed(1)}`).join(' ');
-  const titleId = 'ivoh-radial-title';
-  const descId = 'ivoh-radial-desc';
 
   return (
-    <svg
-      viewBox={`0 0 ${size} ${size}`}
-      className="h-64 w-64"
-      role="img"
-      aria-labelledby={`${titleId} ${descId}`}
-      data-testid="ivoh-radial"
-    >
-      <title id={titleId}>Radial del IVOH por factor</title>
-      <desc id={descId}>
-        {`${label}. Puntajes: ${FACTOR_CODES.map((factor) => {
-          const value = values.find((entry) => entry.factor === factor)?.puntaje;
-          return `${factor}=${value ?? 'sin dato'}`;
-        }).join(', ')}.`}
-      </desc>
+    <svg viewBox={`0 0 ${size} ${size}`} className="h-64 w-64" role="img" aria-label={label} data-testid="ivoh-radial">
+      <title>Radial del IVOH por factor</title>
       {[0.25, 0.5, 0.75, 1].map((ratio) => (
-        <circle
-          key={ratio}
-          cx={center}
-          cy={center}
-          r={radius * ratio}
-          fill="none"
-          stroke="#cbd5e1"
-          strokeWidth="0.75"
-        />
+        <circle key={ratio} cx={center} cy={center} r={radius * ratio} fill="none" stroke="#D5AB7C" strokeWidth="0.75" />
       ))}
       {FACTOR_CODES.map((factor, index) => {
         const outer = point(index, 10);
         return (
-          <line
-            key={factor}
-            x1={center}
-            y1={center}
-            x2={outer.x}
-            y2={outer.y}
-            stroke="#cbd5e1"
-            strokeWidth="0.75"
-          />
+          <g key={factor}>
+            <line x1={center} y1={center} x2={outer.x} y2={outer.y} stroke="#D5AB7C" strokeWidth="0.75" />
+            <text x={outer.x} y={outer.y - 6} textAnchor="middle" className="fill-gray-note text-[9px]">
+              {factor}
+            </text>
+          </g>
         );
       })}
-      <polygon points={polygon} fill="rgba(13,92,99,0.22)" stroke="#0d5c63" strokeWidth="1.5" />
-      {FACTOR_CODES.map((factor, index) => {
-        const outer = point(index, 10);
-        return (
-          <text
-            key={factor}
-            x={outer.x}
-            y={outer.y - 6}
-            textAnchor="middle"
-            className="fill-slate-600 text-[9px]"
-          >
-            {factor}
-          </text>
-        );
-      })}
-      <circle cx={center} cy={center} r="2" fill="#0d5c63" />
+      <polygon points={polygon} fill="rgba(166,35,55,0.18)" stroke="#A62337" strokeWidth="1.5" />
+      <circle cx={center} cy={center} r="2" fill="#A62337" />
     </svg>
   );
 }
@@ -123,117 +102,126 @@ export function IvohDetailPage() {
   const { claims } = useAuth();
   const online = useOnline();
   const [reloadKey, setReloadKey] = useState(0);
-  const { status, data, error } = useIvohContext(diagnosticId, claims?.sub, reloadKey);
-  const [drafts, setDrafts] = useState<Record<string, FactorDraft>>({});
-  const [savingFactor, setSavingFactor] = useState<FactorCode | null>(null);
-  const [savedFactor, setSavedFactor] = useState<FactorCode | null>(null);
-  const [factorErrors, setFactorErrors] = useState<Partial<Record<FactorCode, string>>>({});
+  const { status, data, error } = useIvohAreasContext(diagnosticId, claims?.sub, reloadKey);
+  const [activeFactor, setActiveFactor] = useState<FactorCode>('F1');
+  const [drafts, setDrafts] = useState<Record<string, IvohAnswerDraft>>({});
+  const [busyQuestion, setBusyQuestion] = useState<string | null>(null);
+  const [busyCheck, setBusyCheck] = useState<IvohCheckCode | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [r4Logbook, setR4Logbook] = useState('');
-  const [validateBusy, setValidateBusy] = useState(false);
+  const [questionError, setQuestionError] = useState<string | null>(null);
   const [validateError, setValidateError] = useState<IvohApiError | null>(null);
+  const [validateBusy, setValidateBusy] = useState(false);
+  const [fichaId, setFichaId] = useState('');
 
   const diagnostic = data?.diagnostic ?? null;
   const validated = data?.validated ?? false;
-  const role = diagnostic?.diagnosticRole ?? null;
-  const writable = canCapture(role);
+  const writable = diagnostic?.diagnosticRole === 'coordinador' || diagnostic?.diagnosticRole === 'equipo';
+  const captureAllowed = Boolean(writable && data?.bheReady && !validated);
   const readOnly = !writable || validated;
-  const canValidate = canValidateR4(role) && !validated;
-  const capture = data?.capture ?? null;
-  const score = data?.score ?? null;
-  const factors = data?.factors ?? [];
-  const rubrics = data?.rubrics ?? [];
-  const evaluations = data?.evaluations ?? [];
-  const versionId = diagnostic?.index_version_id ?? null;
 
-  const evaluationByFactor = useMemo(() => {
-    const map = new Map<string, (typeof evaluations)[number]>();
-    for (const evaluation of evaluations) map.set(evaluation.factor_code, evaluation);
+  const questionsByFactor = useMemo(() => {
+    const map = new Map<FactorCode, IvohQuestion[]>();
+    for (const factor of FACTOR_CODES) map.set(factor, []);
+    for (const question of data?.questions ?? []) {
+      map.get(question.factor)?.push(question);
+    }
+    for (const list of map.values()) list.sort((a, b) => a.orden - b.orden);
     return map;
-  }, [evaluations]);
+  }, [data?.questions]);
+
+  const savedByQuestion = useMemo(
+    () => new Map((data?.answers ?? []).map((answer) => [answer.question_id, answer])),
+    [data?.answers],
+  );
 
   useEffect(() => {
     if (!data) return;
-    const next: Record<string, FactorDraft> = {};
-    for (const factor of FACTOR_CODES) {
-      next[factor] = draftFromEvaluation(evaluationByFactor.get(factor));
+    const next: Record<string, IvohAnswerDraft> = {};
+    for (const question of data.questions) {
+      const saved = savedByQuestion.get(question.id);
+      next[question.id] = {
+        score: saved ? String(saved.score) : '',
+        evidence: saved?.evidence ?? '',
+      };
     }
     setDrafts(next);
-  }, [data, evaluationByFactor]);
+    setFichaId((current) => current || data.r4Entries[0]?.id || '');
+  }, [data, savedByQuestion]);
 
-  const factorCodes = factors.length > 0 ? factors.map((factor) => factor.factor_code) : [...FACTOR_CODES];
+  const answeredCount = (data?.questions ?? []).filter((question) => savedByQuestion.has(question.id)).length;
+  const checkedCodes = new Set((data?.checks ?? []).map((check) => check.check_code));
+  const checkedCount = IVOH_CHECK_CODES.filter((code) => checkedCodes.has(code)).length;
+  const allChecks = checkedCount === 5;
+  const canValidate = !validated && writable && Boolean(data?.bheReady) && answeredCount === 44 && allChecks && Boolean(fichaId);
 
-  const series = validated ? score?.serie_factores ?? null : capture?.serie_factores ?? null;
-  const total = validated ? score?.ivoh ?? null : capture?.total ?? capture?.ivoh ?? null;
-  const semaforo = validated ? score?.semaforo ?? null : capture?.semaforo ?? null;
-  const semaforoLabel = validated ? score?.semaforo_label ?? null : capture?.semaforo_label ?? null;
-  const factorsStored = validated ? 6 : capture?.factores_guardados ?? evaluations.length;
-  const complete = validated || Boolean(capture?.completo) || evaluations.length === 6;
-  const serialEntries = serieEntries(series);
-  const semaforoDescription =
-    data?.semaforoCatalog.find((entry) => entry.nivel === semaforo)?.descripcion ?? null;
+  const detailByFactor = useMemo(
+    () => new Map((data?.detail.factores ?? []).map((factor) => [factor.factor_code, factor])),
+    [data?.detail.factores],
+  );
+  const factorQuestions = questionsByFactor.get(activeFactor) ?? [];
+  const factorAnswered = factorQuestions.filter((question) => {
+    const saved = savedByQuestion.get(question.id);
+    return saved !== undefined && answerComplete({ score: String(saved.score), evidence: saved.evidence });
+  }).length;
 
-  const updateDraft = (factor: FactorCode, next: FactorDraft) => {
-    setDrafts((previous) => ({ ...previous, [factor]: next }));
-    setFactorErrors((previous) => ({ ...previous, [factor]: undefined }));
+  const setDraft = (questionId: string, next: IvohAnswerDraft) => {
+    setDrafts((previous) => ({ ...previous, [questionId]: next }));
+    setQuestionError(null);
   };
 
-  const persistFactor = async (factor: FactorCode, draft: FactorDraft) => {
-    if (!diagnosticId || readOnly) return;
-    const invalid = validateDraft(draft);
-    if (invalid) {
-      setFactorErrors((previous) => ({ ...previous, [factor]: invalid }));
+  const persistAnswer = async (question: IvohQuestion) => {
+    if (!diagnosticId || !captureAllowed) return;
+    const draft = drafts[question.id] ?? { score: '', evidence: '' };
+    if (!validScore(draft.score)) {
+      setQuestionError('El puntaje debe estar entre 0 y 10.');
       return;
     }
-    setSavingFactor(factor);
-    setSavedFactor(null);
-    setFactorErrors((previous) => ({ ...previous, [factor]: undefined }));
+    if (draft.evidence.trim().length === 0) {
+      setQuestionError('La evidencia es obligatoria junto con el puntaje.');
+      return;
+    }
+    if (draft.evidence.trim().length > 2000) {
+      setQuestionError('La evidencia no debe exceder 2000 caracteres.');
+      return;
+    }
+    setBusyQuestion(question.id);
+    setQuestionError(null);
     try {
-      await saveIvohScores(diagnosticId, [factorPayload(factor, draft)]);
-      setSavedFactor(factor);
-      setNotice('Borrador guardado. El total y el semáforo se publican al validar R4.');
+      await saveIvohAnswer(diagnosticId, question.code, Number(draft.score), draft.evidence);
+      setNotice(`Respuesta ${question.code} guardada.`);
       setReloadKey((value) => value + 1);
     } catch (failure: unknown) {
-      const apiError =
-        failure instanceof IvohApiError
-          ? failure
-          : new IvohApiError('unknown', 'No fue posible guardar el factor.');
-      setFactorErrors((previous) => ({ ...previous, [factor]: apiError.message }));
+      setQuestionError(failure instanceof IvohApiError ? failure.message : 'No fue posible guardar la respuesta.');
     } finally {
-      setSavingFactor(null);
+      setBusyQuestion(null);
     }
   };
 
-  const updateAndMaybeSave = (factor: FactorCode, next: FactorDraft) => {
-    updateDraft(factor, next);
-    if (!readOnly && next.puntaje !== '' && next.justificacion.trim().length > 0 && next.evidencia.length > 0) {
-      if (next.evidencia.every((item) => item.ref.trim().length > 0)) {
-        void persistFactor(factor, next);
-      }
+  const toggleCheck = async (code: IvohCheckCode) => {
+    if (!diagnosticId || readOnly) return;
+    setBusyCheck(code);
+    try {
+      await markIvohCheck(diagnosticId, code);
+      setNotice(`Verificación registrada: ${IVOH_CHECK_LABELS[code]}.`);
+      setReloadKey((value) => value + 1);
+    } catch (failure: unknown) {
+      setQuestionError(failure instanceof IvohApiError ? failure.message : 'No fue posible registrar la verificación.');
+    } finally {
+      setBusyCheck(null);
     }
   };
 
   const submitValidate = async () => {
-    if (!diagnosticId) return;
-    setValidateError(null);
-    setNotice(null);
-    if (!UUID_RE.test(r4Logbook.trim())) {
-      setValidateError(new IvohApiError('validation', 'Indica el UUID de la ficha BIT-R4 cerrada.'));
-      document.getElementById('ivoh-r4-logbook')?.focus();
-      return;
-    }
+    if (!diagnosticId || !canValidate) return;
     setValidateBusy(true);
+    setValidateError(null);
     try {
-      const result = await validateIvohR4(diagnosticId, r4Logbook.trim());
-      setNotice(
-        `IVOH validado en R4: ${formatScore(result.total)} · ${result.semaforo_label}. Gate F6 desbloqueado (autoridad check_phase_gate).`,
-      );
+      const result = await validateIvohAreas(diagnosticId, fichaId);
+      setNotice(`IVOH validado en R4: ${formatScore(result.total)} · ${result.semaforo_label}.`);
       setReloadKey((value) => value + 1);
     } catch (failure: unknown) {
       setValidateError(
-        failure instanceof IvohApiError
-          ? failure
-          : new IvohApiError('unknown', 'No fue posible validar el IVOH en R4.'),
+        failure instanceof IvohApiError ? failure : new IvohApiError('unknown', 'No fue posible validar R4.'),
       );
     } finally {
       setValidateBusy(false);
@@ -242,444 +230,232 @@ export function IvohDetailPage() {
 
   if (!online) {
     return (
-      <div className="rounded-lg border border-amber-300 bg-amber-50 p-5 text-amber-900" role="status">
-        <p className="text-sm font-semibold">Sin conexión</p>
-        <p className="mt-1 text-xs">
-          El IVOH requiere conexión para cargar factores/evaluaciones y guardar borradores vía EF-06.
-          No se promete captura offline en F1 (Dexie/F2).
-        </p>
+      <div className="rounded-lg border border-gold bg-beige p-5 text-ink" role="status">
+        <p className="font-semibold">Sin conexión</p>
+        <p className="mt-1 text-sm">El cuestionario IVOH requiere conexión; no se encola (igual que CAT).</p>
       </div>
     );
   }
-  if (status === 'loading') {
-    return (
-      <p className="text-sm text-slate-600" role="status">
-        Cargando IVOH…
-      </p>
-    );
-  }
-  if (status === 'config' || status === 'forbidden' || status === 'error' || status === 'empty' || !diagnostic) {
+  if (status === 'loading') return <p className="text-sm text-gray-note" role="status">Cargando cuestionario IVOH…</p>;
+  if (status !== 'ready' || !diagnostic || !data) {
     return (
       <div className="rounded-lg border border-line bg-panel p-5" role="alert">
-        <p className="text-sm font-semibold text-slate-900">
-          {status === 'forbidden'
-            ? 'No tienes permiso para ver este IVOH'
-            : status === 'config'
-              ? 'Configuración incompleta'
-              : status === 'error'
-                ? 'No fue posible cargar el IVOH'
-                : 'Este diagnóstico no existe para ti'}
+        <p className="font-semibold text-black-title">
+          {status === 'forbidden' ? 'No tienes permiso para ver este IVOH' : 'No fue posible cargar el cuestionario'}
         </p>
-        <p className="mt-1 text-xs text-slate-600">
-          {import.meta.env.DEV
-            ? error?.message
-            : 'La política de seguridad por diagnóstico (RLS) o la configuración del despliegue impiden la consulta.'}
+        <p className="mt-1 text-sm text-gray-note">
+          {import.meta.env.DEV ? error?.message : 'Revisa la membresía del diagnóstico y la conexión.'}
         </p>
-        <Link className="mt-3 inline-block text-xs font-semibold text-hidria-700 underline" to="/ivoh">
+        <Link className="mt-3 inline-block text-sm font-semibold text-crimson underline" to="/ivoh">
           Volver al listado
         </Link>
       </div>
     );
   }
 
-  const factorMeta = new Map(factors.map((factor) => [factor.factor_code, factor]));
-  const gateText = validated
-    ? 'IVOH validado en R4: gate F6 cumplido (la autoridad final es check_phase_gate/EF-01).'
-    : `Gate F6 bloqueado: se requiere IVOH validado en R4 con los 6 factores de la versión vigente. Fase actual: ${diagnostic.fase_actual}.`;
+  const score = data.score;
+  const radialValues = score?.serie_factores
+    ? FACTOR_CODES.flatMap((factor) => {
+        const value = Number(score.serie_factores?.[factor]);
+        return Number.isFinite(value) ? [{ factor, puntaje: value }] : [];
+      })
+    : [];
 
   return (
-    <div className="mx-auto max-w-6xl" data-testid="ivoh-detail-page">
-      <Link to="/ivoh" className="text-xs font-semibold text-hidria-700 underline">
-        ← Volver al listado
-      </Link>
-      <header className="mt-2 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-widest text-hidria-600">
-            M8 · Motor IVOH
-          </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-hidria-900">
-            {diagnostic.company_name ?? 'Diagnóstico'}
-          </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Folio {diagnostic.folio ?? diagnostic.id.slice(0, 8)} · Fase actual {diagnostic.fase_actual} ·
-            Versión IVOH {data?.versionNumber ?? '—'} · Rol: {role ?? 'sin membresía'}
-          </p>
-          <p className="mt-2 text-xs text-slate-600">
-            {validated ? (
-              <span className="rounded bg-emerald-100 px-2 py-0.5 text-semaforo-ok">
-                Validado en R4 · solo lectura
-              </span>
-            ) : (
-              <span className="rounded bg-surface px-2 py-0.5">
-                {factorsStored}/6 factores guardados · borrador
-              </span>
-            )}
-          </p>
-        </div>
+    <div className="mx-auto max-w-6xl text-ink" data-testid="ivoh-detail-page">
+      <Link to="/ivoh" className="text-sm font-semibold text-crimson underline">← Volver al listado</Link>
+      <header className="mt-3 border-b-2 border-gold pb-3">
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-crimson">M8 · Cuestionario IVOH por áreas</p>
+        <h1 className="mt-1 font-display text-2xl font-bold text-crimson">{diagnostic.company_name ?? 'Diagnóstico'}</h1>
+        <p className="mt-1 text-sm text-gray-note">
+          Folio {diagnostic.folio ?? diagnostic.id.slice(0, 8)} · Fase {diagnostic.fase_actual} · Rol{' '}
+          {diagnostic.diagnosticRole ?? 'sin membresía'}
+        </p>
       </header>
 
-      <section className="mt-4 rounded-lg border border-line bg-panel p-4" aria-labelledby="ivoh-gate-title" data-testid="ivoh-gate">
-        <h2 id="ivoh-gate-title" className="text-sm font-semibold text-hidria-900">
-          Gate F6 · fase 5 → 6
-        </h2>
-        <p className="mt-1 text-xs text-slate-600">{gateText}</p>
-        <p className="mt-1 text-[11px] text-slate-500">
-          IVOH oficial: {formatScore(diagnostic.ivoh_actual)} · La UI no calcula el índice ni el semáforo.
-        </p>
+      <section className="mt-4 grid gap-3 md:grid-cols-3" data-testid="ivoh-gates">
+        <div className={`rounded-md border p-3 ${data.bheReady ? 'border-semaforo-ok/40 bg-emerald-50' : 'border-semaforo-warn/50 bg-amber-50'}`}>
+          <p className="text-xs font-semibold text-black-title">Gate BHE R3</p>
+          <p className="mt-1 text-sm">{data.bheReady ? 'BHE validado en R3.' : 'Falta BHE validado en R3.'}</p>
+        </div>
+        <div className={`rounded-md border p-3 ${data.r4Entries.length > 0 ? 'border-semaforo-ok/40 bg-emerald-50' : 'border-semaforo-warn/50 bg-amber-50'}`}>
+          <p className="text-xs font-semibold text-black-title">Ficha BIT-R4 cerrada</p>
+          <p className="mt-1 text-sm">{data.r4Entries.length > 0 ? `${data.r4Entries.length} ficha(s) disponible(s).` : 'Sin ficha R4 cerrada.'}</p>
+        </div>
+        <div className={`rounded-md border p-3 ${validated ? 'border-semaforo-ok/40 bg-emerald-50' : 'border-gold bg-beige'}`}>
+          <p className="text-xs font-semibold text-black-title">Estado</p>
+          <p className="mt-1 text-sm">{validated ? 'IVOH validado · solo lectura' : 'Captura en borrador'}</p>
+        </div>
       </section>
 
-      {notice && (
-        <p
-          className="mt-4 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-semaforo-ok"
-          role="status"
-          data-testid="ivoh-notice"
-        >
-          {sanitizeText(notice)}
-        </p>
-      )}
+      {notice && <p className="mt-4 rounded-md border border-semaforo-ok/40 bg-emerald-50 p-3 text-sm" role="status" data-testid="ivoh-notice">{sanitizeText(notice)}</p>}
+      {questionError && <p className="mt-3 rounded-md border border-semaforo-crit/40 bg-red-50 p-3 text-sm text-semaforo-crit" role="alert" data-testid="ivoh-error">{sanitizeText(questionError)}</p>}
 
-      <section className="mt-4" aria-labelledby="ivoh-summary-title" data-testid="ivoh-summary">
-        <h2 id="ivoh-summary-title" className="sr-only">
-          Resultado del IVOH
-        </h2>
-        <div className="grid gap-4 lg:grid-cols-[16rem_1fr]">
-          <div className="rounded-lg border border-line bg-panel p-4">
-            <p className="text-xs uppercase tracking-wide text-slate-500">
-              {validated ? 'IVOH oficial' : 'Total de borrador'}
-            </p>
-            <p className="mt-1 text-3xl font-semibold text-hidria-900" data-testid="ivoh-total">
-              {formatScore(total)}
-            </p>
-            <p className="mt-2">
-              <span
-                className={`rounded px-2 py-0.5 text-[11px] font-medium ${
-                  semaforo === 'verde'
-                    ? 'bg-emerald-100 text-semaforo-ok'
-                    : semaforo === 'amarillo'
-                      ? 'bg-amber-100 text-amber-800'
-                      : semaforo === 'rojo'
-                        ? 'bg-red-100 text-semaforo-crit'
-                        : 'bg-slate-100 text-slate-600'
-                }`}
-                data-testid="ivoh-semaforo"
-              >
-                {semaforoLabel ? sanitizeText(semaforoLabel) : 'Pendiente de R4'}
+      <section className="mt-4 rounded-lg border border-line bg-panel p-4" aria-labelledby="ivoh-progress">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="ivoh-progress" className="font-display text-lg font-bold text-black-title">Progreso del cuestionario</h2>
+          <p className="text-sm font-semibold text-crimson" data-testid="ivoh-global-progress">{answeredCount}/44 respuestas</p>
+        </div>
+        <div className="mt-2 h-2 overflow-hidden rounded-full bg-beige" role="progressbar" aria-valuemin={0} aria-valuemax={44} aria-valuenow={answeredCount}>
+          <div className="h-full bg-crimson transition-[width]" style={{ width: `${(answeredCount / 44) * 100}%` }} />
+        </div>
+        <div className="mt-4 grid gap-4 lg:grid-cols-[16rem_1fr]">
+          <div>
+            <p className="text-xs uppercase tracking-wide text-gray-note">IVOH {validated ? 'oficial' : 'estimado al validar R4'}</p>
+            <p className="mt-1 font-display text-4xl font-bold text-crimson" data-testid="ivoh-total">{formatScore(validated ? score?.ivoh : data.detail.ivoh)}</p>
+            <p className="mt-2 text-sm">
+              <span className={`inline-block rounded px-2 py-0.5 font-semibold ${
+                score?.semaforo === 'verde' ? 'bg-emerald-100 text-emerald-900'
+                  : score?.semaforo === 'amarillo' ? 'bg-amber-100 text-amber-900'
+                    : score?.semaforo === 'rojo' ? 'bg-red-100 text-red-900'
+                      : 'bg-beige text-gray-note'
+              }`} data-testid="ivoh-semaforo">
+                {score?.semaforo_label ?? (validated ? 'Sin dato' : 'Pendiente de R4')}
               </span>
             </p>
-            {semaforoDescription && (
-              <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
-                {sanitizeText(semaforoDescription)}
-              </p>
-            )}
-            <p className="mt-2 text-[11px] text-slate-500">
-              {factorsStored}/6 factores {validated ? 'validados' : 'guardados'}
-              {!complete && !validated ? ' · faltan para validar' : ''}
-            </p>
+            <p className="mt-2 text-xs text-gray-note">{validated ? 'Snapshot inmutable del acta R4.' : 'El IVOH definitivo lo calcula el servidor al validar.'}</p>
           </div>
-          <div className="flex flex-col items-center justify-center rounded-lg border border-line bg-panel p-4">
-            {validated && serialEntries.length === 6 ? (
-              <RadialChart
-                values={serialEntries}
-                label={`IVOH ${formatScore(score?.ivoh)} · ${sanitizeText(semaforoLabel ?? '')}`}
-              />
+          <div className="flex items-center justify-center">
+            {validated && radialValues.length === 6 ? (
+              <RadialChart values={radialValues} label={`IVOH ${formatScore(score?.ivoh)}`} />
             ) : (
-              <p className="text-center text-xs text-slate-500" data-testid="ivoh-radial-pending">
-                El radial de 6 ejes se habilita al validar en R4 (el total/semáforo oficial se publica
-                con la validación).
-              </p>
-            )}
-            {validated && score?.por_factor && score.por_factor.length > 0 && (
-              <ul className="mt-3 grid w-full gap-1 text-[11px] text-slate-600 sm:grid-cols-2">
-                {score.por_factor.map((entry) => (
-                  <li key={entry.factor_code}>
-                    {entry.factor_code}: puntaje {entry.puntaje} · peso {weightLabel(entry.peso)} · aporte{' '}
-                    {entry.aportacion}
-                  </li>
-                ))}
-              </ul>
+              <p className="max-w-sm text-center text-sm text-gray-note" data-testid="ivoh-radial-pending">El radial se publica cuando el servidor valida los 6 factores en R4.</p>
             )}
           </div>
         </div>
       </section>
 
-      {canValidate && (
-        <section className="mt-4 rounded-lg border border-line bg-panel p-4" aria-labelledby="ivoh-r4-title" data-testid="ivoh-validate">
-          <h2 id="ivoh-r4-title" className="text-sm font-semibold text-hidria-900">
-            Validar R4 (EF-06)
-          </h2>
-          <p className="mt-1 text-xs text-slate-600">
-            Requiere ficha BIT-R4 cerrada y los 6 factores con justificación/evidencia. El servidor
-            calcula el total y el semáforo; el IVOH queda inmutable.
-          </p>
-          {!complete && (
-            <p className="mt-2 rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900" data-testid="ivoh-incomplete-warning">
-              Faltan factores por guardar ({factorsStored}/6). Completa los 6 antes de validar; EF-06
-              rechazará un IVOH incompleto.
-            </p>
-          )}
-          <div className="mt-3 flex flex-wrap items-end gap-3">
-            <div className="min-w-0">
-              <label htmlFor="ivoh-r4-logbook" className="block text-xs font-medium text-slate-700">
-                Ficha BIT-R4 cerrada (UUID)
-              </label>
-              <input
-                id="ivoh-r4-logbook"
-                value={r4Logbook}
-                onChange={(event) => setR4Logbook(event.target.value)}
-                placeholder="00000000-0000-4000-8000-000000000000"
-                aria-invalid={r4Logbook.trim().length > 0 && !UUID_RE.test(r4Logbook.trim()) ? true : undefined}
-                className={`${inputClass} w-80 max-w-full`}
-                data-testid="ivoh-r4-logbook"
-              />
-              <p className="mt-1 text-[11px] text-slate-500">
-                Debe ser una ficha BIT-R4 cerrada del mismo diagnóstico.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => void submitValidate()}
-              disabled={validateBusy || !UUID_RE.test(r4Logbook.trim())}
-              className="rounded-md bg-hidria-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
-              data-testid="ivoh-validate-submit"
-            >
-              {validateBusy ? 'Validando…' : 'Validar IVOH en R4'}
-            </button>
-          </div>
-          {validateError && (
-            <div className="mt-3" role="alert" data-testid="ivoh-validate-error">
-              <p className="text-sm text-semaforo-crit">{sanitizeText(validateError.message)}</p>
-              {validateError.code && (
-                <p className="mt-1 text-[11px] text-slate-500">Código: {validateError.code}</p>
-              )}
-            </div>
-          )}
-        </section>
-      )}
-
-      <section className="mt-4" aria-labelledby="ivoh-capture-title" data-testid="ivoh-capture">
-        <h2 id="ivoh-capture-title" className="text-sm font-semibold text-hidria-900">
-          Captura de factores
-        </h2>
-        <p className="mt-1 text-xs text-slate-500">
-          {readOnly
-            ? 'IVOH validado en R4 o rol de solo lectura: no se puede editar.'
-            : 'El borrador se autoguarda por factor vía EF-06 cuando puntaje, justificación y ≥1 evidencia están completos. El total/semáforo no se calcula aquí.'}
-        </p>
-        {!versionId && (
-          <p className="mt-2 text-xs text-semaforo-crit" role="alert">
-            El diagnóstico no tiene versión de índice IVOH asignada.
-          </p>
-        )}
-        <div className="mt-3 space-y-4">
-          {factorCodes.map((factor) => {
-            const draft = drafts[factor] ?? emptyDraft();
-            const meta = factorMeta.get(factor);
-            const rubric = rubricForPuntaje(rubrics, factor, draft.puntaje);
-            const factorError = factorErrors[factor];
-            const scoreValue = draft.puntaje;
+      <section className="mt-4 rounded-lg border border-line bg-panel p-4" aria-labelledby="ivoh-factor-tabs">
+        <h2 id="ivoh-factor-tabs" className="font-display text-lg font-bold text-black-title">Factores F1–F6</h2>
+        <div className="mt-2 flex flex-wrap gap-2" role="tablist">
+          {FACTOR_CODES.map((factor) => {
+            const detail = detailByFactor.get(factor);
             return (
-              <fieldset
-                key={factor}
-                className="rounded-lg border border-line bg-panel p-4"
-                data-testid={`ivoh-factor-${factor}`}
-              >
-                <legend className="px-1 text-sm font-semibold text-hidria-900">
-                  {factor} · {meta?.nombre ?? factor}{' '}
-                  <span className="text-xs font-normal text-slate-500">
-                    peso {meta ? weightLabel(meta.peso) : '—'}
-                  </span>
-                </legend>
-                <div className="mt-2 grid gap-3 lg:grid-cols-[10rem_1fr]">
+              <button key={factor} type="button" role="tab" aria-selected={activeFactor === factor} onClick={() => setActiveFactor(factor)}
+                className={`rounded-md border px-3 py-2 text-sm font-semibold ${activeFactor === factor ? 'border-crimson bg-crimson text-white' : 'border-gold bg-beige text-ink'}`}
+                data-testid={`ivoh-tab-${factor}`}>
+                {factor} · {detail?.preguntas_calificadas ?? 0}/{detail?.preguntas_totales ?? 0}
+                {detail?.calificacion !== null && detail?.calificacion !== undefined ? ` · ${formatScore(detail.calificacion)}` : ''}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-gray-note">{activeFactor} · {detailByFactor.get(activeFactor)?.factor_nombre ?? ''} · {factorAnswered}/{factorQuestions.length} preguntas</p>
+          <div className="flex gap-2">
+            <button type="button" className="rounded border border-gold px-3 py-1 text-xs font-semibold text-crimson disabled:opacity-40"
+              disabled={FACTOR_CODES.indexOf(activeFactor) === 0}
+              onClick={() => setActiveFactor(FACTOR_CODES[Math.max(0, FACTOR_CODES.indexOf(activeFactor) - 1)])}>← Factor anterior</button>
+            <button type="button" className="rounded border border-gold px-3 py-1 text-xs font-semibold text-crimson disabled:opacity-40"
+              disabled={FACTOR_CODES.indexOf(activeFactor) === FACTOR_CODES.length - 1}
+              onClick={() => setActiveFactor(FACTOR_CODES[Math.min(FACTOR_CODES.length - 1, FACTOR_CODES.indexOf(activeFactor) + 1)])}>Factor siguiente →</button>
+          </div>
+        </div>
+
+        {!data.bheReady && <p className="mt-3 rounded-md border border-semaforo-warn/50 bg-amber-50 p-3 text-sm" role="status">La captura está bloqueada hasta que exista un BHE validado en R3.</p>}
+
+        <div className="mt-3 space-y-4">
+          {factorQuestions.map((question) => {
+            const draft = drafts[question.id] ?? { score: '', evidence: '' };
+            const saved = savedByQuestion.get(question.id);
+            const disabled = readOnly || !captureAllowed || busyQuestion === question.id;
+            return (
+              <article key={question.id} className="rounded-lg border border-line bg-panel p-4" data-testid={`ivoh-question-${question.code}`}>
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <h3 className="max-w-3xl font-display text-sm font-semibold text-black-title">{question.code} · {sanitizeText(question.texto, 1000)}</h3>
+                  <span className="rounded bg-beige px-2 py-0.5 text-xs font-medium text-gray-note">{saved ? `Guardada ${formatScore(saved.score)}` : 'Sin captura'}</span>
+                </div>
+                <RubricAccordion question={question} />
+                <div className="mt-3 grid gap-3 md:grid-cols-[10rem_1fr]">
                   <div>
-                    <label htmlFor={`ivoh-puntaje-${factor}`} className="block text-xs font-medium text-slate-700">
-                      Puntaje (0–10, paso 0.5)
-                    </label>
-                    <select
-                      id={`ivoh-puntaje-${factor}`}
-                      value={scoreValue}
-                      disabled={readOnly}
-                      onChange={(event) => {
-                        const next = { ...draft, puntaje: event.target.value };
-                        updateDraft(factor, next);
-                        if (!readOnly) void persistFactor(factor, next);
-                      }}
-                      className={`${inputClass} mt-1`}
-                      data-testid={`ivoh-puntaje-${factor}`}
-                    >
+                    <label htmlFor={`score-${question.id}`} className="block text-xs font-semibold text-black-title">Puntaje (0–10)</label>
+                    <select id={`score-${question.id}`} value={draft.score} disabled={disabled}
+                      onChange={(event) => setDraft(question.id, { ...draft, score: event.target.value })}
+                      className={`${inputClass} mt-1`} data-testid={`ivoh-score-${question.code}`}>
                       <option value="">Selecciona…</option>
                       {Array.from({ length: 21 }, (_, index) => (index * 0.5).toFixed(1)).map((value) => (
-                        <option key={value} value={value}>
-                          {value}
-                        </option>
+                        <option key={value} value={value}>{value} · {scoreRangeLabel(value)}</option>
                       ))}
                     </select>
-                    {scoreValue !== '' && !validScore(scoreValue) && (
-                      <p className="mt-1 text-[11px] text-semaforo-crit">Puntaje inválido.</p>
-                    )}
-                    {rubric && (
-                      <p className="mt-2 rounded bg-surface p-2 text-[11px] text-slate-600" data-testid={`ivoh-rubric-${factor}`}>
-                        <strong>{sanitizeText(rubric.etiqueta)}</strong>: {sanitizeText(rubric.descripcion)}
-                      </p>
-                    )}
                   </div>
-                  <div className="space-y-3">
-                    <div>
-                      <label htmlFor={`ivoh-just-${factor}`} className="block text-xs font-medium text-slate-700">
-                        Justificación
-                      </label>
-                      <textarea
-                        id={`ivoh-just-${factor}`}
-                        rows={2}
-                        value={draft.justificacion}
-                        disabled={readOnly}
-                        onChange={(event) => updateDraft(factor, { ...draft, justificacion: event.target.value })}
-                        onBlur={() => void persistFactor(factor, draft)}
-                        className={`${inputClass} mt-1`}
-                        data-testid={`ivoh-just-${factor}`}
-                      />
-                    </div>
-                    <div>
-                      <p className="text-xs font-medium text-slate-700">Evidencia (≥1)</p>
-                      <ul className="mt-1 space-y-2">
-                        {draft.evidencia.map((evidence, index) => (
-                          <li key={index} className="grid gap-2 sm:grid-cols-[9rem_1fr_1fr_auto]">
-                            <select
-                              aria-label={`${factor} tipo de evidencia ${index + 1}`}
-                              value={evidence.tipo}
-                              disabled={readOnly}
-                              onChange={(event) => {
-                                const nextEvidence = [...draft.evidencia];
-                                nextEvidence[index] = {
-                                  ...evidence,
-                                  tipo: event.target.value as IvohEvidence['tipo'],
-                                };
-                                updateAndMaybeSave(factor, { ...draft, evidencia: nextEvidence });
-                              }}
-                              className={inputClass}
-                            >
-                              {EVIDENCE_TYPES.map((type) => (
-                                <option key={type} value={type}>
-                                  {EVIDENCE_TYPE_LABEL[type]}
-                                </option>
-                              ))}
-                            </select>
-                            <input
-                              aria-label={`${factor} referencia de evidencia ${index + 1}`}
-                              value={evidence.ref}
-                              disabled={readOnly}
-                              placeholder="UUID/folio/referencia"
-                              onChange={(event) => {
-                                const nextEvidence = [...draft.evidencia];
-                                nextEvidence[index] = { ...evidence, ref: event.target.value };
-                                updateDraft(factor, { ...draft, evidencia: nextEvidence });
-                              }}
-                              onBlur={() => void persistFactor(factor, drafts[factor] ?? draft)}
-                              className={inputClass}
-                              data-testid={`ivoh-evidence-ref-${factor}-${index}`}
-                            />
-                            <input
-                              aria-label={`${factor} descripción de evidencia ${index + 1}`}
-                              value={evidence.descripcion ?? ''}
-                              disabled={readOnly}
-                              placeholder="Descripción (opcional)"
-                              onChange={(event) => {
-                                const nextEvidence = [...draft.evidencia];
-                                nextEvidence[index] = { ...evidence, descripcion: event.target.value };
-                                updateDraft(factor, { ...draft, evidencia: nextEvidence });
-                              }}
-                              className={inputClass}
-                            />
-                            <button
-                              type="button"
-                              disabled={readOnly}
-                              onClick={() => {
-                                const nextEvidence = draft.evidencia.filter((_, position) => position !== index);
-                                updateAndMaybeSave(factor, { ...draft, evidencia: nextEvidence });
-                              }}
-                              className="rounded border border-line px-2 text-xs text-slate-600 disabled:opacity-50"
-                              aria-label={`Eliminar evidencia ${index + 1} de ${factor}`}
-                            >
-                              Quitar
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                      <button
-                        type="button"
-                        disabled={readOnly}
-                        onClick={() => {
-                          const nextEvidence = [
-                            ...draft.evidencia,
-                            { tipo: 'documento' as const, ref: '' },
-                          ];
-                          updateDraft(factor, { ...draft, evidencia: nextEvidence });
-                        }}
-                        className="mt-2 rounded border border-line px-2 py-1 text-xs font-medium text-slate-700 disabled:opacity-50"
-                        data-testid={`ivoh-evidence-add-${factor}`}
-                      >
-                        Agregar evidencia
-                      </button>
-                    </div>
+                  <div>
+                    <label htmlFor={`evidence-${question.id}`} className="block text-xs font-semibold text-black-title">Evidencia / referencia (obligatoria)</label>
+                    <textarea id={`evidence-${question.id}`} rows={3} maxLength={2000} value={draft.evidence} disabled={disabled}
+                      onChange={(event) => setDraft(question.id, { ...draft, evidence: event.target.value })}
+                      placeholder="Documento, medición u observación que permite localizar la evidencia."
+                      className={`${inputClass} mt-1`} data-testid={`ivoh-evidence-${question.code}`} />
+                    <p className="mt-1 text-[11px] text-gray-note">{draft.evidence.length}/2000 · No captures datos personales; sólo la referencia verificable.</p>
                   </div>
                 </div>
-                <div className="mt-3 flex flex-wrap items-center gap-3">
-                  <button
-                    type="button"
-                    disabled={readOnly || savingFactor === factor}
-                    onClick={() => void persistFactor(factor, draft)}
-                    className="rounded-md border border-line px-3 py-1.5 text-xs font-semibold text-slate-700 disabled:opacity-50"
-                    data-testid={`ivoh-save-${factor}`}
-                  >
-                    {savingFactor === factor ? 'Guardando…' : 'Guardar factor'}
-                  </button>
-                  <span aria-live="polite" className="text-xs text-slate-500" data-testid={`ivoh-status-${factor}`}>
-                    {savingFactor === factor
-                      ? 'Guardando…'
-                      : savedFactor === factor
-                        ? 'Guardado'
-                        : evaluations.length > 0
-                          ? 'Borrador'
-                          : ''}
-                  </span>
-                  {factorError && (
-                    <span role="alert" className="text-xs text-semaforo-crit" data-testid={`ivoh-error-${factor}`}>
-                      {factorError ? sanitizeText(factorError) : ''}
-                    </span>
-                  )}
-                </div>
-                {draft.evidencia.length > 0 && (
-                  <p className="mt-2 text-[11px] text-slate-500">
-                    Evidencias: {draft.evidencia.map(evidenceLabel).join(' · ')}
-                  </p>
+                {!readOnly && (
+                  <div className="mt-3 flex flex-wrap items-center gap-3">
+                    <button type="button" onClick={() => void persistAnswer(question)} disabled={disabled || !answerComplete(draft)}
+                      className="rounded-md bg-crimson px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" data-testid={`ivoh-save-${question.code}`}>
+                      {busyQuestion === question.id ? 'Guardando…' : 'Guardar puntaje y evidencia'}
+                    </button>
+                    {!answerComplete(draft) && <span className="text-xs text-gray-note">Puntaje y evidencia se guardan juntos.</span>}
+                  </div>
                 )}
-              </fieldset>
+                {readOnly && saved && <p className="mt-2 rounded bg-beige p-2 text-xs text-ink" data-testid={`ivoh-readonly-${question.code}`}>Evidencia registrada: {sanitizeText(saved.evidence, 2000)}</p>}
+              </article>
             );
           })}
         </div>
       </section>
 
-      {evaluations.length > 0 && (
-        <section className="mt-4 rounded-lg border border-line bg-panel p-4" aria-labelledby="ivoh-rubric-title">
-          <h2 id="ivoh-rubric-title" className="text-sm font-semibold text-hidria-900">
-            Rúbricas por factor
-          </h2>
-          <div className="mt-2 grid gap-2 text-[11px] text-slate-600 sm:grid-cols-2">
-            {factors.map((factor) => {
-              const factorRubrics = rubrics.filter((rubric) => rubric.factor_code === factor.factor_code);
-              return (
-                <div key={factor.factor_code}>
-                  <p className="font-medium text-slate-700">{factor.factor_code} · {factor.nombre}</p>
-                  <ul className="mt-1 list-inside list-disc">
-                    {factorRubrics.map((rubric) => (
-                      <li key={rubric.nivel_min}>
-                        {rubric.nivel_min}–{rubric.nivel_max}: {sanitizeText(rubric.etiqueta)}
-                      </li>
-                    ))}
-                  </ul>
+      <section className="mt-4 rounded-lg border border-line bg-panel p-4" aria-labelledby="ivoh-checklist">
+        <h2 id="ivoh-checklist" className="font-display text-lg font-bold text-black-title">Checklist de coherencia R4 ({checkedCount}/5)</h2>
+        <p className="mt-1 text-sm text-gray-note">Verificaciones de la Tabla 12 que no son automatizables. Cada marca registra usuario y timestamp.</p>
+        <ul className="mt-3 space-y-2">
+          {IVOH_CHECK_CODES.map((code) => {
+            const check = data.checks.find((row) => row.check_code === code);
+            return (
+              <li key={code} className="flex flex-wrap items-center justify-between gap-2 rounded border border-gold/60 bg-beige/50 p-3">
+                <div>
+                  <p className="text-sm font-semibold text-black-title">{IVOH_CHECK_LABELS[code]}</p>
+                  <p className="text-xs text-gray-note">{check ? `Registrada por ${check.checked_by.slice(0, 8)}… · ${new Date(check.checked_at).toLocaleString('es-MX')}` : 'Pendiente'}</p>
                 </div>
-              );
-            })}
+                <button type="button" disabled={readOnly || Boolean(check) || busyCheck === code} onClick={() => void toggleCheck(code)}
+                  className="rounded border border-crimson px-3 py-1.5 text-xs font-semibold text-crimson disabled:opacity-50" data-testid={`ivoh-check-${code}`}>
+                  {check ? 'Verificada' : busyCheck === code ? 'Registrando…' : 'Marcar verificación'}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      {!validated && (
+        <section className="mt-4 rounded-lg border border-line bg-panel p-4" aria-labelledby="ivoh-validate">
+          <h2 id="ivoh-validate" className="font-display text-lg font-bold text-black-title">Validar IVOH en R4</h2>
+          <p className="mt-1 text-sm text-gray-note">Requiere 44/44 respuestas con evidencia, las 5 verificaciones y una ficha BIT-R4 cerrada. El servidor calcula el IVOH y bloquea la edición.</p>
+          <div className="mt-3 flex flex-wrap items-end gap-3">
+            <div className="min-w-0">
+              <label htmlFor="ivoh-ficha" className="block text-xs font-semibold text-black-title">Ficha BIT-R4 cerrada</label>
+              {data.r4Entries.length > 0 ? (
+                <select id="ivoh-ficha" value={fichaId} onChange={(event) => setFichaId(event.target.value)}
+                  className={`${inputClass} mt-1 w-80 max-w-full`} data-testid="ivoh-ficha">
+                  <option value="">Selecciona una ficha…</option>
+                  {data.r4Entries.map((entry) => <option key={entry.id} value={entry.id}>{entry.folio ?? entry.id.slice(0, 8)} · {entry.fecha ?? 'sin fecha'}</option>)}
+                </select>
+              ) : <p className="mt-1 text-sm text-amber-800">No hay ficha R4 cerrada; ciérrala en M10 antes de validar.</p>}
+            </div>
+            <button type="button" onClick={() => void submitValidate()} disabled={!canValidate || validateBusy}
+              className="rounded-md bg-crimson px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" data-testid="ivoh-validate-submit">
+              {validateBusy ? 'Validando…' : 'Validar IVOH'}
+            </button>
           </div>
+          <p className="mt-2 text-xs text-gray-note" data-testid="ivoh-validate-requirements">{answeredCount}/44 respuestas · {checkedCount}/5 verificaciones · {fichaId ? 'ficha seleccionada' : 'ficha pendiente'}</p>
+          {validateError && <p className="mt-2 text-sm text-semaforo-crit" role="alert" data-testid="ivoh-validate-error">{sanitizeText(validateError.message)}</p>}
+        </section>
+      )}
+
+      {validated && score && (
+        <section className="mt-4 rounded-lg border border-semaforo-ok/40 bg-emerald-50 p-4" data-testid="ivoh-post-r4">
+          <h2 className="font-display text-lg font-bold text-black-title">Acta R4 inmutable</h2>
+          <p className="mt-1 text-sm">IVOH {formatScore(score.ivoh)} · {score.semaforo_label} · {answeredCount}/44 respuestas con evidencia.</p>
+          <p className="mt-1 text-xs text-gray-note">La edición está bloqueada; la trazabilidad pregunta → rúbrica → evidencia permanece visible.</p>
         </section>
       )}
     </div>

@@ -136,6 +136,7 @@ export function draftFromEvaluation(evaluation: IvohEvaluation | undefined): Fac
 
 /** Puntaje 0–10 en pasos de 0.5. */
 export function validScore(value: string): boolean {
+  if (value.trim().length === 0) return false;
   const numeric = Number(value);
   if (!Number.isFinite(numeric) || numeric < 0 || numeric > 10) return false;
   return Math.abs(numeric * 2 - Math.round(numeric * 2)) < 1e-9;
@@ -211,3 +212,127 @@ export function porFactorMap(porFactor: IvohPorFactor[] | null | undefined): Map
 }
 
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+
+/* ------------------------------------------------------------------------- */
+/* U3 — cuestionario IVOH por áreas                                          */
+/* ------------------------------------------------------------------------- */
+
+export type IvohCheckCode =
+  | 'coherencia_puntaje_rubrica'
+  | 'contradicciones_entre_preguntas'
+  | 'coincidencia_traslado'
+  | 'consistencia_ivoh_perfil'
+  | 'datos_generales';
+
+export const IVOH_CHECK_LABELS: Record<IvohCheckCode, string> = {
+  coherencia_puntaje_rubrica: 'Coherencia puntaje–rúbrica',
+  contradicciones_entre_preguntas: 'Sin contradicciones entre preguntas',
+  coincidencia_traslado: 'Coincidencia del traslado al IVOH',
+  consistencia_ivoh_perfil: 'Consistencia IVOH–perfil',
+  datos_generales: 'Datos generales completos',
+};
+
+export const IVOH_CHECK_CODES: IvohCheckCode[] = [
+  'coherencia_puntaje_rubrica',
+  'contradicciones_entre_preguntas',
+  'coincidencia_traslado',
+  'consistencia_ivoh_perfil',
+  'datos_generales',
+];
+
+export interface IvohQuestion {
+  id: string;
+  code: string;
+  factor: FactorCode;
+  orden: number;
+  texto: string;
+  rubrica_02: string;
+  rubrica_35: string;
+  rubrica_68: string;
+  rubrica_910: string;
+  version: string;
+  activo: boolean;
+}
+
+export interface IvohAnswerRow {
+  diagnostic_id: string;
+  question_id: string;
+  score: string | number;
+  evidence: string;
+}
+
+export interface IvohR4Check {
+  diagnostic_id: string;
+  check_code: IvohCheckCode;
+  checked_by: string;
+  checked_at: string;
+  note: string | null;
+}
+
+export interface IvohAreaFactor {
+  factor_code: FactorCode;
+  nombre: string;
+  peso: string | number;
+  preguntas_esperadas: number;
+}
+
+export interface IvohFactorDetail {
+  factor_code: FactorCode;
+  factor_nombre: string;
+  peso: string | number;
+  preguntas_totales: number;
+  preguntas_calificadas: number;
+  puntos_obtenidos: string | number;
+  puntos_maximos: string | number;
+  calificacion: string | number | null;
+  completo: boolean;
+}
+
+export interface IvohFactorDetailResponse {
+  diagnostic_id: string;
+  factores: IvohFactorDetail[];
+  ivoh: string | number | null;
+  respondidas: number;
+  total: number;
+}
+
+export interface IvohR4Entry {
+  id: string;
+  folio: string | null;
+  clave: string;
+  estado: string;
+  fecha: string | null;
+}
+
+export interface IvohAnswerDraft {
+  score: string;
+  evidence: string;
+}
+
+export function scoreRangeLabel(score: string): string {
+  const numeric = Number(score);
+  if (!Number.isFinite(numeric)) return 'Sin dato';
+  if (numeric <= 2) return '0–2 · Incipiente';
+  if (numeric <= 5) return '3–5 · Básico';
+  if (numeric <= 8) return '6–8 · Consolidado';
+  return '9–10 · Referente';
+}
+
+export function answerComplete(draft: IvohAnswerDraft | undefined): boolean {
+  if (!draft) return false;
+  return validScore(draft.score) && draft.evidence.trim().length > 0;
+}
+
+
+export function checksComplete(checks: Array<{ check_code: string }>): boolean {
+  return IVOH_CHECK_CODES.every((code) => checks.some((check) => check.check_code === code));
+}
+
+export function canEditAnswers(
+  role: IvohDiagnostic['diagnosticRole'],
+  validated: boolean,
+  bheReady: boolean,
+): boolean {
+  return !validated && bheReady && (role === 'coordinador' || role === 'equipo');
+}
