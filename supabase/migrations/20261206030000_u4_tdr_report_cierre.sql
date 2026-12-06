@@ -8,7 +8,7 @@ alter table public.action_plan_items
   add column if not exists prioridad text check (prioridad in ('alta','media','baja')),
   add column if not exists indicador text,
   add column if not exists meta text,
-  add column if not exists responsable_rol text;
+  add column if not exists responsable_rol text check (responsable_rol is null or char_length(responsable_rol) <= 80);
 
 update public.action_plan_items set prioridad = coalesce(prioridad, 'media')
   where prioridad is null;
@@ -155,6 +155,19 @@ create trigger report_acceptance_audit
   after insert or update on public.report_acceptance_checks
   for each row execute function public.trg_audit_report_acceptance();
 revoke all on function public.trg_audit_report_acceptance() from public, anon, authenticated;
+
+-- El label de la marca se toma del catálogo, no del cliente.
+create or replace function public.trg_report_acceptance_label()
+returns trigger language plpgsql security definer set search_path=public,pg_temp as $$
+begin
+  select label into new.label from public.report_acceptance_items where check_code = new.check_code;
+  return new;
+end; $$;
+drop trigger if exists report_acceptance_label on public.report_acceptance_checks;
+create trigger report_acceptance_label
+  before insert or update on public.report_acceptance_checks
+  for each row execute function public.trg_report_acceptance_label();
+revoke all on function public.trg_report_acceptance_label() from public, anon, authenticated;
 
 -- 4. Fuentes oficiales TdR §5.8 (catálogo de sólo lectura para equipo).
 create table if not exists public.reference_sources (
