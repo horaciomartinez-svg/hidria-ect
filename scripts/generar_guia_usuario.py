@@ -87,7 +87,7 @@ def h1(doc, text: str, kicker: str | None = None):
         p.paragraph_format.space_after = Pt(0)
     p = doc.add_heading(level=1)
     r = p.add_run(text)
-    r.font.size = Pt(18)
+    r.font.size = Pt(14)
     r.font.bold = True
     r.font.color.rgb = WINE
     p.paragraph_format.space_after = Pt(4)
@@ -174,6 +174,13 @@ def image(doc, name: str, width_inches: float = 6.7):
         shape = p.add_run().add_picture(str(path), width=Inches(5.8 if parts else width_inches))
         shape._inline.docPr.set("descr", f"{stem} parte {index + 1}")
         p.paragraph_format.space_after = Pt(1)
+        if len(paths) > 1 and index < len(paths) - 1:
+            cont = doc.add_paragraph()
+            cont.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            cr = cont.add_run("Continuación de la vista anterior")
+            cr.italic = True
+            cr.font.size = Pt(11)
+            cr.font.color.rgb = RGBColor(0x59, 0x59, 0x59)
 
 
 def add_page_number(paragraph):
@@ -219,6 +226,11 @@ for style_name, size, color in (("Heading 1", 14, WINE), ("Heading 2", 12, TEAL)
     st.font.size = Pt(size)
     st.font.color.rgb = color
     st.paragraph_format.keep_with_next = True
+try:
+    styles["Hyperlink"].font.color.rgb = RGBColor(0x33, 0x33, 0x33)
+    styles["Hyperlink"].font.underline = False
+except Exception:
+    pass
 for name, size in (("TOC 1", 12), ("TOC 2", 11)):
     try:
         styles[name].font.color.rgb = RGBColor(0x33, 0x33, 0x33)
@@ -291,7 +303,8 @@ _border(footer, "top")
 logo = ROOT / "docs" / "guia_usuario" / "assets" / "logo_institucional.png"
 p = doc.add_paragraph()
 p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-p.add_run().add_picture(str(logo), width=Inches(6.25))
+logo_shape = p.add_run().add_picture(str(logo), width=Inches(6.25))
+logo_shape._inline.docPr.set("descr", "Logotipo institucional del Gobierno del Estado de Tamaulipas y de la Secretaría de Recursos Hidráulicos para el Desarrollo Social")
 p.paragraph_format.space_after = Pt(24)
 
 p = doc.add_paragraph()
@@ -309,7 +322,7 @@ r = p.add_run("Metodología de Diagnóstico para la Optimización Hídrica Indus
 r.font.name = "Montserrat"
 r.font.size = Pt(11)
 r.bold = True
-r.font.color.rgb = GOLD
+r.font.color.rgb = RGBColor(0x8A, 0x5A, 0x2B)
 p.paragraph_format.space_after = Pt(10)
 
 p = doc.add_paragraph()
@@ -374,7 +387,7 @@ doc.add_page_break()
 
 # FLUJO / CRONOGRAMA OFICIAL MD-OHI (Manual §7 y Taller, 6 semanas)
 h1(doc, "El recorrido en seis semanas", "Cronograma MD-OHI")
-body(doc, " El diagnóstico se ejecuta en un máximo de seis semanas naturales, con tres visitas de campo (semanas 2, 3 y 5) y cinco reuniones con la empresa (R1, R2, R3, R4 y R5). Cada semana cierra con un entregable verificable que se integra al expediente.", "Ruta crítica:")
+body(doc, " El diagnóstico se ejecuta en un máximo de seis semanas naturales, con tres visitas de campo (semanas 2, 3 y 5) y cinco reuniones con la empresa (R1, R2, R3, R4 y R5). Cada semana cierra con un entregable verificable que se integra al expediente. Fuente: Manual MD-OHI §7 y Taller de la Metodología; este cronograma prevalece sobre resúmenes previos.", "Ruta crítica:")
 flow = [
     ("Semana 1", "Arranque y documentación: R1 (máx. 2 h), entrega de los 5 documentos básicos, envío del CAT y acuerdo de calendario.", "M1, M2, M3, M4", "Expediente validado y minuta R1."),
     ("Semana 2", "Análisis documental y Campo I: gabinete, visita V1 (1 jornada), verificación del inventario, R2.", "M2, M3, M4, M5, M10", "Registro de visita V1 y cuestionario."),
@@ -649,13 +662,11 @@ bullets(doc, [
     "Usa el desglose por municipio/corredor y sector para el análisis territorial.",
     "Exporta CSV o JSON solo para uso institucional autorizado.",
 ])
-image(doc, "guia-15-indicadores.png", 6.7)
 caption(doc, "M13: tarjetas CAP-01…04 y desglose por corredor/sector con k-anonimato (k ≥ 3).")
 box(doc, "Privacidad", "El tablero no expone razón social, RFC, IDs de empresa, coordenadas ni valores crudos por planta. Los roles autorizados son coordinación SRHDS, administración institucional y observador (el catálogo reconoce el perfil directivo cuando esté asignado). Nunca intentes reidentificar una planta a partir de un grupo pequeño.", "F5EFEA", TEAL)
 
 
 
-doc.add_page_break()
 
 # Anexo
 h1(doc, "Solución rápida de bloqueos", "Anexo")
