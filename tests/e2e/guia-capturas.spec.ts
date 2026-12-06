@@ -161,7 +161,9 @@ test.describe('Guía del Usuario — capturas sintéticas', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/login');
     await page.waitForTimeout(1200);
-    await page.screenshot({ path: `${OUT}/00-login.png`, fullPage: false });
+    await page.evaluate(() => { document.documentElement.style.zoom = '1.5'; });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `${OUT}/zoom-00-login.png`, fullPage: false });
   });
 
   for (const shot of SHOTS) {
@@ -174,7 +176,9 @@ test.describe('Guía del Usuario — capturas sintéticas', () => {
       );
       await page.goto(shot.path);
       await page.waitForTimeout(1400);
-      await page.screenshot({ path: `${OUT}/${shot.file}`, fullPage: false });
+      await page.evaluate(() => { document.documentElement.style.zoom = '1.5'; });
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: `${OUT}/zoom-${shot.file}`, fullPage: false });
     });
   }
 });
