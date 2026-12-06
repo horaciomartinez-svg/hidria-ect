@@ -32,6 +32,7 @@ import { DiagnosticosListPage } from './routes/diagnosticos/DiagnosticosListPage
 import { DiagnosticoDetailPage } from './routes/diagnosticos/DiagnosticoDetailPage';
 import { PlanListPage } from './routes/plan/PlanListPage';
 import { PlanDetailPage } from './routes/plan/PlanDetailPage';
+import { IndicadoresPage } from './routes/indicadores/IndicadoresPage';
 import { VerifyBadgePage } from './routes/aula/VerifyBadgePage';
 import { AboutPage, NotFoundPage, PrivacyPage, RouteErrorPage } from './routes/StatePages';
 
@@ -125,6 +126,10 @@ export const router = createBrowserRouter([
       // M9 — Plan de Acción Gantt (F2-05).
       { path: 'plan', element: <PlanListPage /> },
       { path: 'plan/:diagnosticId', element: <PlanDetailPage /> },
+      // M13 — tablero agregado anonimizado (F3-03).
+      { path: 'informes', element: <IndicadoresPage /> },
+      { path: 'indicadores', element: <IndicadoresPage /> },
+      { path: 'tablero-estatal', element: <IndicadoresPage /> },
       // M3 — checklist documental (F1-06a); `/documentos` queda como alias del path anterior.
       { path: 'checklist', element: <ChecklistPage /> },
       { path: 'documentos', element: <Navigate to="/checklist" replace /> },

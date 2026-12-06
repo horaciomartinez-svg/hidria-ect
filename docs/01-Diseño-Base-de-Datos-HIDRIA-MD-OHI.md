@@ -375,3 +375,7 @@ Hijas 1:1 o 1:N: `logbook_participants` (nombre, cargo, institución, contacto, 
 5. **Inmutabilidad**: `logbook_entries` cerradas rechazan UPDATE (salvo vía `logbook_change_log` que crea nueva versión); `ivoh_index_versions` vigentes rechazan UPDATE.
 6. **Auditoría encadenada**: hash en `audit_log` por trigger, append-only.
 7. **Actualización de `updated_at`** en todas las tablas.
+
+## 4.10 Tablero agregado M13 (F3-03)
+
+`v_m13_cap_indicators` (`security_invoker`) agrupa diagnósticos por municipio y sector con `k >= 3` y solo métricas agregadas. `fn_m13_dashboard(p_min_k)` (`SECURITY DEFINER`) valida rol institucional (`coordinador_srhds`, `admin_institucional`, `observador_directivo`) y devuelve CAP-01…04 **sin** `organization_id`, razón social, RFC ni coordenadas. El k-anonimato suprime grupos pequeños y CAP-02/CAP-03 devuelven `suprimido=true` cuando el total no alcanza k.

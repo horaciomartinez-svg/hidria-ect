@@ -272,6 +272,18 @@ Vista `v_action_plan_gantt` (`security_invoker`) + `fn_avance_plan(diagnostic_id
 | Idempotencia | `EF-07.emit-report`; si ya `reportado`, no regenera PDF/R2: devuelve documento/folio y URL fresca (replay); GET solo re-prefirma si documento es del mismo diagnóstico/tenant/`registered` y r2_key con prefijo |
 | RPC | `fn_emit_report(p_user_id,p_diagnostic_id,p_document_id,p_r2_key,p_sha256,p_size_bytes,p_folio default null,p_idempotency_key,p_request_hash)` `SECURITY DEFINER`, `service_role`-only, `search_path=public,pg_temp`; `p_folio` es derivado/ignorado; replay devuelve matriz completa; 42501 UPDATE directo |
 
+## M13 — Tablero agregado anonimizado (CAP-01…04)
+
+`POST /rest/v1/rpc/fn_m13_dashboard { p_min_k: 3 }` · vista `v_m13_cap_indicators`
+
+| Campo | Valor |
+|---|---|
+| Propósito | Indicadores institucionales agregados: CAP-01 cobertura por municipio/sector, CAP-02 impacto hídrico/reúso/IVOH, CAP-03 conformidad NOM/alternativas R4, CAP-04 Aula/OB3/NOM-151/auditoría. |
+| Privacidad | **Solo agregados**; nunca `organization_id`, razón social, RFC, coordenadas ni valores crudos por planta. `k ≥ 3` (p_min_k mínimo 3): grupos pequeños se suprimen (`suprimido`/sin fila). |
+| Autorización | `fn_m13_dashboard` `SECURITY DEFINER` con validación de `global_role ∈ {coordinador_srhds, admin_institucional, observador_directivo}`; cualquier otro rol recibe `FORBIDDEN_ROLE`. `v_m13_cap_indicators` es `security_invoker` (RLS). |
+| Respuesta | `{ ok, k, generado_en, diagnosticos_totales, diagnosticos_reportados, cap01:[{municipio,sector,diagnosticos,reportados,dias_cierre_prom,ivoh_prom,brecha_prom}], cap02, cap03, cap04 }`; sin identificadores individuales. |
+| UI | `/informes` (alias `/indicadores`, `/tablero-estatal`): tarjetas CAP-01…04, tabla por corredor/sector, export CSV/JSON sanitizado (anti-fórmula), offline deshabilita export. |
+
 ## EF-08 — Subida de documentos a R2 (URL prefirmada + registro)
 
 `POST /functions/v1/documents/presign` — `POST /functions/v1/documents/register` — `POST /functions/v1/documents/download`

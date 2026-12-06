@@ -345,7 +345,7 @@ Reglas de datos: nada de datos reales del Programa en `local`/`staging`; en `pil
 
 | Suite | Evidencia |
 |---|---|
-| pgTAP | 30 archivos `010`–`260`, **900** aserciones (pgTAP en CI 7/7) |
+| pgTAP | 31 archivos `010`–`270`, **914** aserciones (pgTAP en CI 7/7) |
 | Deno (`_shared` + EFs) | **285** tests |
 | Vitest UI | **9** tests (`npm run test:unit`) |
 | Playwright E2E | **117 passed + 6 skipped** |
@@ -437,3 +437,15 @@ Los límites son de referencia MVP (`normative_limits.fuente`); validarlos contr
 | NOM-06 | Documento ya sellado | POST | 409 `CONFLICT_STATE` |
 | NOM-07 | UI offline | Solicitar constancia | Botón deshabilitado; sin cola offline |
 | NOM-08 | UI flag off / on | Ver M9 | Estado preventivo / folio y hash de constancia |
+
+## 18. F3-03 — M13 tablero agregado y CAP-01…04
+
+| ID | Pre | Pasos | Esperado |
+|---|---|---|---|
+| M13-01 | Rol empresa | RPC `fn_m13_dashboard` | `FORBIDDEN_ROLE` |
+| M13-02 | 3+ diagnósticos por municipio/sector | RPC k=3 | Grupo agregado; sin razón social/RFC/IDs |
+| M13-03 | Grupo de 2 diagnósticos | RPC k=3 | Suprimido (no aparece) |
+| M13-04 | Lab NOM 1/2 | RPC | Tasa de conformidad 50 % |
+| M13-05 | UI `/informes` | Ver CAP-01…04 | Tarjetas, tabla y datos |
+| M13-06 | Export CSV/JSON | Descargar | Sin fórmulas/PII |
+| M13-07 | Offline | Abrir/exportar | Aviso y export deshabilitado |
