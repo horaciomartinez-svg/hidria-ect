@@ -376,7 +376,7 @@ equivalente sobre la capa BD, no ejecución de los casos `docs/05` ni de las sui
 
 | Suite | Resultado | Evidencia |
 |---|---|---|
-| pgTAP | **30 archivos `010`–`260`, 900 aserciones**; CI 7/7 | CI runs F1-16/F1-17; `supabase/tests/` |
+| pgTAP | **31 archivos `010`–`270`, 909 aserciones**; CI 7/7 | CI runs F1-16/F1-17; `supabase/tests/` |
 | Deno | **285 tests** (`_shared` + EFs) | CI job Edge Functions |
 | Vitest UI | **9 tests** | `app` `test:unit`; PR #102 QA |
 | Playwright E2E | **117 passed + 6 skipped** | CI job E2E Playwright |
@@ -499,3 +499,12 @@ Los límites sembrados son referencia MVP (`normative_limits.fuente`); validar c
 | NOM-02/NOM-03 | Deno + pgTAP `260` | SHA-256, constancia R2, signatures/folio/audit |
 | NOM-04/NOM-06 | Deno + pgTAP | rol 403, segunda constancia 409 |
 | NOM-07/NOM-08 | E2E `reporte` | offline deshabilitado; estado off/on y folio |
+
+## Actualización F3-03 — M13 (2026-12-05)
+
+| Caso | Cobertura | Evidencia |
+|---|---|---|
+| M13-01/M13-03 | pgTAP `270` | rol, k-anonimato, supresión |
+| M13-02/M13-04 | pgTAP `270` | agregados y conformidad NOM sin PII |
+| M13-05/M13-06 | E2E `indicadores` + Vitest | KPI, tabla, CSV sanitizado |
+| M13-07 | E2E `indicadores` | offline sin export |
