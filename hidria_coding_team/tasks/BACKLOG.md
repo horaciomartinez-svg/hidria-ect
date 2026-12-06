@@ -70,7 +70,7 @@
 |---|---|---|---|
 | F3-01 | EF-07 completo (matriz 10/10, M9 avanzado) | dev-edge-functions + dev-frontend-pwa | F3 | **hecha** (`8eaf932`, BD=54) |
 | F3-02 | EF-13 — firma NOM-151 tras flag `NOM151_ENABLED` | dev-edge-functions + devops | F3 | **hecha** (`9c900da`, BD=55) |
-| F3-03 | M13 — tableros agregados (datos anonimizados) + CAP-01…04 | equipo | F3 | **hecha** (`F3-03`, BD=56) |
+| F3-03 | M13 — tableros agregados (datos anonimizados) + CAP-01…04 | equipo | F3 | **hecha** (`9c77c0c`, BD=56) |
 
 ## Convención de estados y evidencia
 
