@@ -480,3 +480,13 @@ Los límites sembrados son referencia MVP (`normative_limits.fuente`); validar c
 | GAN-03 | pgTAP `250` | vista/RPC invoker RLS cross-tenant |
 | GAN-04/GAN-05 | E2E `plan` | descarga CSV/JSON y offline deshabilitado |
 | GAN-06 | E2E `reporte` | consolidado y export CSV |
+
+## Actualización F3-01 — EF-07 completo (2026-12-05)
+
+| Caso | Cobertura | Evidencia |
+|---|---|---|
+| REP-09/REP-10 | Deno `report_handler` + pgTAP F1-12 | gate 10/10, PDF/R2, folio -R1 |
+| REP-11 | Deno handler | idempotencia replay |
+| REP-12 | E2E `reporte` | historial de emisiones y descarga |
+| REP-13 | E2E `reporte` | offline sin emisión |
+| REP-14 | Deno `report_pdf` | secciones NOM/custodia/plan/marcos |

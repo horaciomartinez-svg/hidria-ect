@@ -896,7 +896,7 @@ export function createServiceClient(
       ] = await Promise.all([
         select<Record<string, unknown>>(
           `/rest/v1/diagnostics?id=eq.${encodeURIComponent(diagnosticId)}` +
-            "&select=company_id,organization_id,cat_estado,brecha_pct,fecha_inicio&limit=1",
+            "&select=company_id,organization_id,cat_estado,brecha_pct,fecha_inicio,semaforo_atraso,proximo_hito&limit=1",
         ),
         select<Record<string, unknown>>(
           `/rest/v1/iih_assets?diagnostic_id=eq.${
@@ -968,12 +968,12 @@ export function createServiceClient(
           sampleFilter === null
             ? Promise.resolve([])
             : select<Record<string, unknown>>(
-              `/rest/v1/custody_transfers?select=sample_id,firma${sampleFilter}`,
+              `/rest/v1/custody_transfers?select=sample_id,secuencia,firma${sampleFilter}`,
             ),
           sampleFilter === null
             ? Promise.resolve([])
             : select<Record<string, unknown>>(
-              `/rest/v1/lab_results?select=id,dictamen,sample_id${sampleFilter}`,
+              `/rest/v1/lab_results?select=id,dictamen,param_code,limite_aplicable,norma_ref,dictamen_estado,sample_id${sampleFilter}`,
             ),
         ],
       );

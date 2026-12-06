@@ -313,6 +313,24 @@ async function accessToken(): Promise<string> {
   return token;
 }
 
+export interface ReportEmission {
+  id: string;
+  revision: number;
+  folio: string;
+  document_id: string | null;
+  emitido_en: string;
+}
+
+export async function fetchReportHistory(diagnosticId: string): Promise<ReportEmission[]> {
+  const { data, error } = await client()
+    .from('report_emissions')
+    .select('id,revision,folio,document_id,emitido_en')
+    .eq('diagnostic_id', diagnosticId)
+    .order('revision', { ascending: false });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as ReportEmission[];
+}
+
 export interface EmitReportResult {
   diagnostic_id: string;
   reporte: ReporteMeta;

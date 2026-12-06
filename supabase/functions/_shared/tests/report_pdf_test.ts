@@ -140,3 +140,41 @@ Deno.test("PDF: resumen sin datos no inventa cifras", () => {
   assert(lines.includes("BHE: validado_r3 · brecha anual: —"));
   assert(lines.includes("IVOH: — (—)"));
 });
+
+Deno.test("PDF F3-01: secciones NOM, custodia, plan y marcos", () => {
+  const base = input();
+  const lines = buildReportLines({
+    ...base,
+    summary: {
+      ...base.summary,
+      nom: [{
+        paramCode: "SST",
+        estado: "cumple",
+        limite: 40,
+        norma: "NOM-001",
+      }],
+      custodias: [{ sampleId: "s1", secuencia: 1, firma: "a".repeat(64) }],
+      planAcciones: 3,
+      planCompletadas: 2,
+      avancePlan: 66.7,
+      semaforoAtraso: "en_tiempo",
+      reprogramaciones: 1,
+    },
+  });
+  assertEquals(
+    lines.some((line) => line.includes("Cumplimiento normativo NOM")),
+    true,
+  );
+  assertEquals(
+    lines.some((line) => line.includes("Trazabilidad de cadena de custodia")),
+    true,
+  );
+  assertEquals(
+    lines.some((line) => line.includes("Plan de Acción y atraso")),
+    true,
+  );
+  assertEquals(
+    lines.some((line) => line.includes("Marcos de sostenibilidad")),
+    true,
+  );
+});
