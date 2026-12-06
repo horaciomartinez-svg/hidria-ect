@@ -102,7 +102,7 @@ El modelo de ejecución es de **Triple Hélice**: SRHDS, empresa, universidad y 
 
 | **G0 — Validación** | AMARILLO-OPERATIVO | `hidria_coding_team/reports/F0/00-supervisor_estado.md`, PR #2/#3 | E1/E3 resueltas; E2/E4 abiertas y autorizadas como excepciones |
 
-| **G1 — MVP núcleo** | VERDE-OPERATIVO | `reports/F1/F1-18_verificacion_g1.md`, PR #105 | E2/E4 y Ola P2 explícitas |
+| **G1 — MVP núcleo** | VERDE-OPERATIVO | `hidria_coding_team/reports/F1/F1-18_verificacion_g1.md`, PR #105 | E2/E4 y Ola P2 explícitas |
 
 | **G2 — Plataforma completa** | VERDE | `hidria_coding_team/reports/F2/F2-05_impl.md` | 0 PRs, CI 7/7, BD=repo=54, `docs/02` intacto |
 
@@ -1188,7 +1188,7 @@ Supabase Auth ── custom_access_token_hook ──► Postgres (RLS 51 tablas)
 
 | Cierre F3-03/G3 | `hidria_coding_team/reports/F3/F3-03_impl.md` |
 
-| Limpieza pre-piloto | `hidria_coding_team/reports/deploy/PILOTO_CLEAN_READY.md` |
+| Limpieza pre-piloto | Documento operativo `PILOTO_CLEAN_READY.md` fuera de Git; cifras reproducidas en §7.1 y Anexo C |
 
 | Gate G1 | `hidria_coding_team/reports/F1/F1-18_verificacion_g1.md` |
 
@@ -1237,7 +1237,7 @@ Las siguientes consultas se ejecutaron el **2026-12-06** contra `zucalshlfcxejpu
 
 
 
-1. Los datos de esta auditoría provienen de `origin/main`, `supabase_migrations.schema_migrations`, consultas de catálogo de Postgres, archivos de `reports/` y `qa/`, y del snapshot pre-piloto.
+1. Los datos de esta auditoría provienen de `origin/main`, `supabase_migrations.schema_migrations`, consultas de catálogo de Postgres, archivos de `hidria_coding_team/reports/` y `qa/`, y del snapshot pre-piloto.
 
 2. No se usaron datos reales ni PII; las cifras de tablas corresponden a la base limpia posterior a la limpieza controlada.
 
