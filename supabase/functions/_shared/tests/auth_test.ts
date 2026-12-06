@@ -595,9 +595,9 @@ Deno.test("requireDiagnosticRole: id malformado ⇒ 403 FORBIDDEN_NOT_MEMBER", a
 // Catálogo de endpoints y guardas por endpoint (docs/04)
 // ---------------------------------------------------------------------------
 
-Deno.test("catálogo: 19 endpoints de EF-01…EF-13 con políticas del contrato", () => {
+Deno.test("catálogo: 21 endpoints de EF-01…EF-13 con políticas del contrato", () => {
   assertEquals(new Set(ENDPOINTS.map((endpoint) => endpoint.ef)).size, 13);
-  assertEquals(ENDPOINTS.length, 19);
+  assertEquals(ENDPOINTS.length, 21);
 
   assertEquals(endpointById("EF-07.emit-report").policy, {
     kind: "diagnostic",

@@ -1,11 +1,11 @@
 /**
- * HIDRIA — Edge Function EF-06: IVOH `score` y `validate-r4` (M8).
- * Contrato ADR-015/docs/04; task-158 (F1-10). Lógica en `_shared/ivoh_validate.ts`.
+ * HIDRIA — Edge Function EF-06 v2: cuestionario IVOH por áreas (U2).
+ * Acciones: save-answer, factor-detail y validate-r4.
  */
 
-import { createIvohHandler } from "../_shared/ivoh_validate.ts";
-import { createIvohRuntime } from "../_shared/ivoh_runtime.ts";
+import { createIvohV2Handler } from "../_shared/ivoh_v2.ts";
+import { createIvohV2Runtime } from "../_shared/ivoh_v2_runtime.ts";
 
-const runtime = createIvohRuntime();
+const runtime = createIvohV2Runtime();
 
-Deno.serve(createIvohHandler(runtime.config, runtime.deps));
+Deno.serve(createIvohV2Handler(runtime.config, runtime.deps));
