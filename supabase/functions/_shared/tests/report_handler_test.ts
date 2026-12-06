@@ -352,7 +352,8 @@ Deno.test("EF-07 emit 409: matriz incompleta con details.faltantes (sin R2)", as
   const faltantes = errorOf(payload).details?.faltantes as string[];
   assertEquals(faltantes, ["Requisito 10"]);
   assertEquals(recorded.uploads.length, 0);
-  assertEquals(recorded.rpcCalls.length, 0);
+  assertEquals(recorded.rpcCalls.length, 1);
+  assertEquals(recorded.rpcCalls[0].fn, "fn_audit_write");
 });
 
 Deno.test("EF-07 emit 409: R5 ausente y fase/estado inválidos", async () => {
