@@ -68,7 +68,7 @@ El ciclo cierra con M8 sobre 44 preguntas, R4 con acta inmutable, M9 con emisió
 | Vitest app | **38/38** |
 | Playwright M9 | **10/10** (incluye checklist incompleto) |
 | Playwright M8 | **6/6** (U3) |
-| CI | **8/8** en `c4500e9` (runs `47711820885`/`47711816785`) |
+| CI | **8/8** en `00cf0ff` (runs `47712475979`/`47712483237`); código en `c4500e9` |
 
 ## 6. ADR
 
@@ -110,6 +110,6 @@ El ciclo cierra con M8 sobre 44 preguntas, R4 con acta inmutable, M9 con emisió
 | Tema institucional sin logos / AA | Cumplido |
 | BD=repo=60 / docs/02 intacto | Cumplido |
 | Sin datos reales/PII/secretos; 0 filas | Cumplido |
-| CI 6/6 | Sí: `47711820885`/`47711816785`; 8/8 total |
+| CI 6/6 | Sí: `47712475979`/`47712483237`; 8/8 total |
 
 **Dictamen:** U4 lista para revisión y CI; no se inicia trabajo nuevo. El ciclo U1–U4 queda cerrado funcionalmente con este PR.
