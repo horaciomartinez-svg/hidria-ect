@@ -172,7 +172,7 @@ def image(doc, name: str, width_inches: float = 6.7):
     for index, path in enumerate(paths):
         p = doc.add_paragraph()
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        shape = p.add_run().add_picture(str(path), width=Inches(5.8 if parts else width_inches))
+        shape = p.add_run().add_picture(str(path), width=Inches(width_inches))
         shape._inline.docPr.set("descr", f"{stem} parte {index + 1}")
         p.paragraph_format.space_after = Pt(1)
         if len(paths) > 1 and index < len(paths) - 1:
@@ -654,11 +654,9 @@ image(doc, "guia-14-aula.png", 6.7)
 caption(doc, "Aula MD-OHI (M12): módulos, examen y acceso a la vitrina de insignias.")
 box(doc, "Regla de validación", "El examen se califica en el servidor. En el alcance MVP no hay límite de reintentos; cada intento queda auditado. La insignia se emite una vez aprobado y su verificación es pública mediante folio, sin exponer datos personales.", "F5EFEA", WINE)
 
-doc.add_page_break()
-
 # M13
 h1(doc, "M13 · Tablero institucional CAP-01…04", "Dirección")
-image(doc, "guia-15-indicadores.png", 5.8)
+image(doc, "guia-15-indicadores.png", 4.2)
 caption(doc, "M13: tarjetas CAP-01…04 y desglose por corredor/sector con k-anonimato (k ≥ 3).")
 body(doc, " El tablero institucional presenta indicadores agregados y anonimizados para la toma de decisiones. Solo se muestran grupos con al menos 3 empresas distintas; los grupos pequeños se suprimen para proteger la identidad de las plantas.", "Flujo:")
 bullets(doc, [
