@@ -165,13 +165,15 @@ def fields_table(doc, rows: list[tuple[str, str, str]]):
 
 
 def image(doc, name: str, width_inches: float = 6.7):
-    path = CAP / name
-    p = doc.add_paragraph()
-    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    shape = p.add_run().add_picture(str(path), width=Inches(width_inches))
-    shape._inline.docPr.set("descr", name.replace("-", " ").replace(".png", ""))
-    p.paragraph_format.space_after = Pt(1)
-    p.paragraph_format.keep_with_next = True
+    stem = name[:-4]
+    parts = sorted(CAP.glob(f"{stem}-[0-9].png"))
+    paths = parts if parts else [CAP / name]
+    for index, path in enumerate(paths):
+        p = doc.add_paragraph()
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        shape = p.add_run().add_picture(str(path), width=Inches(5.8 if parts else width_inches))
+        shape._inline.docPr.set("descr", f"{stem} parte {index + 1}")
+        p.paragraph_format.space_after = Pt(1)
 
 
 def add_page_number(paragraph):
@@ -349,7 +351,7 @@ doc.add_page_break()
 # INTRO
 h1(doc, "Antes de empezar", "Guía rápida")
 body(doc, " HIDRIA acompaña el diagnóstico hídrico de una empresa a lo largo de seis semanas, desde la evidencia inicial hasta el reporte ejecutivo y el plan de acción. Esta guía resume el flujo operativo y los datos que debes capturar en cada módulo.", "Para qué sirve:")
-body(doc, " Las vistas de consulta pueden abrirse con conectividad intermitente. La captura sin red está limitada al alcance P2-03: CAT guarda las respuestas en una cola local y las sincroniza al volver la red, pero no dispone de banco de preguntas offline ni valida gates sin conexión; BHE, IIH y el resto de formularios requieren conexión. La emisión de reporte, la reprogramación de hitos, M7, M12, M13 y la firma NOM-151 también requieren conexión.", "Trabajo Offline-First:")
+body(doc, " Las vistas de consulta pueden abrirse con conectividad intermitente. La captura sin red está limitada al alcance P2-03: CAT requiere conexión para cargar el banco de preguntas y **no captura sin red**; la cola local sólo cubre fallos de red estando en línea. BHE, IIH y el resto de formularios también requieren conexión. La emisión de reporte, la reprogramación de hitos, M7, M12, M13 y la firma NOM-151 también requieren conexión.", "Trabajo Offline-First:")
 
 h2(doc, "Roles de trabajo")
 roles = [
@@ -587,7 +589,7 @@ bullets(doc, [
 ])
 image(doc, "guia-15-indicadores.png", 6.7)
 caption(doc, "M13: tarjetas CAP-01…04 y desglose por corredor/sector con k-anonimato (k ≥ 3).")
-box(doc, "Privacidad", "El tablero no expone razón social, RFC, IDs de empresa, coordenadas ni valores crudos por planta. Los roles autorizados son coordinación SRHDS, administración institucional y observador (según asignación). Nunca intentes reidentificar una planta a partir de un grupo pequeño.", "E8F4F3", TEAL)
+box(doc, "Privacidad", "El tablero no expone razón social, RFC, IDs de empresa, coordenadas ni valores crudos por planta. Los roles autorizados son coordinación SRHDS, administración institucional y observador (el catálogo reconoce el perfil directivo cuando esté asignado). Nunca intentes reidentificar una planta a partir de un grupo pequeño.", "E8F4F3", TEAL)
 
 
 
@@ -602,7 +604,7 @@ problems = [
     ("La reprogramación no se guarda", "Falta la ficha del hito cerrada, la justificación tiene menos de 20 caracteres o la fecha sale del calendario de seis semanas."),
     ("El balance BHE supera 10 %", "Revisa caudales y unidades; corrige las mediciones o documenta la justificación. No fuerces la validación."),
     ("El dictamen de laboratorio está bloqueado", "Faltan transferencias de custodia firmadas. Completa las 3 firmas y vuelve a intentar."),
-    ("Trabajo sin conexión", "CAT guarda respuestas en cola local y las sincroniza al volver la red, sin banco de preguntas offline ni gates offline. BHE, IIH y el resto de formularios requieren conexión. Emisión de reporte, reprogramación, M7, M12, M13 y NOM-151 también."),
+    ("Trabajo sin conexión", "CAT requiere conexión para cargar el banco y no captura sin red; su cola sólo cubre fallos de red en línea. BHE, IIH y el resto de formularios requieren conexión. Emisión de reporte, reprogramación, M7, M12, M13 y NOM-151 también."),
     ("La tabla institucional no muestra mi grupo", "El grupo tiene menos de 3 empresas y fue suprimido por k-anonimato. Es el comportamiento esperado de privacidad."),
 ]
 for title, text in problems:
