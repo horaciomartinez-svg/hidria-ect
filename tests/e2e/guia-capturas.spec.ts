@@ -119,6 +119,14 @@ async function mockInstitutional(page: Page) {
     if (url.includes('/rest/v1/project_members')) {
       return objectOrArray(route, [{ diagnostic_id: DIAGNOSTIC_ID, user_id: CLAIMS.sub, organization_id: ORG_ID, role: 'coordinador' }]);
     }
+    if (url.includes('/rest/v1/course_modules')) {
+      return objectOrArray(route, [
+        { orden: 1, titulo: 'Fundamentos de la MD-OHI', materiales: [{ tipo: 'video', titulo: 'Introducción' }] },
+        { orden: 2, titulo: 'Balance hídrico y IVOH', materiales: [{ tipo: 'pdf', titulo: 'Guía de captura' }] },
+        { orden: 3, titulo: 'Plan de Acción y reporte', materiales: [{ tipo: 'pdf', titulo: 'Plantilla' }] },
+      ]);
+    }
+    if (url.includes('/rest/v1/open_badges')) return objectOrArray(route, []);
     if (url.includes('/rest/v1/companies')) return objectOrArray(route, [COMPANY]);
     if (url.includes('/rest/v1/v_diagnostic_atraso')) return objectOrArray(route, [DIAG]);
     if (url.includes('/rest/v1/diagnostics')) return objectOrArray(route, [DIAG]);

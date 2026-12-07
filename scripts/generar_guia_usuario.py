@@ -833,6 +833,99 @@ box(doc, "Privacidad", "El tablero no expone razón social, RFC, IDs de empresa,
 
 
 
+doc.add_page_break()
+h1(doc, "Mapa de módulos y roles", "Referencia rápida")
+body(doc, " Esta tabla resume qué hace cada módulo, qué rol lo opera y qué evidencia deja en el expediente. Úsala para ubicar una tarea o para explicar el alcance a la empresa antes de la reunión R1.", "Para qué sirve:")
+t = doc.add_table(rows=1, cols=4)
+t.style = "Table Grid"
+for i, title in enumerate(("Módulo", "Propósito", "Rol principal", "Evidencia")):
+    c = t.rows[0].cells[i]
+    c.text = ""
+    rr = c.paragraphs[0].add_run(title)
+    rr.bold = True
+    rr.font.size = Pt(8.5)
+    rr.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
+    shade(c, WINE_HEX)
+for row in [
+    ("M1", "Empresa y planta", "Coordinación", "Razón social y domicilio"),
+    ("M2/M11", "Diagnóstico, fases e hitos", "Coordinación", "Kanban y reprogramaciones"),
+    ("M3", "Checklist documental", "Equipo técnico", "Documentos con folio/hash"),
+    ("M4", "CAT digital", "Equipo técnico", "Respuestas del cuestionario"),
+    ("M5", "Inventario IIH", "Equipo técnico", "Activos y verificación V1"),
+    ("M6", "Balance Hídrico Enriquecido", "Equipo técnico", "12 meses de flujo y brecha"),
+    ("M7", "Muestreo y custodia", "Equipo técnico", "Cadena de custodia 3/3 y laboratorio"),
+    ("M8", "Cuestionario IVOH por áreas", "Coordinación/equipo", "44 preguntas, evidencia y R4"),
+    ("M9", "Reporte, aceptación y Plan", "Coordinación", "PDF, checklist 13/13 y Gantt"),
+    ("M10", "Bitácora operativa", "Coordinación/equipo", "Fichas V1–V3 y R1–R5"),
+    ("M12", "Aula e insignias", "Participantes", "Examen y OB3"),
+    ("M13", "Tablero institucional", "Dirección/observador", "CAP-01…04 agregados"),
+]:
+    cells = t.add_row().cells
+    for i, value in enumerate(row):
+        cells[i].text = value
+        cells[i].paragraphs[0].runs[0].font.size = Pt(8.5)
+        if i == 0:
+            cells[i].paragraphs[0].runs[0].bold = True
+            cells[i].paragraphs[0].runs[0].font.color.rgb = WINE
+doc.add_paragraph()
+
+doc.add_page_break()
+h1(doc, "Glosario y criterios de evidencia", "Anexo A")
+glossary = [
+    ("IVOH", "Índice de Valor de Oportunidad Hídrica; se calcula con 44 preguntas y seis factores."),
+    ("Rúbrica", "Descriptor de cuatro niveles (0–2, 3–5, 6–8, 9–10) que orienta el puntaje."),
+    ("Evidencia", "Documento, medición u observación que permite verificar una respuesta; no es una opinión."),
+    ("BHE", "Balance Hídrico Enriquecido de doce meses; su brecha no debe superar 10 %."),
+    ("R4", "Reunión de validación del IVOH; incluye cinco verificaciones de coherencia."),
+    ("Acta R4", "Snapshot inmutable de seis evaluaciones y del IVOH validado."),
+    ("TdR", "Términos de Referencia del Reporte de Diagnóstico MD-OHI."),
+    ("Aceptación", "Lista de 13 criterios del TdR §2.5 que se suman a la matriz 10/10."),
+    ("Ficha de acción", "Acción priorizada con indicador, meta, ahorro, CAPEX/OPEX, retorno y responsable."),
+    ("Fuente oficial", "Producto público de INEGI, CONAGUA, SEMARNAT, IMSS, Secretaría de Economía o Gobierno de Tamaulipas."),
+    ("PII", "Dato personal identificable; no debe capturarse en evidencia, fichas, notas ni bitácoras."),
+    ("k-anonimato", "Regla de M13: no se muestran grupos con menos de 3 empresas."),
+]
+for term, definition in glossary:
+    p = doc.add_paragraph()
+    r = p.add_run(term + ": ")
+    r.bold = True
+    r.font.color.rgb = WINE
+    p.add_run(definition)
+    p.paragraph_format.space_after = Pt(2)
+
+doc.add_page_break()
+h1(doc, "Buenas prácticas de evidencia y privacidad", "Anexo B")
+body(doc, " La calidad del diagnóstico depende de la evidencia, no del volumen de texto. Una referencia breve, localizable y sin datos personales vale más que una captura extensa. Aplica estas reglas en M4–M9 y en la bitácora.", "Principio:")
+bullets(doc, [
+    "Usa un identificador estable (folio, documento, medición, foto) y describe dónde se localiza.",
+    "No pegues nombres, correos, teléfonos, RFC, CURP, coordenadas de personas ni datos de salud.",
+    "Una evidencia por pregunta es suficiente; si requiere varias, sepáralas con punto y coma.",
+    "No inventes cifras ni extrapoles datos oficiales; si falta un dato, declara la limitación.",
+    "Cita la fuente con institución, producto, periodo y unidad; registra la fecha de consulta.",
+    "En M8, el puntaje debe ser coherente con la rúbrica y con la evidencia; R4 revisa esa coherencia.",
+    "En M9, distingue matriz 10/10 (documentos) de checklist 13/13 (aceptación editorial).",
+])
+box(doc, "Qué no hacer", "No subas expedientes con datos reales a entornos de prueba; no compartas tu sesión; no uses la evidencia para almacenar información comercial sensible sin autorización. La plataforma aplica RLS por tenant, pero la responsabilidad de la captura es del equipo.", "FFE8E8", WINE)
+
+doc.add_page_break()
+h1(doc, "Checklist de cierre del expediente", "Anexo C")
+body(doc, " Antes de la reunión R5 y de solicitar la emisión, revisa esta lista con la coordinación. Cada punto debe tener evidencia localizable en la plataforma.", "Cierre:")
+bullets(doc, [
+    "Empresa y planta creadas en M1, con domicilio y organismo operador.",
+    "Diagnóstico en fase 6, con hitos y reprogramaciones justificadas.",
+    "Checklist documental completo y documentos con folio/hash.",
+    "CAT validado en R2 y sin respuestas obligatorias pendientes.",
+    "IIH verificado en V1, con activos y capacidades consistentes.",
+    "BHE de 12 meses validado en R3 y brecha ≤ 10 % o justificación documentada.",
+    "Muestras con cadena de custodia 3/3 y resultados de laboratorio.",
+    "Bitácoras V1–V3 y R1–R5 cerradas dentro de 24 h.",
+    "Cuestionario IVOH 44/44, evidencia por pregunta, checklist R4 5/5 y acta validada.",
+    "Plan de Acción con fichas priorizadas, responsables por rol e indicadores.",
+    "Matriz 10/10 y checklist de aceptación TdR 13/13.",
+    "Ficha R5 cerrada, PDF emitido con folio -R1 y SHA-256 verificado.",
+])
+box(doc, "Antes de emitir", "Si cualquiera de los puntos anteriores falta, no fuerces la emisión: el servidor devolverá 409 y la lista de pendientes. Corrige la causa, vuelve a validar y conserva la trazabilidad de la corrección.", "F5EFEA", WINE)
+
 # Anexo
 h1(doc, "Solución rápida de bloqueos", "Anexo")
 problems = [
