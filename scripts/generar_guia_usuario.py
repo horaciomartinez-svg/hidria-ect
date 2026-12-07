@@ -54,6 +54,8 @@ def box(doc, title: str, body: str, fill: str = AMBER_HEX, title_color: RGBColor
     table = doc.add_table(rows=1, cols=1)
     table.alignment = WD_TABLE_ALIGNMENT.CENTER
     table.autofit = True
+    tr_pr = table.rows[0]._tr.get_or_add_trPr()
+    tr_pr.append(OxmlElement("w:cantSplit"))
     cell = table.cell(0, 0)
     shade(cell, fill)
     set_cell_margins(cell)
@@ -167,8 +169,9 @@ def fields_table(doc, rows: list[tuple[str, str, str]]):
 
 def image(doc, name: str, width_inches: float = 6.7):
     stem = name[:-4]
+    exact = CAP / name
     parts = sorted(CAP.glob(f"{stem}-[0-9].png"))
-    paths = parts if parts else [CAP / name]
+    paths = [exact] if exact.exists() else parts
     for index, path in enumerate(paths):
         p = doc.add_paragraph()
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -367,7 +370,7 @@ r.font.color.rgb = RGBColor(0x59, 0x59, 0x59)
 p = doc.add_paragraph()
 p.alignment = WD_ALIGN_PARAGRAPH.CENTER
 p.paragraph_format.space_before = Pt(36)
-r = p.add_run("Tamaulipas, México — Diciembre de 2026")
+r = p.add_run("Tamaulipas, México — Diciembre de 2026 · Versión 1.1")
 r.font.name = "Montserrat"
 r.font.size = Pt(11)
 r.font.color.rgb = RGBColor(0x59, 0x59, 0x59)
@@ -394,8 +397,8 @@ flow = [
     ("Semana 2", "Análisis documental y Campo I: gabinete, visita V1 (1 jornada), verificación del inventario, R2.", "M2, M3, M4, M5, M10", "Registro de visita V1 y cuestionario."),
     ("Semana 3", "Campo II: visita V2 (1 jornada), medición de caudales, muestreo del efluente y cadena de custodia.", "M7, M10", "Mediciones y muestras en custodia."),
     ("Semana 4", "Balance y laboratorio: resultados, BHE de 12 meses, indicadores base y R3.", "M6, M7, M10", "Balance validado e informe preliminar."),
-    ("Semana 5", "IVOH y alternativas: calificación de factores, cartera, visita V3 (½ jornada) y R4.", "M8, M9, M10", "IVOH calculado y cartera priorizada."),
-    ("Semana 6", "Reporte y Plan de Acción: integración del reporte, Gantt, R5 y firma del plan.", "M9, M10", "Reporte y Plan de Acción firmados."),
+    ("Semana 5", "IVOH por áreas: 44 preguntas, seis factores, checklist R4, cartera, visita V3 (½ jornada) y R4.", "M8, M9, M10", "IVOH calculado y cartera priorizada."),
+    ("Semana 6", "Reporte y Plan de Acción: checklist TdR 13/13, Gantt, R5 y firma del plan.", "M9, M10", "Reporte y Plan de Acción firmados."),
 ]
 t = doc.add_table(rows=1, cols=4)
 t.style = "Table Grid"
@@ -420,7 +423,7 @@ for idx, row in enumerate(flow):
             rr.bold = True
         if idx % 2 == 0:
             shade(cells[i], CREAM)
-box(doc, "Reglas de la ruta", "El reporte no se emite sin matriz 10/10; la bitácora cierra en ≤ 24 h; la brecha del BHE no debe superar 10 %. Las visitas V1, V2 y V3 y las reuniones R1–R5 son hitos del expediente.", "F5EFEA", WINE)
+box(doc, "Reglas de la ruta", "El reporte no se emite sin matriz 10/10 + checklist TdR 13/13; la bitácora cierra en ≤ 24 h; la brecha del BHE no debe superar 10 %. Las visitas V1, V2 y V3 y las reuniones R1–R5 son hitos del expediente.", "F5EFEA", WINE)
 doc.add_page_break()
 
 # INTRO
@@ -580,19 +583,124 @@ box(doc, "Límite crítico", "La brecha BHE debe ser ≤ 10 %. Si el resultado s
 
 
 
-# M8
-h1(doc, "M8 · Índice IVOH", "Captura técnica")
-body(doc, " El Índice de Valor de Oportunidad Hídrica (IVOH) resume el desempeño del sitio. Se calcula a partir del BHE, los factores y la cartera de alternativas; el semáforo indica el nivel de oportunidad.", "Flujo:")
-bullets(doc, [
-    "Verifica que el BHE esté validado antes de abrir el IVOH.",
-    "Revisa los factores y el puntaje calculado por el servidor.",
-    "Consulta el semáforo y las recomendaciones asociadas.",
-    "Adjunta la evidencia de cierre en la bitácora R4.",
-])
-image(doc, "guia-09-ivoh.png", 6.7)
-caption(doc, "IVOH (M8): puntaje, semáforo y factores de oportunidad.")
-box(doc, "Regla de validación", "No se puede calcular el IVOH sin BHE validado (R3). El resultado es informativo hasta que la coordinación cierre R4; no modifiques el puntaje desde el cliente.", "F5EFEA", WINE)
+# MAPA DE LA ACTUALIZACIÓN U1–U4
+h1(doc, "Novedades de la actualización U1–U4", "Qué cambió en esta guía")
+body(doc, " Esta versión 1.1 incorpora los cuatro bloques de la actualización de HIDRIA: el cuestionario IVOH de 44 preguntas, el nuevo motor EF-06 v2 con gate R4, el tema visual institucional y los enriquecimientos de los Términos de Referencia del Reporte. Todas las capturas se regeneraron con la interfaz vigente.", "Alcance:")
+t = doc.add_table(rows=1, cols=3)
+t.style = "Table Grid"
+for i, title in enumerate(("Fase", "Cambio principal", "Dónde verlo en la guía")):
+    c = t.rows[0].cells[i]
+    c.text = ""
+    rr = c.paragraphs[0].add_run(title)
+    rr.bold = True
+    rr.font.size = Pt(9)
+    rr.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
+    shade(c, WINE_HEX)
+for row in [
+    ("U1", "Banco IVOH de 44 preguntas y 6 factores", "M8 · Cuestionario IVOH"),
+    ("U2", "EF-06 v2: save-answer, factor-detail y validate-r4", "M8 · Validación R4"),
+    ("U3", "M8 por áreas, checklist R4 y tema institucional", "M0, M8 y todas las capturas"),
+    ("U4", "Checklist TdR 13/13, ficha de acción y fuentes §5.8", "M9 · Reporte y Plan de Acción"),
+]:
+    cells = t.add_row().cells
+    for i, value in enumerate(row):
+        cells[i].text = ""
+        rr = cells[i].paragraphs[0].add_run(value)
+        rr.font.size = Pt(9)
+        if i == 0:
+            rr.bold = True
+            rr.font.color.rgb = WINE
+doc.add_paragraph()
+box(doc, "Identidad", "La PWA usa los colores institucionales (crimson, gold, ink, beige), Montserrat en títulos y Calibri/Segoe UI en cuerpo. No se usan logotipos del Gobierno dentro de la plataforma; las capturas son sintéticas y no contienen datos reales.", "F5EFEA", WINE)
 
+# M8
+h1(doc, "M8 · Cuestionario IVOH por áreas", "Captura técnica")
+body(doc, " El Índice de Valor de Oportunidad Hídrica (IVOH) se califica ahora con un cuestionario de 44 preguntas agrupadas en seis factores. Cada pregunta tiene una rúbrica de cuatro niveles y exige una evidencia verificable. El servidor calcula la calificación del factor, el IVOH y el semáforo; el cliente nunca calcula el índice.", "Qué cambió:")
+bullets(doc, [
+    "La captura manual de un puntaje por factor se sustituyó por 44 respuestas con rúbrica y evidencia.",
+    "El progreso se muestra de forma global (n/44) y por factor (n de m).",
+    "Puedes navegar libremente entre factores sin perder las respuestas ya guardadas.",
+    "El checklist de coherencia R4 tiene cinco verificaciones y se marca una por una.",
+    "La validación R4 requiere 44/44 respuestas, BHE validado en R3, ficha BIT-R4 cerrada y 5/5 verificaciones.",
+])
+image(doc, "guia-09-ivoh-list.png", 6.7)
+caption(doc, "M8: listado de diagnósticos con IVOH vigente y acceso al cuestionario por áreas.")
+image(doc, "guia-10-ivoh-wizard.png", 6.7)
+caption(doc, "M8: encabezado del diagnóstico, gates BHE R3/ficha R4, progreso global 9/44 y primer factor con rúbrica y evidencia.")
+t = doc.add_table(rows=1, cols=3)
+t.style = "Table Grid"
+for i, title in enumerate(("Factor", "Peso", "Preguntas")):
+    c = t.rows[0].cells[i]
+    c.text = ""
+    rr = c.paragraphs[0].add_run(title)
+    rr.bold = True
+    rr.font.size = Pt(9)
+    rr.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
+    shade(c, WINE_HEX)
+for row in [
+    ("F1 · Medición, datos y balance hídrico", "15 %", "7"),
+    ("F2 · Intensidad y eficiencia del uso del agua", "20 %", "8"),
+    ("F3 · Cumplimiento normativo y gestión regulatoria", "20 %", "7"),
+    ("F4 · Potencial de circularidad y reúso", "20 %", "8"),
+    ("F5 · Infraestructura y estado de los activos hídricos", "15 %", "8"),
+    ("F6 · Gobernanza, capacidades y compromiso", "10 %", "6"),
+]:
+    cells = t.add_row().cells
+    for i, value in enumerate(row):
+        cells[i].text = value
+        cells[i].paragraphs[0].runs[0].font.size = Pt(9)
+        if i == 0:
+            cells[i].paragraphs[0].runs[0].bold = True
+doc.add_paragraph()
+body(doc, " Abre el diagnóstico desde IVOH y revisa los dos gates antes de capturar. Si el BHE no está validado en R3, la captura se bloquea; si no existe una ficha BIT-R4 cerrada, se bloquea la validación. La lista de factores muestra el avance y la calificación calculada por el servidor.", "Flujo de captura:")
+bullets(doc, [
+    "Selecciona el diagnóstico y verifica los gates visibles.",
+    "Elige un factor F1–F6; puedes avanzar o retroceder sin perder capturas.",
+    "Abre «Ver rúbrica de cuatro niveles» y elige el puntaje 0–10 con su evidencia.",
+    "Guarda puntaje y evidencia juntos; la evidencia es obligatoria y tiene un tope de 2,000 caracteres.",
+    "Revisa el resumen del factor y continúa hasta completar 44/44.",
+])
+h2(doc, "Rúbrica, evidencia y progreso")
+t = doc.add_table(rows=1, cols=3)
+t.style = "Table Grid"
+for i, title in enumerate(("Nivel", "Rango", "Uso esperado")):
+    c = t.rows[0].cells[i]
+    c.text = ""
+    rr = c.paragraphs[0].add_run(title)
+    rr.bold = True
+    rr.font.size = Pt(9)
+    rr.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
+    shade(c, WINE_HEX)
+for row in [
+    ("Incipiente", "0–2", "Sin práctica formalizada o sin evidencia."),
+    ("Básico", "3–5", "Práctica parcial, evidencia incompleta."),
+    ("Consolidado", "6–8", "Práctica documentada y verificada."),
+    ("Referente", "9–10", "Práctica medida, conciliada y replicable."),
+]:
+    cells = t.add_row().cells
+    for i, value in enumerate(row):
+        cells[i].text = value
+        cells[i].paragraphs[0].runs[0].font.size = Pt(9)
+        if i == 0:
+            cells[i].paragraphs[0].runs[0].bold = True
+doc.add_paragraph()
+box(doc, "Evidencia y privacidad", "La evidencia debe permitir localizar el documento, medición u observación (por ejemplo, DOC-001). No captures nombres, teléfonos, correos, RFC ni datos personales. El sistema guarda puntaje y evidencia juntos; si falta uno, el botón Guardar permanece deshabilitado.", "F5EFEA", WINE)
+h2(doc, "Checklist de coherencia R4")
+body(doc, " Antes de validar, revisa las cinco verificaciones de la Tabla 12 del Instructivo IVOH. Cada marca registra usuario y timestamp; el botón Validar IVOH permanece deshabilitado hasta tener 44/44 respuestas, 5/5 verificaciones y una ficha BIT-R4 cerrada.", "Verificaciones:")
+bullets(doc, [
+    "Coherencia entre puntaje y rúbrica.",
+    "Contradicciones entre preguntas.",
+    "Coincidencia del traslado de la calificación.",
+    "Consistencia del IVOH con el perfil de la empresa.",
+    "Datos generales completos y consistentes.",
+])
+image(doc, "guia-11-ivoh-checklist.png", 5.8)
+caption(doc, "M8: checklist R4 con marcas de usuario/fecha y resumen de requisitos para validar.")
+body(doc, " Al validar, el servidor publica el IVOH, el semáforo y la gráfica radial por factor. La vista pasa a solo lectura: las respuestas, la evidencia y las marcas R4 ya no se pueden editar. Si el acta R4 ya existe, cualquier intento de modificar los checks se rechaza en el servidor.", "Después de R4:")
+box(doc, "Regla de oro", "El IVOH definitivo lo calcula el servidor al validar R4. No intentes cambiar el puntaje desde el cliente ni reutilizar una ficha R4 de otro diagnóstico. La validación es idempotente y deja traza de pregunta, rúbrica, evidencia y verificaciones.", "FFE8E8", WINE)
+
+image(doc, "guia-20-post-r4.png", 6.7)
+caption(doc, "M8 post-R4: IVOH 5.8, semáforo textual y gráfica radial de los seis factores; edición bloqueada.")
 # M10
 h1(doc, "M10 · Bitácora operativa", "Operación")
 body(doc, " La bitácora documenta acuerdos, hallazgos, participantes y evidencias de cada visita. El cierre debe realizarse dentro de las 24 horas posteriores a la reunión.", "Flujo:")
@@ -602,7 +710,7 @@ bullets(doc, [
     "Adjunta fotografías o documentos de respaldo.",
     "Cierra la ficha dentro de las 24 h; el temporizador se detiene al cerrar.",
 ])
-image(doc, "guia-10-bitacora.png", 6.7)
+image(doc, "guia-12-bitacora.png", 6.7)
 caption(doc, "Bitácora (M10): fichas por hito y temporizador de cierre; el detalle de R2–R5 continúa al desplazar la vista.")
 box(doc, "Límite crítico", "El cierre de la bitácora debe ocurrir en ≤ 24 h. Una ficha vencida bloquea el gate correspondiente y puede afectar el semáforo del diagnóstico. La bitácora cerrada no se edita: se corrige con una ficha nueva.", "FFE8E8", WINE)
 
@@ -617,29 +725,84 @@ bullets(doc, [
     "Carga los resultados de laboratorio y su norma de referencia.",
     "Verifica el dictamen y la evidencia antes de cerrar.",
 ])
-image(doc, "guia-11-muestras.png", 6.7)
+image(doc, "guia-13-muestras.png", 6.7)
 caption(doc, "Muestreo (M7): acceso a muestras y cadena de custodia (vista inicial del módulo).")
 box(doc, "Regla crítica", "Se requieren 3 firmas de custodia por muestra. Sin las tres transferencias el sistema bloquea el dictamen y el parámetro no cuenta para NOM. No sustituyas muestras ni firmas sin autorización.", "FFE8E8", WINE)
 
 doc.add_page_break()
 
 # M9
-h1(doc, "M9 · Reporte ejecutivo y Plan de Acción", "Cierre")
-body(doc, " El reporte solo se emite cuando la matriz está 10/10 y la ficha R5 está cerrada. El PDF se genera en el servidor, se calcula su hash SHA-256 para verificar integridad y se conserva en R2 con folio -R1. La firma electrónica NOM-151 se aplica solo cuando el flag institucional está habilitado (en Piloto permanece pendiente).", "Flujo:")
+h1(doc, "M9 · Reporte ejecutivo, aceptación y Plan de Acción", "Cierre")
+body(doc, " El reporte se emite solo cuando la matriz de completitud está 10/10, la ficha R5 está cerrada y el checklist de aceptación de los Términos de Referencia está 13/13. El PDF se genera en el servidor, se calcula su hash SHA-256 y se conserva en R2 con folio -R1; la firma NOM-151 se aplica cuando el flag institucional está habilitado.", "Flujo de emisión:")
 bullets(doc, [
-    "Revisa la matriz de completitud y los faltantes.",
-    "Abre Reporte, confirma la empresa y el folio del diagnóstico.",
-    "Solicita la emisión; descarga el PDF desde la URL prefirmada.",
-    "Consulta el historial de emisiones y la constancia NOM-151 cuando esté habilitada.",
+    "Revisa la matriz 10/10 y los faltantes.",
+    "Completa el checklist de aceptación TdR §2.5: 13 criterios.",
+    "Verifica que la ficha BIT-R5 esté cerrada.",
+    "Solicita la emisión y descarga el PDF desde la URL prefirmada.",
+    "Consulta el historial y la constancia NOM-151 cuando esté habilitada.",
 ])
-image(doc, "guia-12-reporte.png", 6.7)
-caption(doc, "M9: consolidado por marco; la constancia NOM-151 y el historial aparecen en las secciones siguientes de la misma vista.")
-body(doc, " El Plan de Acción traduce el diagnóstico en acciones con responsable y fechas. El Gantt compara la línea base con la fecha actual (reprogramaciones EF-12), muestra dependencias FS/SS y calcula el avance real.", "Plan de Acción Gantt:")
-image(doc, "guia-13-plan.png", 6.7)
-caption(doc, "Plan de Acción (M9): cronograma, línea base y avance; la tabla de dependencias continúa en la misma vista.")
-box(doc, "Matriz 10/10", "Sin matriz 10/10 y R5 cerrada no se puede emitir el reporte. La emisión es idempotente: si ya existe un folio, la plataforma devuelve el documento y una URL nueva; no genera un PDF duplicado. La firma NOM-151 permanece deshabilitada hasta la activación institucional (NOM151_ENABLED=false).", "F5EFEA", WINE)
-
-
+image(doc, "guia-14-reporte.png", 6.7)
+caption(doc, "M9: consolidado por marco, matriz de completitud y acceso a la emisión.")
+h2(doc, "Checklist de aceptación TdR §2.5")
+body(doc, " La matriz 10/10 no se sustituye: el checklist es una condición adicional. Cada criterio se marca con usuario y fecha; el reporte no se emite mientras falte uno. Si intentas emitir, el servidor responde 409 con la lista de criterios pendientes y la interfaz los muestra.", "Criterios:")
+bullets(doc, [
+    "1. Portada y firmas de los cuatro participantes · PDF firmado.",
+    "2. Objeto, alcance de 12 meses y versión del instrumento IVOH.",
+    "3. Resumen ejecutivo ≤ 2 cuartillas con IVOH, radial, hallazgos y cartera.",
+    "4. Antecedentes: empresa, planta, proceso y fuentes/destino de descargas.",
+    "5. Análisis sectorial con SCIAN y fuentes oficiales públicas.",
+    "6. Metodología: fases, V1–V3, R1–R5, documentación y muestreo.",
+    "7. Balance hídrico con diagrama, volúmenes, calidad y brecha.",
+    "8. Laboratorio: custodia, informe acreditado y norma aplicable.",
+    "9. Cumplimiento: concesiones, permisos, descarga y viabilidad de reúso.",
+    "10. Evaluación IVOH: 44 preguntas, ficha de 6 factores, cálculo, semáforo y radial.",
+    "11. Conclusiones verificables (máximo seis) con riesgos y oportunidades.",
+    "12. Plan de Acción priorizado con ficha, ahorro, CAPEX/OPEX, retorno e indicadores.",
+    "13. Anexos I–V (y VI en su caso) rotulados y referenciados.",
+])
+image(doc, "guia-15-reporte-aceptacion.png", 4.2)
+caption(doc, "M9: checklist de aceptación TdR §2.5, estado n/13 y botón Emitir deshabilitado mientras falte un criterio.")
+box(doc, "Matriz 10/10 + 13/13", "Sin matriz 10/10, R5 cerrada y 13/13 criterios no se puede emitir. La emisión es idempotente: si ya existe un folio, la plataforma devuelve el documento y una URL nueva, sin generar un PDF duplicado. La firma NOM-151 permanece deshabilitada hasta la activación institucional (NOM151_ENABLED=false).", "F5EFEA", WINE)
+h2(doc, "Ficha de acción priorizada")
+body(doc, " El Plan de Acción traduce el diagnóstico en acciones con prioridad, indicador, meta y responsable por rol. El editor de la ficha está en la vista del Plan/Gantt; los campos nuevos se muestran también en la tabla accesible y en la exportación.", "Campos de la ficha:")
+fields_table(doc, [
+    ("Prioridad", "alta / media / baja", "Ordena la cartera; no altera el Gantt ni la dependencia FS/SS."),
+    ("Indicador", "Texto", "Indicador de verificación; incluye línea base y frecuencia en la descripción."),
+    ("Meta", "Texto", "Resultado verificable y fecha objetivo."),
+    ("Responsable (rol)", "Texto · rol", "Área o rol responsable; no capturar nombres ni datos personales."),
+])
+image(doc, "guia-16-plan.png", 6.7)
+caption(doc, "M9: Plan de Acción Gantt con línea base, fechas actuales y ficha priorizada.")
+image(doc, "guia-17-plan-editor.png", 5.5)
+caption(doc, "M9: editor de la ficha de acción (prioridad, indicador, meta y responsable_rol).")
+h2(doc, "Fuentes oficiales TdR §5.8")
+body(doc, " El catálogo de fuentes oficiales está disponible en M9 para el equipo técnico. La empresa no puede consultarlo desde la plataforma y el catálogo no ejecuta scraping ni descarga datos: sólo orienta la búsqueda en portales públicos.", "Fuentes principales:")
+t = doc.add_table(rows=1, cols=3)
+t.style = "Table Grid"
+for i, title in enumerate(("Fuente", "Dependencia", "Uso en el reporte")):
+    c = t.rows[0].cells[i]
+    c.text = ""
+    rr = c.paragraphs[0].add_run(title)
+    rr.bold = True
+    rr.font.size = Pt(9)
+    rr.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
+    shade(c, WINE_HEX)
+for row in [
+    ("SCIAN; Censos Económicos; DENUE; EMIM/BIE; ETEF", "INEGI", "Clasificación, tamaño, presencia, coyuntura y comercio exterior"),
+    ("Data México", "Secretaría de Economía", "Contexto económico y comparación"),
+    ("Datos abiertos", "IMSS", "Empleo formal del subsector"),
+    ("SINA; Estadísticas del Agua; REPDA; SIGA", "CONAGUA", "Contexto hídrico, uso industrial, concesiones y cuenca"),
+    ("RETC e INECC", "SEMARNAT", "Descargas y presión regulatoria"),
+    ("Programa Estatal de Desarrollo", "Gobierno de Tamaulipas", "Prioridades sectoriales estatales"),
+]:
+    cells = t.add_row().cells
+    for i, value in enumerate(row):
+        cells[i].text = value
+        cells[i].paragraphs[0].runs[0].font.size = Pt(8.5)
+        if i == 0:
+            cells[i].paragraphs[0].runs[0].bold = True
+doc.add_paragraph()
+box(doc, "Trazabilidad de fuentes", "Cada dato del reporte se cita con institución, producto, periodo, unidad y fecha de consulta. La ausencia de un dato se declara como limitación; no se imputan ni extrapolan cifras. El catálogo no expone URLs ejecutables ni contenido propietario.", "F5EFEA", WINE)
 
 # M12
 h1(doc, "M12 · Aula MD-OHI e insignias", "Programa")
@@ -650,13 +813,13 @@ bullets(doc, [
     "Consulta el resultado y descarga la insignia OB3.",
     "Comparte el folio de verificación; no publiques el JSON de la insignia con datos personales.",
 ])
-image(doc, "guia-14-aula.png", 6.7)
+image(doc, "guia-18-aula.png", 6.7)
 caption(doc, "Aula MD-OHI (M12): módulos, examen y acceso a la vitrina de insignias.")
 box(doc, "Regla de validación", "El examen se califica en el servidor. En el alcance MVP no hay límite de reintentos; cada intento queda auditado. La insignia se emite una vez aprobado y su verificación es pública mediante folio, sin exponer datos personales.", "F5EFEA", WINE)
 
 # M13
 h1(doc, "M13 · Tablero institucional CAP-01…04", "Dirección")
-image(doc, "guia-15-indicadores.png", 4.2)
+image(doc, "guia-19-indicadores.png", 4.2)
 caption(doc, "M13: tarjetas CAP-01…04 y desglose por corredor/sector con k-anonimato (k ≥ 3).")
 body(doc, " El tablero institucional presenta indicadores agregados y anonimizados para la toma de decisiones. Solo se muestran grupos con al menos 3 empresas distintas; los grupos pequeños se suprimen para proteger la identidad de las plantas.", "Flujo:")
 bullets(doc, [
@@ -670,15 +833,110 @@ box(doc, "Privacidad", "El tablero no expone razón social, RFC, IDs de empresa,
 
 
 
+doc.add_page_break()
+h1(doc, "Mapa de módulos y roles", "Referencia rápida")
+body(doc, " Esta tabla resume qué hace cada módulo, qué rol lo opera y qué evidencia deja en el expediente. Úsala para ubicar una tarea o para explicar el alcance a la empresa antes de la reunión R1.", "Para qué sirve:")
+t = doc.add_table(rows=1, cols=4)
+t.style = "Table Grid"
+for i, title in enumerate(("Módulo", "Propósito", "Rol principal", "Evidencia")):
+    c = t.rows[0].cells[i]
+    c.text = ""
+    rr = c.paragraphs[0].add_run(title)
+    rr.bold = True
+    rr.font.size = Pt(8.5)
+    rr.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
+    shade(c, WINE_HEX)
+for row in [
+    ("M1", "Empresa y planta", "Coordinación", "Razón social y domicilio"),
+    ("M2/M11", "Diagnóstico, fases e hitos", "Coordinación", "Kanban y reprogramaciones"),
+    ("M3", "Checklist documental", "Equipo técnico", "Documentos con folio/hash"),
+    ("M4", "CAT digital", "Equipo técnico", "Respuestas del cuestionario"),
+    ("M5", "Inventario IIH", "Equipo técnico", "Activos y verificación V1"),
+    ("M6", "Balance Hídrico Enriquecido", "Equipo técnico", "12 meses de flujo y brecha"),
+    ("M7", "Muestreo y custodia", "Equipo técnico", "Cadena de custodia 3/3 y laboratorio"),
+    ("M8", "Cuestionario IVOH por áreas", "Coordinación/equipo", "44 preguntas, evidencia y R4"),
+    ("M9", "Reporte, aceptación y Plan", "Coordinación", "PDF, checklist 13/13 y Gantt"),
+    ("M10", "Bitácora operativa", "Coordinación/equipo", "Fichas V1–V3 y R1–R5"),
+    ("M12", "Aula e insignias", "Participantes", "Examen y OB3"),
+    ("M13", "Tablero institucional", "Dirección/observador", "CAP-01…04 agregados"),
+]:
+    cells = t.add_row().cells
+    for i, value in enumerate(row):
+        cells[i].text = value
+        cells[i].paragraphs[0].runs[0].font.size = Pt(8.5)
+        if i == 0:
+            cells[i].paragraphs[0].runs[0].bold = True
+            cells[i].paragraphs[0].runs[0].font.color.rgb = WINE
+doc.add_paragraph()
+
+doc.add_page_break()
+h1(doc, "Glosario y criterios de evidencia", "Anexo A")
+glossary = [
+    ("IVOH", "Índice de Valor de Oportunidad Hídrica; se calcula con 44 preguntas y seis factores."),
+    ("Rúbrica", "Descriptor de cuatro niveles (0–2, 3–5, 6–8, 9–10) que orienta el puntaje."),
+    ("Evidencia", "Documento, medición u observación que permite verificar una respuesta; no es una opinión."),
+    ("BHE", "Balance Hídrico Enriquecido de doce meses; su brecha no debe superar 10 %."),
+    ("R4", "Reunión de validación del IVOH; incluye cinco verificaciones de coherencia."),
+    ("Acta R4", "Snapshot inmutable de seis evaluaciones y del IVOH validado."),
+    ("TdR", "Términos de Referencia del Reporte de Diagnóstico MD-OHI."),
+    ("Aceptación", "Lista de 13 criterios del TdR §2.5 que se suman a la matriz 10/10."),
+    ("Ficha de acción", "Acción priorizada con indicador, meta, ahorro, CAPEX/OPEX, retorno y responsable."),
+    ("Fuente oficial", "Producto público de INEGI, CONAGUA, SEMARNAT, IMSS, Secretaría de Economía o Gobierno de Tamaulipas."),
+    ("PII", "Dato personal identificable; no debe capturarse en evidencia, fichas, notas ni bitácoras."),
+    ("k-anonimato", "Regla de M13: no se muestran grupos con menos de 3 empresas."),
+]
+for term, definition in glossary:
+    p = doc.add_paragraph()
+    r = p.add_run(term + ": ")
+    r.bold = True
+    r.font.color.rgb = WINE
+    p.add_run(definition)
+    p.paragraph_format.space_after = Pt(2)
+
+doc.add_page_break()
+h1(doc, "Buenas prácticas de evidencia y privacidad", "Anexo B")
+body(doc, " La calidad del diagnóstico depende de la evidencia, no del volumen de texto. Una referencia breve, localizable y sin datos personales vale más que una captura extensa. Aplica estas reglas en M4–M9 y en la bitácora.", "Principio:")
+bullets(doc, [
+    "Usa un identificador estable (folio, documento, medición, foto) y describe dónde se localiza.",
+    "No pegues nombres, correos, teléfonos, RFC, CURP, coordenadas de personas ni datos de salud.",
+    "Una evidencia por pregunta es suficiente; si requiere varias, sepáralas con punto y coma.",
+    "No inventes cifras ni extrapoles datos oficiales; si falta un dato, declara la limitación.",
+    "Cita la fuente con institución, producto, periodo y unidad; registra la fecha de consulta.",
+    "En M8, el puntaje debe ser coherente con la rúbrica y con la evidencia; R4 revisa esa coherencia.",
+    "En M9, distingue matriz 10/10 (documentos) de checklist 13/13 (aceptación editorial).",
+])
+box(doc, "Qué no hacer", "No subas expedientes con datos reales a entornos de prueba; no compartas tu sesión; no uses la evidencia para almacenar información comercial sensible sin autorización. La plataforma aplica RLS por tenant, pero la responsabilidad de la captura es del equipo.", "FFE8E8", WINE)
+
+doc.add_page_break()
+h1(doc, "Checklist de cierre del expediente", "Anexo C")
+body(doc, " Antes de la reunión R5 y de solicitar la emisión, revisa esta lista con la coordinación. Cada punto debe tener evidencia localizable en la plataforma.", "Cierre:")
+bullets(doc, [
+    "Empresa y planta creadas en M1, con domicilio y organismo operador.",
+    "Diagnóstico en fase 6, con hitos y reprogramaciones justificadas.",
+    "Checklist documental completo y documentos con folio/hash.",
+    "CAT validado en R2 y sin respuestas obligatorias pendientes.",
+    "IIH verificado en V1, con activos y capacidades consistentes.",
+    "BHE de 12 meses validado en R3 y brecha ≤ 10 % o justificación documentada.",
+    "Muestras con cadena de custodia 3/3 y resultados de laboratorio.",
+    "Bitácoras V1–V3 y R1–R5 cerradas dentro de 24 h.",
+    "Cuestionario IVOH 44/44, evidencia por pregunta, checklist R4 5/5 y acta validada.",
+    "Plan de Acción con fichas priorizadas, responsables por rol e indicadores.",
+    "Matriz 10/10 y checklist de aceptación TdR 13/13.",
+    "Ficha R5 cerrada, PDF emitido con folio -R1 y SHA-256 verificado.",
+])
+box(doc, "Antes de emitir", "Si cualquiera de los puntos anteriores falta, no fuerces la emisión: el servidor devolverá 409 y la lista de pendientes. Corrige la causa, vuelve a validar y conserva la trazabilidad de la corrección.", "F5EFEA", WINE)
+
 # Anexo
 h1(doc, "Solución rápida de bloqueos", "Anexo")
 problems = [
     ("No puedo iniciar sesión", "Verifica correo institucional y 2FA. Si el error persiste, contacta a la Coordinación SRHDS; no compartas tu contraseña."),
     ("No aparece mi organización", "La organización se toma del token. Cierra sesión, vuelve a entrar y confirma que el alta de usuario esté activa."),
-    ("El botón de emisión está deshabilitado", "La matriz no está 10/10, falta R5, no eres coordinación o estás sin conexión. Revisa los faltantes en la matriz."),
+    ("El botón de emisión está deshabilitado", "La matriz no está 10/10, falta R5, el checklist TdR no está 13/13, no eres coordinación o estás sin conexión. Revisa los faltantes y los criterios pendientes."),
     ("La reprogramación no se guarda", "Falta la ficha del hito cerrada, la justificación tiene menos de 20 caracteres o la fecha sale del calendario de seis semanas."),
     ("El balance BHE supera 10 %", "Revisa caudales y unidades; corrige las mediciones o documenta la justificación. No fuerces la validación."),
     ("El dictamen de laboratorio está bloqueado", "Faltan transferencias de custodia firmadas. Completa las 3 firmas y vuelve a intentar."),
+    ("El IVOH no me deja validar R4", "Faltan respuestas con evidencia (44/44), BHE validado R3, ficha BIT-R4 cerrada o las 5 verificaciones R4. Revisa el progreso y el checklist."),
+    ("El checklist de aceptación no pasa de 13/13", "El catálogo exige los 13 criterios y el reporte no puede estar ya emitido. Si el reporte se emitió, el checklist queda inmutable."),
     ("Trabajo sin conexión", "CAT requiere conexión para abrir el formulario y cargar el banco; no hay banco de preguntas offline. Si la red falla con el formulario ya cargado, la respuesta se encola y sincroniza, sin gates offline. BHE, IIH y el resto de formularios requieren conexión. Emisión de reporte, reprogramación, M7, M12, M13 y NOM-151 también."),
     ("La tabla institucional no muestra mi grupo", "El grupo tiene menos de 3 empresas y fue suprimido por k-anonimato. Es el comportamiento esperado de privacidad."),
 ]
@@ -694,7 +952,7 @@ doc.add_paragraph()
 box(doc, "Soporte", "Coordina cualquier incidencia con la Coordinación SRHDS y el equipo UCI. Conserva el folio del diagnóstico y la hora del error; no envíes capturas con datos personales ni credenciales.", "F5EFEA", TEAL)
 p = doc.add_paragraph()
 p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-r = p.add_run("HIDRIA · Guía Práctica del Usuario v1.0 · SRHDS · UCI")
+r = p.add_run("HIDRIA · Guía Práctica del Usuario v1.1 · SRHDS · UCI")
 r.font.size = Pt(8)
 r.font.color.rgb = RGBColor(0x99, 0x99, 0x99)
 r.italic = True
