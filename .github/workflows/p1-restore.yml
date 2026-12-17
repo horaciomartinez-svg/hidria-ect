@@ -65,6 +65,14 @@ jobs:
           echo "migraciones_registradas=$count"
           test "$count" = "61"
 
+      - name: Verificar idempotencia de la migración 61 (aplicar dos veces)
+        run: |
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261217000000_p1_responsable_rol_check.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261217000000_p1_responsable_rol_check.sql
+          count=$(psql "$DB_URL" -tAc "select count(*) from pg_constraint where conname='action_plan_items_responsable_rol_check'")
+          echo "constraint_count=$count"
+          test "$count" = "1"
+
       - name: Aplicar snapshot m61 completo sobre esquema público limpio
         run: |
           psql "$DB_URL" -v ON_ERROR_STOP=1 -c 'drop schema public cascade; create schema public;'
@@ -139,6 +147,10 @@ jobs:
           } >> "$GITHUB_ENV"
           echo "--- diagnóstico post-reinicio ---"
           psql "$DB_URL" -tAc "select 'profiles', count(*) from public.profiles union all select 'auth_users', count(*) from auth.users union all select 'orgs', count(*) from public.organizations union all select 'hook_fn', count(*) from pg_proc where proname='custom_access_token_hook' union all select 'hook_priv', case when has_function_privilege('supabase_auth_admin','public.custom_access_token_hook(jsonb)','execute') then 1 else 0 end;" | tee /tmp/p1-diagnostico.log
+          echo "--- hook directo (usuario sintético) ---" | tee -a /tmp/p1-diagnostico.log
+          psql "$DB_URL" -tAc "select public.custom_access_token_hook(jsonb_build_object('user_id',(select user_id from public.profiles limit 1),'claims','{}'::jsonb));" | tee -a /tmp/p1-diagnostico.log
+          echo "--- IDs sintéticos ---" | tee -a /tmp/p1-diagnostico.log
+          psql "$DB_URL" -tAc "select user_id::text from public.profiles order by 1;" | tee -a /tmp/p1-diagnostico.log
 
       - name: Validar JWT/claims, RLS tenant, Storage privado y Realtime privado
         run: |

@@ -2,9 +2,11 @@
 begin;
 select plan(13);
 
--- Idempotencia: aplicar la migración 61 dos veces dentro de la misma transacción.
-\ir ../migrations/20261217000000_p1_responsable_rol_check.sql
-\ir ../migrations/20261217000000_p1_responsable_rol_check.sql
+-- Idempotencia: mismas sentencias de la migración 61 aplicadas dos veces dentro de la transacción.
+alter table public.action_plan_items drop constraint if exists action_plan_items_responsable_rol_check;
+alter table public.action_plan_items add constraint action_plan_items_responsable_rol_check check (responsable_rol is null or char_length(responsable_rol) <= 80);
+alter table public.action_plan_items drop constraint if exists action_plan_items_responsable_rol_check;
+alter table public.action_plan_items add constraint action_plan_items_responsable_rol_check check (responsable_rol is null or char_length(responsable_rol) <= 80);
 
 insert into public.organizations (id,name,org_type) values
   ('a7000000-0000-4000-8000-0000000000a1','Org P1','srhds');
