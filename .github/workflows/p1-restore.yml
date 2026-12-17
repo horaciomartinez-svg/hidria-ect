@@ -109,7 +109,8 @@ jobs:
 
       - name: Auth setup (signup + perfiles sintéticos; hook aún desactivado)
         run: |
-          node scripts/p1/verify_supabase_local.mjs setup | tee -a /tmp/p1-evidence.log
+          set -o pipefail
+          node scripts/p1/verify_supabase_local.mjs setup 2>&1 | tee -a /tmp/p1-evidence.log
 
       - name: Activar custom_access_token_hook y reiniciar Auth
         run: |
@@ -129,15 +130,20 @@ jobs:
           supabase status -o env > /tmp/supabase.env
           ANON_KEY=$(grep -E '^ANON_KEY=' /tmp/supabase.env | head -n1 | cut -d= -f2- | tr -d '"')
           SERVICE_ROLE_KEY=$(grep -E '^SERVICE_ROLE_KEY=' /tmp/supabase.env | head -n1 | cut -d= -f2- | tr -d '"')
+          DB_URL=$(grep -E '^DB_URL=' /tmp/supabase.env | head -n1 | cut -d= -f2- | tr -d '"')
           {
             echo "SUPABASE_URL=http://127.0.0.1:54321"
             echo "SUPABASE_ANON_KEY=$ANON_KEY"
             echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
+            echo "SUPABASE_DB_URL=$DB_URL"
           } >> "$GITHUB_ENV"
+          echo "--- diagnóstico post-reinicio ---"
+          psql "$DB_URL" -tAc "select 'profiles', count(*) from public.profiles union all select 'auth_users', count(*) from auth.users union all select 'orgs', count(*) from public.organizations union all select 'hook_fn', count(*) from pg_proc where proname='custom_access_token_hook' union all select 'hook_priv', case when has_function_privilege('supabase_auth_admin','public.custom_access_token_hook(jsonb)','execute') then 1 else 0 end;" | tee /tmp/p1-diagnostico.log
 
       - name: Validar JWT/claims, RLS tenant, Storage privado y Realtime privado
         run: |
-          node scripts/p1/verify_supabase_local.mjs verify | tee -a /tmp/p1-evidence.log
+          set -o pipefail
+          node scripts/p1/verify_supabase_local.mjs verify 2>&1 | tee -a /tmp/p1-evidence.log
 
       - name: Limpieza de contenedores y artefactos de evidencia
         if: always()
@@ -145,6 +151,7 @@ jobs:
           supabase stop --no-backup || true
           cp /tmp/p1-evidence.log /tmp/p1-evidence-final.log 2>/dev/null || true
           cp /tmp/p1-counts.log /tmp/p1-counts-final.log 2>/dev/null || true
+          cp /tmp/p1-diagnostico.log /tmp/p1-diagnostico-final.log 2>/dev/null || true
 
       - name: Subir evidencia (sin secretos)
         if: always()
@@ -154,5 +161,6 @@ jobs:
           path: |
             /tmp/p1-evidence-final.log
             /tmp/p1-counts-final.log
+            /tmp/p1-diagnostico-final.log
           retention-days: 30
           if-no-files-found: warn
