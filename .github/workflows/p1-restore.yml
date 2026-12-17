@@ -8,6 +8,11 @@ on:
         required: true
         default: 'snapshot-m61-20261217'
         type: string
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/p1-restore.yml'
+      - 'scripts/p1/**'
 
 permissions:
   contents: read
@@ -39,7 +44,7 @@ jobs:
       - name: Descargar snapshot m61 (release asset, fuera de Git)
         env:
           GH_TOKEN: ${{ github.token }}
-          SNAPSHOT_TAG: ${{ inputs.snapshot_tag }}
+          SNAPSHOT_TAG: ${{ inputs.snapshot_tag || 'snapshot-m61-20261217' }}
         run: |
           mkdir -p /tmp/p1-snapshot
           gh release download "$SNAPSHOT_TAG" --pattern 'snapshot_produccion_base_m61_*.sql' --dir /tmp/p1-snapshot
