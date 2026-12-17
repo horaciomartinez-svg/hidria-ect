@@ -1,0 +1,153 @@
+name: P1 Restore (Supabase local oficial)
+
+on:
+  workflow_dispatch:
+    inputs:
+      snapshot_tag:
+        description: 'Tag de release que contiene el snapshot m61 (asset .sql)'
+        required: true
+        default: 'snapshot-m61-20261217'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  restore:
+    name: Restauración m61 + plataforma (Auth/PostgREST/Storage/Realtime)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Supabase CLI 3.0.0
+        uses: supabase/setup-cli@v1
+        with:
+          version: 3.0.0
+
+      - name: Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Inicializar configuración local
+        run: supabase init
+
+      - name: Descargar snapshot m61 (release asset, fuera de Git)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SNAPSHOT_TAG: ${{ inputs.snapshot_tag }}
+        run: |
+          mkdir -p /tmp/p1-snapshot
+          gh release download "$SNAPSHOT_TAG" --pattern 'snapshot_produccion_base_m61_*.sql' --dir /tmp/p1-snapshot
+          ls -l /tmp/p1-snapshot
+          sha256sum /tmp/p1-snapshot/*.sql
+
+      - name: Levantar Supabase local
+        run: supabase start
+
+      - name: Aplicar migraciones en base limpia y registrar historial (61)
+        run: |
+          supabase db reset
+          supabase status -o env > /tmp/supabase.env
+          DB_URL=$(grep -E '^DB_URL=' /tmp/supabase.env | head -n1 | cut -d= -f2- | tr -d '"')
+          test -n "$DB_URL"
+          echo "DB_URL=$DB_URL" >> "$GITHUB_ENV"
+          count=$(psql "$DB_URL" -tAc "select count(*) from supabase_migrations.schema_migrations")
+          echo "migraciones_registradas=$count"
+          test "$count" = "61"
+
+      - name: Aplicar snapshot m61 completo sobre esquema público limpio
+        run: |
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -c 'drop schema public cascade; create schema public;'
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/p1-snapshot/snapshot_produccion_base_m61_*.sql > /tmp/p1-snapshot-apply.log 2>&1
+          echo "snapshot aplicado; errores=$(grep -c 'ERROR:' /tmp/p1-snapshot-apply.log || true)"
+          test "$(grep -c 'ERROR:' /tmp/p1-snapshot-apply.log || true)" = "0"
+
+      - name: Verificar conteos, RLS y restricción m61
+        run: |
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -tAc "
+            select 'tables', count(*) from pg_tables where schemaname='public'
+            union all select 'rls', count(*) from pg_tables where schemaname='public' and rowsecurity
+            union all select 'migrations', count(*) from supabase_migrations.schema_migrations
+            union all select 'ivoh_questions', count(*) from public.ivoh_questions
+            union all select 'ivoh_area_factors', count(*) from public.ivoh_area_factors
+            union all select 'report_acceptance_items', count(*) from public.report_acceptance_items
+            union all select 'normative_limits', count(*) from public.normative_limits
+            union all select 'cat_items', count(*) from public.cat_items
+            union all select 'course_modules', count(*) from public.course_modules
+            union all select 'quiz_questions', count(*) from public.quiz_questions
+            union all select 'diagnostics', count(*) from public.diagnostics
+            union all select 'audit_log', count(*) from public.audit_log
+            union all select 'responsable_rol_check', count(*) from pg_constraint where conname='action_plan_items_responsable_rol_check';
+          " | tee /tmp/p1-counts.log
+          test "$(psql "$DB_URL" -tAc "select count(*) from pg_constraint where conname='action_plan_items_responsable_rol_check'")" = "1"
+
+      - name: Exportar configuración local al entorno de validación
+        run: |
+          supabase status -o env > /tmp/supabase.env
+          for name in ANON_KEY SERVICE_ROLE_KEY API_URL; do
+            value=$(grep -E "^${name}=" /tmp/supabase.env | head -n1 | cut -d= -f2- | tr -d '"')
+            if [ -z "$value" ]; then echo "::error::Falta $name en supabase status"; cut -d= -f1 /tmp/supabase.env | sort; exit 1; fi
+            echo "$value" | sed 's/^/::add-mask::/' || true
+          done
+          ANON_KEY=$(grep -E '^ANON_KEY=' /tmp/supabase.env | head -n1 | cut -d= -f2- | tr -d '"')
+          SERVICE_ROLE_KEY=$(grep -E '^SERVICE_ROLE_KEY=' /tmp/supabase.env | head -n1 | cut -d= -f2- | tr -d '"')
+          {
+            echo "SUPABASE_URL=http://127.0.0.1:54321"
+            echo "SUPABASE_ANON_KEY=$ANON_KEY"
+            echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
+          } >> "$GITHUB_ENV"
+
+      - name: Auth setup (signup + perfiles sintéticos; hook aún desactivado)
+        run: |
+          node scripts/p1/verify_supabase_local.mjs setup | tee -a /tmp/p1-evidence.log
+
+      - name: Activar custom_access_token_hook y reiniciar Auth
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('supabase/config.toml')
+          s = p.read_text(encoding='utf-8')
+          old = '# [auth.hook.custom_access_token]\n# enabled = true\n# uri = "pg-functions://<database>/<schema>/<hook_name>"'
+          new = '[auth.hook.custom_access_token]\nenabled = true\nuri = "pg-functions://postgres/public/custom_access_token_hook"'
+          if old not in s:
+              raise SystemExit('No se encontró el bloque custom_access_token en config.toml')
+          p.write_text(s.replace(old, new, 1), encoding='utf-8')
+          print('hook configurado')
+          PY
+          supabase stop
+          supabase start
+          supabase status -o env > /tmp/supabase.env
+          ANON_KEY=$(grep -E '^ANON_KEY=' /tmp/supabase.env | head -n1 | cut -d= -f2- | tr -d '"')
+          SERVICE_ROLE_KEY=$(grep -E '^SERVICE_ROLE_KEY=' /tmp/supabase.env | head -n1 | cut -d= -f2- | tr -d '"')
+          {
+            echo "SUPABASE_URL=http://127.0.0.1:54321"
+            echo "SUPABASE_ANON_KEY=$ANON_KEY"
+            echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
+          } >> "$GITHUB_ENV"
+
+      - name: Validar JWT/claims, RLS tenant, Storage privado y Realtime privado
+        run: |
+          node scripts/p1/verify_supabase_local.mjs verify | tee -a /tmp/p1-evidence.log
+
+      - name: Limpieza de contenedores y artefactos de evidencia
+        if: always()
+        run: |
+          supabase stop --no-backup || true
+          cp /tmp/p1-evidence.log /tmp/p1-evidence-final.log 2>/dev/null || true
+          cp /tmp/p1-counts.log /tmp/p1-counts-final.log 2>/dev/null || true
+
+      - name: Subir evidencia (sin secretos)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p1-restore-evidence
+          path: |
+            /tmp/p1-evidence-final.log
+            /tmp/p1-counts-final.log
+          retention-days: 30
+          if-no-files-found: warn
