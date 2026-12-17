@@ -75,7 +75,7 @@ jobs:
 
       - name: Aplicar snapshot m61 completo sobre esquema público limpio
         run: |
-          psql "$DB_URL" -v ON_ERROR_STOP=1 -c 'drop schema public cascade; create schema public;'
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -c 'drop schema public cascade; create schema public; grant usage on schema public to anon, authenticated, service_role, supabase_auth_admin;'
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/p1-snapshot/snapshot_produccion_base_m61_*.sql > /tmp/p1-snapshot-apply.log 2>&1
           echo "snapshot aplicado; errores=$(grep -c 'ERROR:' /tmp/p1-snapshot-apply.log || true)"
           test "$(grep -c 'ERROR:' /tmp/p1-snapshot-apply.log || true)" = "0"
