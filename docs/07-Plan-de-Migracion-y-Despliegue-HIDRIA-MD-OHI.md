@@ -71,7 +71,7 @@
 
 | Elemento | Estado |
 |---|---|
-| Repo/BD | `main` con BD=repo=**60**; 0 PRs abiertos |
+| Repo/BD | `main` con BD=repo=**61**; 0 PRs abiertos |
 | PWA | `https://hidria-staging.pages.dev` (HTTP 200, HTTPS, manifest/SW) |
 | Supabase | `zucalshlfcxejpukshxl` — **PRODUCCIÓN DEL PILOTO** desde 2026-12-17 (antes dev/staging sintético); 60 migraciones, 0 filas transaccionales |
 | Edge Functions | **11 ACTIVE** (EF-01…EF-10, EF-12); EF-11/EF-13 **404** (pendientes de fase posterior) |
@@ -219,7 +219,7 @@ Job **dry-run** (no borra) y runbook operativo; nunca toca objetos `registered`/
 | Fecha de declaración | **2026-12-17** |
 | Proyecto Supabase | **`zucalshlfcxejpukshxl`** (us-east-1, PostgreSQL 17) |
 | Estado declarado | **PRODUCCIÓN DEL PILOTO** |
-| Línea base | **Migración 60** (`20261206030000_u4_tdr_report_cierre.sql`); BD=repo=60 |
+| Línea base vigente | **Migración 61** (`20261217000000_p1_responsable_rol_check.sql`); BD=repo=61 (m60 conservada como histórica) |
 | Filas transaccionales | **0** (auth.users, diagnostics, documents, IVOH, aceptación, emisiones, muestras, laboratorio, auditoría) |
 | Catálogos | IVOH 44/6, aceptación 13, límites 20, CAT 47, aula 8, quiz 14 |
 | RLS | **58/58 tablas públicas** con RLS; 135 políticas |
@@ -240,16 +240,17 @@ No hay proyecto E2/staging dedicado: las pruebas de desarrollo se ejecutan en Su
 
 | Dato | Valor |
 |---|---|
-| Snapshot | `C:\Proyectos\hidria_backups\snapshot_produccion_base_m60_20261217.sql` |
-| Manifiesto | `C:\Proyectos\hidria_backups\snapshot_produccion_base_m60_20261217.manifest.json` |
-| Tamaño | **675,290 bytes** |
-| SHA-256 | **`ff39f1971c9bb4504a72fd29843b5c73f54c5032365ec557f0308de542553c15`** |
-| Contenido | 60 migraciones (DDL) + 16 tablas de catálogo (datos); 58 tablas públicas; `auth.users=0` |
-| Fuera de Git | Sí; no debe versionarse (puede contener metadatos operativos) |
+| Snapshot vigente | `C:\Proyectos\hidria_backups\snapshot_produccion_base_m61_20261217.sql` |
+| Manifiesto | `C:\Proyectos\hidria_backups\snapshot_produccion_base_m61_20261217.manifest.json` |
+| Tamaño | **676,256 bytes** |
+| SHA-256 | **`8290b1523b206f2c5d5cad84d8df2f67508b99cbee9a5e598fddbaaaa34bf2b2`** |
+| Contenido | 61 migraciones (DDL) + 16 tablas de catálogo (datos); 58 tablas públicas; `auth.users=0`; incluye `action_plan_items_responsable_rol_check` (m61) |
+| Fuera de Git | Sí; no debe versionarse. Copia reproducible como asset del release `snapshot-m61-20261217` (fuera del árbol Git) |
+| Histórico m60 | `snapshot_produccion_base_m60_20261217.sql` · 675,290 bytes · SHA-256 `ff39f1971c9bb4504a72fd29843b5c73f54c5032365ec557f0308de542553c15` (P0; no usar como rollback vigente) |
 
-**Método:** snapshot lógico: DDL idempotente de las 60 migraciones versionadas + datos de las tablas públicas extraídos del remoto por Management API SQL. Se ajustó la ausencia remota de `action_plan_items_responsable_rol_check` para que el snapshot reproduzca el estado real. **Limitación:** la red de ejecución bloquea 5432/6543, por lo que no se usó `pg_dump` nativo; los esquemas de plataforma (`auth`, `storage`, `realtime`, extensiones) los provee Supabase y no se incluyen en el archivo.
+**Método:** snapshot lógico: DDL idempotente de las 61 migraciones versionadas + datos de las tablas públicas extraídos del remoto por Management API SQL. **Limitación:** la red del host de ejecución bloquea 5432/6543, por lo que no se usó `pg_dump` nativo; los esquemas de plataforma (`auth`, `storage`, `realtime`, extensiones) los provee Supabase y no se incluyen en el archivo.
 
-**Prueba de restauración (2026-12-17):** el host no tiene Docker/WSL (`supabase start` falla con `docker: command not found`). Se restauró en PostgreSQL 19.0 local (`127.0.0.1:55432`) con bootstrap de `auth`/`realtime`/roles/`supabase_realtime`. Resultado: **0 errores**, 58 tablas, 58 RLS, 135 políticas, 136 índices, 79 triggers, 109 check constraints, catálogos 44/6/13/20/47/8/14 y 0 filas transaccionales, coincidentes con el remoto. **Pendiente antes del arranque:** repetir la restauración en Supabase local oficial con Docker.
+**Prueba de restauración oficial (2026-12-17, P1):** workflow `P1 Restore (Supabase local oficial)` (run `50144116626`, Ubuntu 24.04, Supabase CLI 3.0.0): `supabase start` → `supabase db reset` (61 migraciones) → base pública limpia → snapshot m61 → 0 errores. Resultado: 58 tablas, 58 RLS, 61 migraciones, catálogos 44/6/13/20/47/8/14, 0 filas transaccionales, `action_plan_items_responsable_rol_check=1`. Se validó la plataforma: Auth signup + login con `custom_access_token_hook` (claims `organization_id`/`tenant_id`/`global_role`), PostgREST con RLS por tenant (A ve solo A; B ve solo B), Storage privado con presign de lectura de un objeto sintético, y suscripción a canal Realtime privado `user:{id}`. Limpieza: `auth.users=0`, `organizations=0`, `profiles=0`, objeto/bucket eliminados. Evidencia: `hidria_coding_team/reports/P1_restauracion_supabase_local.md`.
 
 **Procedimiento de rollback (resumen):** (1) declarar incidente y ventana; (2) detener escrituras del piloto; (3) restaurar el snapshot en un proyecto/base limpia con los esquemas de plataforma (o PITR si está contratado); (4) verificar conteos, RLS, catálogos y 0 filas no esperadas; (5) re-apuntar configuración si cambia el proyecto; (6) registrar decisión. El snapshot es el punto de rollback de la línea base m60; no sustituye los backups automáticos/PITR de Supabase.
 
@@ -353,6 +354,18 @@ Ventanas: despliegues a piloto en horario hábil acordado (martes/jueves, ≤ 30
 
 *Fin del plan. La ejecución real de cada runbook queda registrada (quién, cuándo, evidencia) en el registro de despliegues del repo; este documento se actualiza cuando cambie el stack o los proveedores.*
 
+### 5.9.5 Decisión de plan gratuito y continuidad
+
+**Decisión del Product Owner (2026-12-17):** el proyecto `zucalshlfcxejpukshxl` permanece en el **plan gratuito de Supabase** como producción del piloto. Se acepta el riesgo de **pausa por inactividad** del proyecto.
+
+**Mitigación acordada:**
+
+1. **Actividad programada semanal** en el proyecto (consulta/health autenticada o tarea supervisada de bajo impacto) para evitar la pausa por inactividad; no se cargan datos sintéticos ni se modifica el esquema.
+2. **Monitoreo del estado del proyecto** y alerta al equipo UCI/Coordinación; el estado se consulta por Management API. La restauración del proyecto ya fue probada en P0 (proyecto `INACTIVE` → `ACTIVE_HEALTHY`).
+3. **Revisión de plan como hito previo a escalar el piloto**: antes de ampliar el número de empresas o el padrón estatal, el PO revisa el plan contratado, backups/PITR, límites de conexión y la necesidad de un proyecto/staging dedicado.
+
+**Referencia:** acta de decisión del Product Owner; ver también `hidria_coding_team/reports/P0_verificacion_produccion.md` (restauración) y `P1_restauracion_supabase_local.md` (restauración oficial).
+
 ## Estado de migraciones (F3-03)
 
-- **BD=repo=60**; migraciones 57 (U1 banco IVOH), 58 (U2 EF-06 v2/gate R4), 59 (U3 candado checks R4) y 60 (U4 aceptación TdR/ficha de acción/fuentes) forward-only; `docs/02` intacto.
+- **BD=repo=61**; migraciones 57 (U1 banco IVOH), 58 (U2 EF-06 v2/gate R4), 59 (U3 candado checks R4), 60 (U4 aceptación TdR/ficha de acción/fuentes) y 61 (P1 restricción responsable_rol) forward-only; `docs/02` intacto.
