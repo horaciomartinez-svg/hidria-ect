@@ -1,6 +1,6 @@
 # HIDRIA-ECT — Informe de cierre Fase P0: re-basificación como producción (pre-piloto)
 
-**Fecha:** 2026-12-17 · **Rama:** `docs/p0-produccion-linea-base` · **Base:** `main@534173e`
+**Fecha:** 2026-12-17 · **Rama:** `docs/p0-produccion-linea-base` · **Base:** `main@3082c33` (incluye guía v1.1; línea base funcional U1–U4 en `534173e`)
 **Alcance:** operación y documentación. Sin migraciones nuevas, sin cambios en `app/` ni `supabase/functions/`, sin rotación de secretos.
 **Proyecto:** `zucalshlfcxejpukshxl` — **PRODUCCIÓN DEL PILOTO**.
 
@@ -168,4 +168,4 @@ P0 deja:
 | Prueba de restauración | Cumplida en PostgreSQL 19 con bootstrap; pendiente Supabase local oficial |
 | docs/07 §5.9 | Cumplido |
 | Sin secretos/PII; docs/02 intacto | Cumplido |
-| CI | Pendiente de runs |
+| CI | **8/8** en `2a1a4de` (runs `50123628851`/`50123619659`) |
