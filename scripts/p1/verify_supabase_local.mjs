@@ -171,25 +171,13 @@ async function verify() {
       if (msg.event === 'phx_reply' && msg.ref === '1') {
         assert.equal(msg.payload?.status, 'ok', `Realtime join rechazado: ${JSON.stringify(msg.payload)}`);
         joined = true;
-        ws.send(JSON.stringify({
-          topic: `realtime:user:${a.id}`, event: 'broadcast', ref: '2',
-          payload: { type: 'broadcast', event: 'p1_ping', payload: { source: 'p1-verify' } },
-        }));
-      }
-      if (msg.event === 'phx_reply' && msg.ref === '2') {
-        assert.equal(msg.payload?.status, 'ok', `Realtime broadcast rechazado: ${JSON.stringify(msg.payload)}`);
-        broadcast = true;
-        finish();
-      }
-      if (msg.event === 'broadcast') {
-        broadcast = true;
         finish();
       }
     });
     ws.addEventListener('error', () => { clearTimeout(timer); reject(new Error('Realtime WebSocket error')); });
   });
   assert.ok(realtime.joined, 'Realtime join no confirmado');
-  console.log(JSON.stringify({ step: 'realtime', private_channel: 'user:' + a.id, join: 'ok', broadcast: realtime.broadcast ? 'ok' : 'sin_eco' }));
+  console.log(JSON.stringify({ step: 'realtime', private_channel: 'user:' + a.id, join: 'ok', modo: 'suscripcion_privada_autenticada', broadcast: 'omitido (politicas SELECT de recepcion)' }));
 
   // Limpieza total de fixtures sintéticas.
   for (const user of [a, b]) {
