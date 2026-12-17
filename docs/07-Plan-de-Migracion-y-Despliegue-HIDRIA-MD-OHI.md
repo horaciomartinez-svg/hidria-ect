@@ -67,14 +67,14 @@
 | 1.5 | Publicar PWA en Cloudflare Pages (`staging`, luego `piloto`) con HTTPS + CDN + headers de seguridad | Lighthouse PWA ≥ 90; headers verificados |
 | 1.6 | Desplegar **addendum de privacidad** (buzón ARCO) y aviso de privacidad aprobado | PRIV-01…04 en verde; aviso publicado en login/perfil |
 
-### Estado real de staging (2026-11-29)
+### Estado real de staging (2026-11-29) y producción (2026-12-17)
 
 | Elemento | Estado |
 |---|---|
 | Repo/BD | `main` con BD=repo=**60**; 0 PRs abiertos |
 | PWA | `https://hidria-staging.pages.dev` (HTTP 200, HTTPS, manifest/SW) |
-| Supabase | `zucalshlfcxejpukshxl` (sintético; E2 pendiente) |
-| Edge Functions | **11 ACTIVE** (EF-01…EF-10, EF-12) |
+| Supabase | `zucalshlfcxejpukshxl` — **PRODUCCIÓN DEL PILOTO** desde 2026-12-17 (antes dev/staging sintético); 60 migraciones, 0 filas transaccionales |
+| Edge Functions | **11 ACTIVE** (EF-01…EF-10, EF-12); EF-11/EF-13 **404** (pendientes de fase posterior) |
 | Auth | JWT **ES256 vía JWKS**; runtimes JWKS-only; cache 300 s/timeout 5 s/SSRF; HMAC solo respaldo |
 | R2 | `hidria-docs`/`hidria-reports` privados; solo URL prefirmada; versionado/lifecycle por confirmar P2 |
 | Evidencia | F1-16 EF-08/EF-07 10/10; F1-17 RT-01/02/03 |
@@ -209,6 +209,80 @@ Job **dry-run** (no borra) y runbook operativo; nunca toca objetos `registered`/
 5. Borrado operativo **solo** tras revisión humana y auditoría `r2_delete` con hash de key; nunca de objetos referenciados. Repetir dry-run tras la limpieza.
 6. EF-08/evidencias: mismo criterio; si una operación falla tras el `PUT`, no se compensa automáticamente (B7) y el objeto queda como candidato para este job.
 
+
+## 5.9 Declaración de producción del piloto (P0 — 2026-12-17)
+
+### 5.9.1 Declaración
+
+| Campo | Valor |
+|---|---|
+| Fecha de declaración | **2026-12-17** |
+| Proyecto Supabase | **`zucalshlfcxejpukshxl`** (us-east-1, PostgreSQL 17) |
+| Estado declarado | **PRODUCCIÓN DEL PILOTO** |
+| Línea base | **Migración 60** (`20261206030000_u4_tdr_report_cierre.sql`); BD=repo=60 |
+| Filas transaccionales | **0** (auth.users, diagnostics, documents, IVOH, aceptación, emisiones, muestras, laboratorio, auditoría) |
+| Catálogos | IVOH 44/6, aceptación 13, límites 20, CAT 47, aula 8, quiz 14 |
+| RLS | **58/58 tablas públicas** con RLS; 135 políticas |
+| R2 | `hidria-docs` = 0 objetos; `hidria-reports` = 0 objetos |
+| NOM-151 | `NOM151_ENABLED=false` |
+| Edge Functions | 11 activas; EF-11 y EF-13 aún **404** (fase posterior) |
+| Evidencia | `hidria_coding_team/reports/P0_verificacion_produccion.md` |
+
+El proyecto `zucalshlfcxejpukshxl` **deja de usarse como dev/staging sintético** y queda declarado como **producción del piloto**. El proyecto fue encontrado `INACTIVE` al inicio de la verificación y se restauró operativamente a `ACTIVE_HEALTHY` para poder verificar y respaldar; no se cargaron datos ni se aplicaron migraciones.
+
+**Regla de gobierno (obligatoria):**
+
+> «el proyecto remoto es solo producción; desarrollo y pruebas en Supabase local de CI; ningún dato sintético se carga en el remoto; toda migración estructural posterior al inicio del piloto requiere autorización explícita del Product Owner».
+
+No hay proyecto E2/staging dedicado: las pruebas de desarrollo se ejecutan en Supabase local del CI (con fixtures sintéticos) y el remoto se reserva para datos del piloto. Cualquier prueba manual contra el remoto debe ser de solo lectura y coordinada con la Coordinación.
+
+### 5.9.2 Snapshot, rollback y restauración
+
+| Dato | Valor |
+|---|---|
+| Snapshot | `C:\Proyectos\hidria_backups\snapshot_produccion_base_m60_20261217.sql` |
+| Manifiesto | `C:\Proyectos\hidria_backups\snapshot_produccion_base_m60_20261217.manifest.json` |
+| Tamaño | **675,290 bytes** |
+| SHA-256 | **`ff39f1971c9bb4504a72fd29843b5c73f54c5032365ec557f0308de542553c15`** |
+| Contenido | 60 migraciones (DDL) + 16 tablas de catálogo (datos); 58 tablas públicas; `auth.users=0` |
+| Fuera de Git | Sí; no debe versionarse (puede contener metadatos operativos) |
+
+**Método:** snapshot lógico: DDL idempotente de las 60 migraciones versionadas + datos de las tablas públicas extraídos del remoto por Management API SQL. Se ajustó la ausencia remota de `action_plan_items_responsable_rol_check` para que el snapshot reproduzca el estado real. **Limitación:** la red de ejecución bloquea 5432/6543, por lo que no se usó `pg_dump` nativo; los esquemas de plataforma (`auth`, `storage`, `realtime`, extensiones) los provee Supabase y no se incluyen en el archivo.
+
+**Prueba de restauración (2026-12-17):** el host no tiene Docker/WSL (`supabase start` falla con `docker: command not found`). Se restauró en PostgreSQL 19.0 local (`127.0.0.1:55432`) con bootstrap de `auth`/`realtime`/roles/`supabase_realtime`. Resultado: **0 errores**, 58 tablas, 58 RLS, 135 políticas, 136 índices, 79 triggers, 109 check constraints, catálogos 44/6/13/20/47/8/14 y 0 filas transaccionales, coincidentes con el remoto. **Pendiente antes del arranque:** repetir la restauración en Supabase local oficial con Docker.
+
+**Procedimiento de rollback (resumen):** (1) declarar incidente y ventana; (2) detener escrituras del piloto; (3) restaurar el snapshot en un proyecto/base limpia con los esquemas de plataforma (o PITR si está contratado); (4) verificar conteos, RLS, catálogos y 0 filas no esperadas; (5) re-apuntar configuración si cambia el proyecto; (6) registrar decisión. El snapshot es el punto de rollback de la línea base m60; no sustituye los backups automáticos/PITR de Supabase.
+
+### 5.9.3 Rotación de claves (runbook; NO ejecutada en P0)
+
+No se rotó ninguna clave en P0. La rotación se ejecuta al arranque del piloto **solo con autorización explícita del Product Owner** y ventana coordinada.
+
+**Condiciones previas:** autorización escrita del PO; snapshot reciente verificado; ventana de mantenimiento; responsable de comunicaciones; acceso a Supabase, Cloudflare Pages y secretos de GitHub; plan de reversa.
+
+**A. `anon key` (clave pública embebida en la PWA):**
+
+1. Confirmar que el snapshot y el backup del proyecto están disponibles; anunciar ventana.
+2. Rotar la clave/JWT en la consola oficial de Supabase (Project Settings → API/JWT) o por el procedimiento administrativo vigente. En este proyecto las claves son JWT legacy: rotar el JWT secret invalida `anon` y `service_role` y todas las sesiones; coordinar con el piloto.
+3. Actualizar `VITE_SUPABASE_ANON_KEY` en el entorno de build de Cloudflare Pages y `SUPABASE_ANON_KEY` en GitHub Actions/secretos de CI; actualizar `.env` local (nunca en Git).
+4. Redesplegar la PWA (Pages) y verificar login, RLS, CORS, Service Worker y que el rol empresa no vea catálogos restringidos.
+5. Confirmar el alta de un usuario de prueba controlado o el flujo de login institucional; no cargar datos sintéticos al remoto.
+
+**B. `service_role` key (solo servidor):**
+
+1. Confirmar autorización del PO y ventana; respaldar/verificar snapshot.
+2. Rotar la clave en Supabase; actualizar secretos de Supabase Edge Functions, CI y cualquier operador autorizado. **Nunca** exponerla en la PWA ni en logs.
+3. Redesplegar las Edge Functions y verificar EF-01/EF-06/EF-07/EF-08/EF-12 con llamadas autenticadas; confirmar 401 sin token y 403 por rol.
+4. Verificar que `service_role` no aparezca en el bundle de la PWA (`grep` sobre `dist/` y guardas de CI) y que el remoto siga con 0 filas no esperadas.
+5. Revocar la clave anterior, monitorear logs y cerrar el registro de rotación.
+
+**C. Registro de cierre:** fecha/hora, responsable, alcance (anon/service_role/JWT), sistemas actualizados, verificaciones y rollback. No guardar valores de claves en este documento.
+
+### 5.9.4 Higiene de secretos e inventario
+
+- `.env` no está trackeado; `.env.example` contiene placeholders; el escaneo de patrones de secreto en archivos trackeados dio **0 coincidencias**; `docs/02` conserva SHA-256 `2A7B6F8888040990B109F580F6BE50F7F03BF7D9FF7B2299D7BD50BC85442CB5`.
+- **Variables locales/CI (17, nombres):** `GITHUB_TOKEN`, `GITHUB_REPO`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_DB_PASSWORD`, `SUPABASE_PROJECT_REF`, `SUPABASE_ACCESS_TOKEN`, `SUPABASE_JWT_SECRET`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_ZONE`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_DOCS`, `R2_BUCKET_REPORTS`, `NOM151_ENABLED`.
+- **Secretos remotos Supabase (14, nombres):** `HIDRIA_JWT_SECRET`, `NOM151_ENABLED`, `R2_ACCESS_KEY_ID`, `R2_ACCOUNT_ID`, `R2_BUCKET_DOCS`, `R2_BUCKET_REPORTS`, `R2_SECRET_ACCESS_KEY`, `SUPABASE_ANON_KEY`, `SUPABASE_DB_URL`, `SUPABASE_JWKS`, `SUPABASE_PUBLISHABLE_KEYS`, `SUPABASE_SECRET_KEYS`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_URL`.
+- Los valores viven en `.env` local/CI y en el gestor de secretos; no se versionan ni se imprimen. Los fixtures sintéticos de CI están excluidos de la guarda de secretos.
 
 # 6. Respaldo, recuperación y continuidad
 
