@@ -53,16 +53,37 @@ export function createEfRuntimeConfig(
 ): EfRuntimeConfig {
   const supabaseUrl = trimTrailingSlashes(requireEnv(env, "SUPABASE_URL"));
   const serviceKey = requireEnv(env, "SUPABASE_SERVICE_ROLE_KEY");
-  // SEC-PR99-01/02: JWKS-only; no se exige `SUPABASE_JWT_SECRET`.
+  // SEC-PR99-01/02: en producción (SUPABASE_URL https) el auth es JWKS-only
+  // contra `${SUPABASE_URL}/auth/v1/.well-known/jwks.json`.
+  // Seam local explícito: Supabase local sirve HTTP y el guard HTTPS de
+  // `assertJwksUrl` rechaza ese origen. Solo si `SUPABASE_URL` es http y el
+  // runtime inyecta `SUPABASE_JWKS` (no existe en remoto) se valida ES256/RS256
+  // con ese JWKS estático, sin red, manteniendo la verificación de firma.
+  const localJwks = supabaseUrl.startsWith("http://")
+    ? (env.SUPABASE_JWKS ??
+      (env.HIDRIA_LOCAL_JWKS_B64 ? atob(env.HIDRIA_LOCAL_JWKS_B64) : undefined))
+    : undefined;
+  const jwksUrl = localJwks
+    ? "https://local.invalid/auth/v1/.well-known/jwks.json"
+    : `${supabaseUrl}/auth/v1/.well-known/jwks.json`;
+  const jwksFetch: typeof fetch = localJwks
+    ? (() =>
+      Promise.resolve(
+        new Response(localJwks, {
+          headers: { "content-type": "application/json" },
+        }),
+      )) as typeof fetch
+    : fetchImpl;
+  const expectedJwksOrigin = localJwks ? "https://local.invalid" : supabaseUrl;
   return {
     auth: {
       expectedIssuer: `${supabaseUrl}/auth/v1`,
       verify: (token) =>
         verifyJwtWithJwks(
           token,
-          `${supabaseUrl}/auth/v1/.well-known/jwks.json`,
-          fetchImpl,
-          { expectedOrigin: supabaseUrl },
+          jwksUrl,
+          jwksFetch,
+          { expectedOrigin: expectedJwksOrigin },
         ),
     },
     cors: {

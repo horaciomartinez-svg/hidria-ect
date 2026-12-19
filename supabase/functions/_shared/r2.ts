@@ -120,7 +120,14 @@ export function buildR2Config(
       "Almacenamiento de documentos no configurado.",
     );
   }
-  return { accountId, accessKeyId, secretAccessKey, bucket };
+  return {
+    accountId,
+    accessKeyId,
+    secretAccessKey,
+    bucket,
+    ...(env.R2_ENDPOINT?.trim() ? { endpoint: env.R2_ENDPOINT.trim() } : {}),
+    ...(env.R2_REGION?.trim() ? { region: env.R2_REGION.trim() } : {}),
+  };
 }
 
 export interface PresignPutOptions {
@@ -204,7 +211,10 @@ function resolveEndpoint(config: R2Config): {
 } {
   if (config.endpoint !== undefined) {
     const url = new URL(config.endpoint);
-    return { host: url.host, baseUrl: `${url.protocol}//${url.host}` };
+    return {
+      host: url.host,
+      baseUrl: `${url.protocol}//${url.host}`,
+    };
   }
   const host = `${config.accountId}.r2.cloudflarestorage.com`;
   return { host, baseUrl: `https://${host}` };
@@ -215,7 +225,12 @@ function canonicalUriFor(config: R2Config, key: string): string {
     .map(encodeRfc3986);
   const pathStyle = config.pathStyle ?? true;
   const prefix = pathStyle ? `/${encodeRfc3986(config.bucket)}` : "";
-  return `${prefix}/${segments.join("/")}`;
+  // Endpoints con path (p. ej. Supabase local `/storage/v1/s3`) forman parte
+  // del URI firmado; en R2 de producción el endpoint es el origen y no cambia.
+  const endpointPath = config.endpoint !== undefined
+    ? new URL(config.endpoint).pathname.replace(/\/+$/, "")
+    : "";
+  return `${endpointPath}${prefix}/${segments.join("/")}`;
 }
 
 function clampTtl(expiresInSeconds: number | undefined): number {
@@ -831,7 +846,14 @@ export function buildReportsR2Config(
       "Almacenamiento de reportes no configurado.",
     );
   }
-  return { accountId, accessKeyId, secretAccessKey, bucket };
+  return {
+    accountId,
+    accessKeyId,
+    secretAccessKey,
+    bucket,
+    ...(env.R2_ENDPOINT?.trim() ? { endpoint: env.R2_ENDPOINT.trim() } : {}),
+    ...(env.R2_REGION?.trim() ? { region: env.R2_REGION.trim() } : {}),
+  };
 }
 
 function assertReportKey(key: string): string {
