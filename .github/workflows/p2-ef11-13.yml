@@ -1,0 +1,215 @@
+name: P2 EF-11/EF-13 (Supabase local)
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/p2-ef11-13.yml'
+      - 'scripts/p2/**'
+      - 'supabase/functions/ef-11-aula/**'
+      - 'supabase/functions/ef-13-nom151/**'
+      - 'supabase/functions/_shared/aula_actions.ts'
+      - 'supabase/functions/_shared/aula_runtime.ts'
+      - 'supabase/functions/_shared/nom151.ts'
+      - 'supabase/functions/_shared/nom151_runtime.ts'
+      - 'supabase/functions/_shared/r2.ts'
+
+permissions:
+  contents: read
+
+jobs:
+  ef-local:
+    name: EF-11 Aula/OB3 + EF-13 NOM-151 (local oficial)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Supabase CLI 3.0.0
+        uses: supabase/setup-cli@v1
+        with:
+          version: 3.0.0
+
+      - name: Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Inicializar configuración local
+        run: supabase init
+
+      - name: Primer arranque (credenciales S3 locales y URL interna de funciones)
+        run: |
+          supabase start
+          supabase status -o env > /tmp/supa.env
+          EDGE=$(docker ps --format '{{.Names}}' | grep -E 'edge_runtime' | head -n1 || true)
+          if [ -n "$EDGE" ]; then
+            EDGE_URL=$(docker exec "$EDGE" printenv SUPABASE_URL | tr -d '\r')
+          else
+            EDGE_URL="http://kong:8000"
+          fi
+          echo "EDGE_URL=$EDGE_URL" >> "$GITHUB_ENV"
+          echo "edge_url=$EDGE_URL"
+          S3_ACCESS_KEY=$(grep -E '^(S3_ACCESS_KEY|STORAGE_S3_ACCESS_KEY)=' /tmp/supa.env | head -n1 | cut -d= -f2- | tr -d '"')
+          S3_SECRET_KEY=$(grep -E '^(S3_SECRET_KEY|STORAGE_S3_SECRET_KEY)=' /tmp/supa.env | head -n1 | cut -d= -f2- | tr -d '"')
+          if [ -z "$S3_ACCESS_KEY" ] || [ -z "$S3_SECRET_KEY" ]; then
+            echo "::error::No se encontraron credenciales S3 locales"; cut -d= -f1 /tmp/supa.env | sort; exit 1
+          fi
+          {
+            printf 'S3_ACCESS_KEY=%s\n' "$S3_ACCESS_KEY"
+            printf 'S3_SECRET_KEY=%s\n' "$S3_SECRET_KEY"
+          } > /tmp/p2-s3.env
+          echo "s3_keys_disponibles=true"
+          supabase stop
+
+      - name: Configurar hook de Auth, issuer local y verify_jwt de funciones
+        env:
+          EDGE_URL: ${{ env.EDGE_URL }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          p = Path('supabase/config.toml')
+          s = p.read_text(encoding='utf-8')
+          if '# jwt_issuer = ""' in s:
+              s = s.replace('# jwt_issuer = ""', f'jwt_issuer = "{os.environ["EDGE_URL"]}/auth/v1"', 1)
+          else:
+              raise SystemExit('No se encontró jwt_issuer en config.toml')
+          old = '# [auth.hook.custom_access_token]\n# enabled = true\n# uri = "pg-functions://<database>/<schema>/<hook_name>"'
+          new = '[auth.hook.custom_access_token]\nenabled = true\nuri = "pg-functions://postgres/public/custom_access_token_hook"'
+          if old not in s:
+              raise SystemExit('No se encontró el bloque custom_access_token en config.toml')
+          s = s.replace(old, new, 1)
+          s += '\n[functions.ef-11-aula]\nverify_jwt = true\n\n[functions.ef-13-nom151]\nverify_jwt = false\n'
+          p.write_text(s, encoding='utf-8')
+          print('config local parcheada (hook auth, jwt_issuer, verify_jwt)')
+          PY
+
+      - name: Generar llaves ES256 locales y archivo de secretos de funciones
+        run: |
+          openssl ecparam -name prime256v1 -genkey -noout -out /tmp/p2-badge-ec.pem
+          openssl pkcs8 -topk8 -nocrypt -in /tmp/p2-badge-ec.pem -outform DER -out /tmp/p2-badge-private.der
+          openssl ec -in /tmp/p2-badge-ec.pem -pubout -outform DER -out /tmp/p2-badge-public.der
+          BADGE_PRIV=$(base64 -w0 /tmp/p2-badge-private.der)
+          BADGE_PUB=$(base64 -w0 /tmp/p2-badge-public.der)
+          set -a
+          . /tmp/p2-s3.env
+          set +a
+          {
+            printf 'BADGE_SIGNING_PRIVATE_KEY=%s\n' "$BADGE_PRIV"
+            printf 'BADGE_SIGNING_PUBLIC_KEY=%s\n' "$BADGE_PUB"
+            printf 'BADGE_SIGNING_KID=k1\n'
+            printf 'BADGE_ISSUER=https://hidria-staging.pages.dev\n'
+            printf 'NOM151_ENABLED=false\n'
+            printf 'NOM151_ALLOW_MOCK=false\n'
+            printf 'PSC_PROVIDER=psc\n'
+            printf 'R2_ACCOUNT_ID=local\n'
+            printf 'R2_ACCESS_KEY_ID=%s\n' "$S3_ACCESS_KEY"
+            printf 'R2_SECRET_ACCESS_KEY=%s\n' "$S3_SECRET_KEY"
+            printf 'R2_BUCKET_REPORTS=hidria-reports\n'
+            printf 'R2_BUCKET_DOCS=hidria-docs\n'
+            printf 'R2_ENDPOINT=%s/storage/v1/s3\n' "${{ env.EDGE_URL }}"
+            printf 'R2_REGION=us-east-1\n'
+            printf 'CORS_ALLOWED_ORIGINS=https://hidria-staging.pages.dev\n'
+          } > supabase/functions/.env
+          cp supabase/functions/.env /tmp/p2-functions.env.base
+          echo "secretos locales de funciones escritos (sin imprimir valores)"
+          supabase start
+
+      - name: Descargar snapshot m61 (release asset) y verificar SHA-256
+        run: |
+          mkdir -p /tmp/p2-snapshot
+          gh release download snapshot-m61-20261217 --pattern 'snapshot_produccion_base_m61_*.sql' --dir /tmp/p2-snapshot
+          sha256sum /tmp/p2-snapshot/*.sql
+          test "$(sha256sum /tmp/p2-snapshot/*.sql | cut -d' ' -f1)" = "8290b1523b206f2c5d5cad84d8df2f67508b99cbee9a5e598fddbaaaa34bf2b2"
+
+      - name: Base local con 61 migraciones y snapshot m61
+        run: |
+          supabase db reset
+          supabase status -o env > /tmp/supa.env
+          DB_URL=$(grep -E '^DB_URL=' /tmp/supa.env | head -n1 | cut -d= -f2- | tr -d '"')
+          test -n "$DB_URL"
+          echo "DB_URL=$DB_URL" >> "$GITHUB_ENV"
+          ANON_KEY=$(grep -E '^ANON_KEY=' /tmp/supa.env | head -n1 | cut -d= -f2- | tr -d '"')
+          SERVICE_ROLE_KEY=$(grep -E '^SERVICE_ROLE_KEY=' /tmp/supa.env | head -n1 | cut -d= -f2- | tr -d '"')
+          {
+            echo "SUPABASE_URL=http://127.0.0.1:54321"
+            echo "SUPABASE_ANON_KEY=$ANON_KEY"
+            echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
+          } >> "$GITHUB_ENV"
+          echo "migraciones=$(psql "$DB_URL" -tAc 'select count(*) from supabase_migrations.schema_migrations')"
+          test "$(psql "$DB_URL" -tAc 'select count(*) from supabase_migrations.schema_migrations')" = "61"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -c 'drop schema public cascade; create schema public; grant usage on schema public to anon, authenticated, service_role, supabase_auth_admin;'
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/p2-snapshot/snapshot_produccion_base_m61_*.sql > /tmp/p2-snapshot-apply.log 2>&1
+          test "$(grep -c 'ERROR:' /tmp/p2-snapshot-apply.log || true)" = "0"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -tAc "
+            select 'tables', count(*) from pg_tables where schemaname='public'
+            union all select 'migrations', count(*) from supabase_migrations.schema_migrations
+            union all select 'quiz_questions', count(*) from public.quiz_questions
+            union all select 'audit_log', count(*) from public.audit_log;
+          " | tee /tmp/p2-counts.log
+
+      - name: Fixtures sintéticas EF-11/EF-13 (solo local)
+        run: |
+          set -o pipefail
+          node scripts/p2/verify_ef11_ef13_local.mjs setup 2>&1 | tee -a /tmp/p2-evidence.log
+
+      - name: EF-11 — examen, calificación, OB3/JWKS, una emisión y rol empresa
+        run: |
+          set -o pipefail
+          node scripts/p2/verify_ef11_ef13_local.mjs ef11 2>&1 | tee -a /tmp/p2-evidence.log
+
+      - name: EF-13 — flag false ⇒ 503 fail-closed
+        run: |
+          set -o pipefail
+          node scripts/p2/verify_ef11_ef13_local.mjs ef13-off 2>&1 | tee -a /tmp/p2-evidence.log
+
+      - name: Activar NOM151_ENABLED y mock SOLO EN LOCAL y reiniciar
+        run: |
+          sed -i 's/^NOM151_ENABLED=.*/NOM151_ENABLED=true/; s/^NOM151_ALLOW_MOCK=.*/NOM151_ALLOW_MOCK=true/; s/^PSC_PROVIDER=.*/PSC_PROVIDER=mock/' supabase/functions/.env
+          echo "flags locales: $(grep -E '^(NOM151_ENABLED|NOM151_ALLOW_MOCK|PSC_PROVIDER)=' supabase/functions/.env | tr '\n' ' ')"
+          supabase stop
+          supabase start
+
+      - name: EF-13 — mock local, constancia, idempotencia, cleanup ok:false, sin PII
+        run: |
+          set -o pipefail
+          node scripts/p2/verify_ef11_ef13_local.mjs ef13-mock 2>&1 | tee -a /tmp/p2-evidence.log
+
+      - name: Apagar flags locales y verificar 503 de nuevo
+        run: |
+          sed -i 's/^NOM151_ENABLED=.*/NOM151_ENABLED=false/; s/^NOM151_ALLOW_MOCK=.*/NOM151_ALLOW_MOCK=false/; s/^PSC_PROVIDER=.*/PSC_PROVIDER=psc/' supabase/functions/.env
+          echo "flags locales al cerrar: $(grep -E '^(NOM151_ENABLED|NOM151_ALLOW_MOCK|PSC_PROVIDER)=' supabase/functions/.env | tr '\n' ' ')"
+          supabase stop
+          supabase start
+          set -o pipefail
+          node scripts/p2/verify_ef11_ef13_local.mjs ef13-off 2>&1 | tee -a /tmp/p2-evidence.log
+
+      - name: Limpieza de fixtures locales
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          node scripts/p2/verify_ef11_ef13_local.mjs cleanup 2>&1 | tee -a /tmp/p2-evidence.log
+
+      - name: Detener stack, borrar secretos locales y consolidar evidencia
+        if: always()
+        run: |
+          supabase stop --no-backup || true
+          rm -f supabase/functions/.env
+          cp /tmp/p2-evidence.log /tmp/p2-evidence-final.log 2>/dev/null || true
+          cp /tmp/p2-counts.log /tmp/p2-counts-final.log 2>/dev/null || true
+
+      - name: Subir evidencia (sin secretos)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p2-ef11-13-evidence
+          path: |
+            /tmp/p2-evidence-final.log
+            /tmp/p2-counts-final.log
+          retention-days: 30
+          if-no-files-found: warn

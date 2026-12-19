@@ -120,7 +120,14 @@ export function buildR2Config(
       "Almacenamiento de documentos no configurado.",
     );
   }
-  return { accountId, accessKeyId, secretAccessKey, bucket };
+  return {
+    accountId,
+    accessKeyId,
+    secretAccessKey,
+    bucket,
+    ...(env.R2_ENDPOINT?.trim() ? { endpoint: env.R2_ENDPOINT.trim() } : {}),
+    ...(env.R2_REGION?.trim() ? { region: env.R2_REGION.trim() } : {}),
+  };
 }
 
 export interface PresignPutOptions {
@@ -831,7 +838,14 @@ export function buildReportsR2Config(
       "Almacenamiento de reportes no configurado.",
     );
   }
-  return { accountId, accessKeyId, secretAccessKey, bucket };
+  return {
+    accountId,
+    accessKeyId,
+    secretAccessKey,
+    bucket,
+    ...(env.R2_ENDPOINT?.trim() ? { endpoint: env.R2_ENDPOINT.trim() } : {}),
+    ...(env.R2_REGION?.trim() ? { region: env.R2_REGION.trim() } : {}),
+  };
 }
 
 function assertReportKey(key: string): string {
