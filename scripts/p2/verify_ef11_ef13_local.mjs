@@ -126,7 +126,7 @@ async function setup() {
   // Bucket privado + objeto de reporte sintético (para EF-13 mock local).
   const bucket = await request('/storage/v1/bucket', {
     method: 'POST', service: true, token: SERVICE,
-    body: { name: BUCKET, public: false, file_size_limit: 5 * 1024 * 1024, allowed_mime_types: ['application/pdf'] },
+    body: { name: BUCKET, public: false, file_size_limit: 5 * 1024 * 1024, allowed_mime_types: ['application/pdf', 'application/xml', 'text/xml'] },
   });
   expect(bucket, [200, 201], 'storage bucket');
   const pdf = '%PDF-1.4\n% HIDRIA P2 synthetic report (sin datos reales)\n%%EOF\n';
