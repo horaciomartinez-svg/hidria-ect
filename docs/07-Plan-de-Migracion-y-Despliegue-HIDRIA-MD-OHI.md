@@ -67,17 +67,17 @@
 | 1.5 | Publicar PWA en Cloudflare Pages (`staging`, luego `piloto`) con HTTPS + CDN + headers de seguridad | Lighthouse PWA ≥ 90; headers verificados |
 | 1.6 | Desplegar **addendum de privacidad** (buzón ARCO) y aviso de privacidad aprobado | PRIV-01…04 en verde; aviso publicado en login/perfil |
 
-### Estado real de staging (2026-11-29) y producción (2026-12-17)
+### Estado real de staging (2026-11-29) y producción (2026-12-18)
 
 | Elemento | Estado |
 |---|---|
 | Repo/BD | `main` con BD=repo=**61**; 0 PRs abiertos |
 | PWA | `https://hidria-staging.pages.dev` (HTTP 200, HTTPS, manifest/SW) |
-| Supabase | `zucalshlfcxejpukshxl` — **PRODUCCIÓN DEL PILOTO** desde 2026-12-17 (antes dev/staging sintético); 60 migraciones, 0 filas transaccionales |
-| Edge Functions | **11 ACTIVE** (EF-01…EF-10, EF-12); EF-11/EF-13 **404** (pendientes de fase posterior) |
-| Auth | JWT **ES256 vía JWKS**; runtimes JWKS-only; cache 300 s/timeout 5 s/SSRF; HMAC solo respaldo |
+| Supabase | `zucalshlfcxejpukshxl` — **PRODUCCIÓN DEL PILOTO** desde 2026-12-17 (antes dev/staging sintético); **61 migraciones**, 0 filas transaccionales |
+| Edge Functions | **13 ACTIVE** (EF-01…EF-13); EF-11 v3 (`verify_jwt=true`, pendiente `BADGE_SIGNING_*`), EF-13 v6 (`verify_jwt=false`, fail-closed 503 con `NOM151_ENABLED=false`); EF-13 pendiente PSC real |
+| Auth | JWT **ES256 vía JWKS**; runtimes JWKS-only en producción (seam local explícito con `SUPABASE_JWKS` estático para CI local); cache 300 s/timeout 5 s/SSRF; HMAC solo respaldo |
 | R2 | `hidria-docs`/`hidria-reports` privados; solo URL prefirmada; versionado/lifecycle por confirmar P2 |
-| Evidencia | F1-16 EF-08/EF-07 10/10; F1-17 RT-01/02/03 |
+| Evidencia | F1-16 EF-08/EF-07 10/10; F1-17 RT-01/02/03; P2 run `50427084313` (EF-11/EF-13 local) |
 | Gate G1 | **VERDE-OPERATIVO** con E2/E4 y Ola P2 explícitas |
 
 ## Fase 2 — Piloto con 3 industrias ancla
@@ -224,9 +224,9 @@ Job **dry-run** (no borra) y runbook operativo; nunca toca objetos `registered`/
 | Catálogos | IVOH 44/6, aceptación 13, límites 20, CAT 47, aula 8, quiz 14 |
 | RLS | **58/58 tablas públicas** con RLS; 135 políticas |
 | R2 | `hidria-docs` = 0 objetos; `hidria-reports` = 0 objetos |
-| NOM-151 | `NOM151_ENABLED=false` |
-| Edge Functions | 11 activas; EF-11 y EF-13 aún **404** (fase posterior) |
-| Evidencia | `hidria_coding_team/reports/P0_verificacion_produccion.md` |
+| NOM-151 | `NOM151_ENABLED=false`; EF-13 desplegada y fail-closed (503) hasta PSC real |
+| Edge Functions | **13 activas**; EF-11 v3 (Aula/OB3, `verify_jwt=true`), EF-13 v6 (NOM-151, `verify_jwt=false`); pendientes de secretos `BADGE_SIGNING_*` y PSC |
+| Evidencia | `hidria_coding_team/reports/P0_verificacion_produccion.md`; `P1_restauracion_supabase_local.md`; `P2_despliegue_ef11_ef13.md` |
 
 El proyecto `zucalshlfcxejpukshxl` **deja de usarse como dev/staging sintético** y queda declarado como **producción del piloto**. El proyecto fue encontrado `INACTIVE` al inicio de la verificación y se restauró operativamente a `ACTIVE_HEALTHY` para poder verificar y respaldar; no se cargaron datos ni se aplicaron migraciones.
 
@@ -254,7 +254,23 @@ No hay proyecto E2/staging dedicado: las pruebas de desarrollo se ejecutan en Su
 
 **Procedimiento de rollback (resumen):** (1) declarar incidente y ventana; (2) detener escrituras del piloto; (3) restaurar el snapshot en un proyecto/base limpia con los esquemas de plataforma (o PITR si está contratado); (4) verificar conteos, RLS, catálogos y 0 filas no esperadas; (5) re-apuntar configuración si cambia el proyecto; (6) registrar decisión. El snapshot es el punto de rollback de la línea base m60; no sustituye los backups automáticos/PITR de Supabase.
 
-### 5.9.3 Rotación de claves (runbook; NO ejecutada en P0)
+### 5.9.3 Runbooks: activación futura de NOM-151 y rotación de claves
+
+#### 5.9.3.1 Activación futura de NOM-151 (checklist; NO ejecutada en P2)
+
+**Estado:** EF-13 está desplegada y activa técnicamente, pero funcionalmente **apagada** por `NOM151_ENABLED=false`; responde **503 FEATURE_DISABLED** antes de auth/BD/R2/PSC (contrato F3-02). No se ejecutó ninguna activación.
+
+**Checklist de activación (solo con autorización escrita del Product Owner):**
+
+1. **Contrato PSC real:** proveedor de certificación NOM-151 contratado y contrato/credenciales de firma de tiempo disponibles; definir `PSC_PROVIDER` real, endpoint `PSC_BASE_URL` y allowlist `PSC_ALLOWED_HOSTS`.
+2. **Credenciales como secretos:** cargar en Supabase (`supabase secrets set`) solo los nombres acordados (`PSC_API_KEY`, `PSC_BASE_URL`, `PSC_ALLOWED_HOSTS`, `PSC_PROVIDER`); nunca en Git, PWA, capturas ni reportes. `NOM151_ALLOW_MOCK` **no existe y no debe añadirse** en producción.
+3. **Allowlist y contrato:** revisar `PSC_ALLOWED_HOSTS` y el contrato de respuesta (`constancia_valid`, `folio`, `stamped_at`, `token`, `constancia_xml`); confirmar que EF-13 solo firma reportes emitidos por coordinador y que el hash de constancia se persiste.
+4. **Flag:** cambiar `NOM151_ENABLED=true` únicamente tras completar 1–3; el cambio de secreto aplica sin redeploy según Supabase, pero se verifica con una sonda autenticada.
+5. **Constancia de prueba validada:** en la ventana autorizada, firmar un reporte de prueba permitido, verificar 200, constancia R2, `signatures`, `folio_nom151` y auditoría; revisar que no haya PII en firmante/token; ejecutar replay idempotente. Si falla, volver a `false` y documentar.
+
+**Prohibiciones:** no activar con `NOM151_ALLOW_MOCK=true` en remoto; no crear datos sintéticos; no rotar claves de PSC sin el procedimiento §5.9.3.2; no iniciar PSC/WAF sin instrucción del PO.
+
+#### 5.9.3.2 Rotación de claves (runbook; NO ejecutada en P0)
 
 No se rotó ninguna clave en P0. La rotación se ejecuta al arranque del piloto **solo con autorización explícita del Product Owner** y ventana coordinada.
 
@@ -283,6 +299,7 @@ No se rotó ninguna clave en P0. La rotación se ejecuta al arranque del piloto 
 - `.env` no está trackeado; `.env.example` contiene placeholders; el escaneo de patrones de secreto en archivos trackeados dio **0 coincidencias**; `docs/02` conserva SHA-256 `2A7B6F8888040990B109F580F6BE50F7F03BF7D9FF7B2299D7BD50BC85442CB5`.
 - **Variables locales/CI (17, nombres):** `GITHUB_TOKEN`, `GITHUB_REPO`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_DB_PASSWORD`, `SUPABASE_PROJECT_REF`, `SUPABASE_ACCESS_TOKEN`, `SUPABASE_JWT_SECRET`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_ZONE`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_DOCS`, `R2_BUCKET_REPORTS`, `NOM151_ENABLED`.
 - **Secretos remotos Supabase (14, nombres):** `HIDRIA_JWT_SECRET`, `NOM151_ENABLED`, `R2_ACCESS_KEY_ID`, `R2_ACCOUNT_ID`, `R2_BUCKET_DOCS`, `R2_BUCKET_REPORTS`, `R2_SECRET_ACCESS_KEY`, `SUPABASE_ANON_KEY`, `SUPABASE_DB_URL`, `SUPABASE_JWKS`, `SUPABASE_PUBLISHABLE_KEYS`, `SUPABASE_SECRET_KEYS`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_URL`.
+- **Secretos remotos pendientes (no añadidos en P2):** EF-11 `BADGE_SIGNING_PRIVATE_KEY`, `BADGE_SIGNING_PUBLIC_KEY` (opcionales `BADGE_SIGNING_KID`, `BADGE_ISSUER`); EF-13 `PSC_PROVIDER`, `PSC_BASE_URL`, `PSC_ALLOWED_HOSTS`, `PSC_API_KEY` (solo para activación futura). `NOM151_ALLOW_MOCK` no existe ni debe añadirse.
 - Los valores viven en `.env` local/CI y en el gestor de secretos; no se versionan ni se imprimen. Los fixtures sintéticos de CI están excluidos de la guarda de secretos.
 
 # 6. Respaldo, recuperación y continuidad
@@ -365,6 +382,16 @@ Ventanas: despliegues a piloto en horario hábil acordado (martes/jueves, ≤ 30
 3. **Revisión de plan como hito previo a escalar el piloto**: antes de ampliar el número de empresas o el padrón estatal, el PO revisa el plan contratado, backups/PITR, límites de conexión y la necesidad de un proyecto/staging dedicado.
 
 **Referencia:** acta de decisión del Product Owner; ver también `hidria_coding_team/reports/P0_verificacion_produccion.md` (restauración) y `P1_restauracion_supabase_local.md` (restauración oficial).
+
+### 5.9.6 Estado de despliegue EF-11/EF-13 (P2 — 2026-12-18)
+
+- **13/13 Edge Functions desplegadas.** EF-11 `ef-11-aula` **v3** y EF-13 `ef-13-nom151` **v6**, desplegadas desde `feat/P2-ef11-ef13`; EF-13 con `verify_jwt=false` para que el fail-closed 503 ocurra antes de auth; el resto de EF mantienen `verify_jwt=true` (EF-01/EF-02/EF-03/EF-04/EF-05/EF-06/EF-07/EF-08/EF-09/EF-10/EF-12).
+- **Sondas remotas (sin JWT, 2026-12-18):** `GET /functions/v1/ef-11-aula` → **401** `UNAUTHORIZED_NO_AUTH_HEADER`; `POST /functions/v1/ef-13-nom151/reports/{uuid}/sign-nom151` → **503** `FEATURE_DISABLED` (la ruta base `GET /functions/v1/ef-13-nom151` responde 404 de router, no es la sonda de contrato); `GET /functions/v1/ef-01-advance-phase` → **401**. Ninguna escribió datos.
+- **Flag remoto:** `NOM151_ENABLED=false` verificado por digest SHA-256; `NOM151_ALLOW_MOCK` ausente. No se añadieron secretos.
+- **Secretos faltantes para EF-11 (pendientes de autorización del PO):** `BADGE_SIGNING_PRIVATE_KEY`, `BADGE_SIGNING_PUBLIC_KEY`; opcionales `BADGE_SIGNING_KID` (default `k1`) y `BADGE_ISSUER` (default `https://hidria-staging.pages.dev`). Sin esas claves EF-11 autentica pero no puede firmar OB3; no se inventaron valores.
+- **Secretos faltantes para activación EF-13:** `PSC_PROVIDER`, `PSC_BASE_URL`, `PSC_ALLOWED_HOSTS`, `PSC_API_KEY` (ver §5.9.3.1); `NOM151_ALLOW_MOCK` no se añade.
+- **Validación local oficial:** run `50427084313` (workflow `P2 EF-11/EF-13`) en Supabase local: EF-11 examen 10 preguntas, calificación 100, OB3 ES256 verificada contra JWKS, una sola emisión; EF-13 503 con flag off y mock local con constancia, replay idempotente, compensación ok:false y sin PII; limpieza de fixtures (0 organizaciones/perfiles/documentos/firmas/intentos/insignias/sesiones; `audit_log` local inmutable y stack efímero destruido). El flag local se apagó al terminar; el remoto no se tocó.
+- **Evidencia:** `hidria_coding_team/reports/P2_despliegue_ef11_ef13.md`; reporte de cierre `coding_team_report40.md`.
 
 ## Estado de migraciones (F3-03)
 
