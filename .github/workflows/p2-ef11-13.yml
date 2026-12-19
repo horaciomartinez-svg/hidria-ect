@@ -209,7 +209,7 @@ jobs:
           node scripts/p2/verify_ef11_ef13_local.mjs ef13-mock 2>&1 | tee -a /tmp/p2-evidence.log
 
       - name: Diagnóstico S3/edge si falla EF-13 (sin credenciales)
-        if: always()
+        if: failure()
         run: |
           EDGE=$(docker ps --format '{{.Names}}' | grep -E 'edge_runtime' | head -n1 || true)
           if [ -n "$EDGE" ]; then

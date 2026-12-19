@@ -108,7 +108,7 @@ async function setup() {
     giro: 'maquiladora', calle: 'Calle Sintética', colonia_parque: 'Parque', cp: '87000',
     municipio: 'Victoria', organismo_operador: 'COMAPA',
   }, 'company');
-  await serviceInsert('ivoh_index_versions', { id: indexId, version: 1, vigente: true }, 'ivoh_index_versions');
+  await serviceInsert('ivoh_index_versions', { id: indexId, version: 1, vigente: false }, 'ivoh_index_versions');
   await serviceInsert('diagnostics', {
     id: diagnosticId, organization_id: orgId, company_id: companyId, tipo: 'inicial',
     estado: 'reportado', fecha_inicio: '2026-01-01', fecha_fin: '2026-02-10', index_version_id: indexId,
