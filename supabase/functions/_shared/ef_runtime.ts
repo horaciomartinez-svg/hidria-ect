@@ -53,17 +53,27 @@ export function createEfRuntimeConfig(
 ): EfRuntimeConfig {
   const supabaseUrl = trimTrailingSlashes(requireEnv(env, "SUPABASE_URL"));
   const serviceKey = requireEnv(env, "SUPABASE_SERVICE_ROLE_KEY");
-  // SEC-PR99-01/02: JWKS-only; no se exige `SUPABASE_JWT_SECRET`.
+  // SEC-PR99-01/02: en producción (SUPABASE_URL https) el auth es JWKS-only.
+  // Seam local explícito: Supabase local sirve HTTP; solo con SUPABASE_URL http
+  // y HIDRIA_LOCAL_HS256_JWT_SECRET (nunca en remoto) se acepta HS256 con el
+  // JWT_SECRET efímero local para poder validar las EF en el runner.
+  const localHs256 = supabaseUrl.startsWith("http://")
+    ? env.HIDRIA_LOCAL_HS256_JWT_SECRET?.trim()
+    : undefined;
   return {
     auth: {
       expectedIssuer: `${supabaseUrl}/auth/v1`,
-      verify: (token) =>
-        verifyJwtWithJwks(
-          token,
-          `${supabaseUrl}/auth/v1/.well-known/jwks.json`,
-          fetchImpl,
-          { expectedOrigin: supabaseUrl },
-        ),
+      ...(localHs256
+        ? { jwtSecret: localHs256 }
+        : {
+          verify: (token) =>
+            verifyJwtWithJwks(
+              token,
+              `${supabaseUrl}/auth/v1/.well-known/jwks.json`,
+              fetchImpl,
+              { expectedOrigin: supabaseUrl },
+            ),
+        }),
     },
     cors: {
       allowedOrigins: parseAllowedOrigins(env.CORS_ALLOWED_ORIGINS),
