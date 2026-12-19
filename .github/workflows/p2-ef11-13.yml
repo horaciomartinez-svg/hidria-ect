@@ -54,6 +54,14 @@ jobs:
           fi
           echo "EDGE_URL=$EDGE_URL" >> "$GITHUB_ENV"
           echo "edge_url=$EDGE_URL"
+          if [ -n "$EDGE" ]; then
+            EDGE_GATEWAY=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.Gateway}} {{end}}' "$EDGE" | awk '{print $1}')
+          else
+            EDGE_GATEWAY=""
+          fi
+          test -n "$EDGE_GATEWAY"
+          echo "EDGE_GATEWAY=$EDGE_GATEWAY" >> "$GITHUB_ENV"
+          echo "edge_gateway=$EDGE_GATEWAY"
           curl -fsS http://127.0.0.1:54321/auth/v1/.well-known/jwks.json -o /tmp/p2-jwks.json
           echo "jwks_local_kids=$(python3 -c 'import json;print(",".join(k.get("kid","") for k in json.load(open("/tmp/p2-jwks.json")).get("keys",[])))')"
           S3_ACCESS_KEY=$(grep -E '^S3_PROTOCOL_ACCESS_KEY_ID=' /tmp/supa.env | head -n1 | cut -d= -f2- | tr -d '"')
@@ -116,7 +124,7 @@ jobs:
             printf 'R2_SECRET_ACCESS_KEY=%s\n' "$S3_SECRET_KEY"
             printf 'R2_BUCKET_REPORTS=hidria-reports\n'
             printf 'R2_BUCKET_DOCS=hidria-docs\n'
-            printf 'R2_ENDPOINT=%s/storage/v1/s3\n' "${{ env.EDGE_URL }}"
+            printf 'R2_ENDPOINT=http://%s:54321/storage/v1/s3\n' "${{ env.EDGE_GATEWAY }}"
             printf 'R2_REGION=%s\n' "${S3_REGION:-us-east-1}"
             printf 'CORS_ALLOWED_ORIGINS=https://hidria-staging.pages.dev\n'
             printf 'HIDRIA_LOCAL_JWKS_B64=%s\n' "$(base64 -w0 /tmp/p2-jwks.json)"
