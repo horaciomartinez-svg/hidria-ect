@@ -404,11 +404,12 @@ async function cleanup() {
   await serviceDelete(`/rest/v1/signatures?document_id=eq.${state.documentId}`, 'delete signatures');
   await serviceDelete(`/rest/v1/documents?id=eq.${state.documentId}`, 'delete document');
   await serviceDelete(`/rest/v1/api_idempotency?user_id=eq.${state.equipoId}`, 'delete idempotency');
+  // project_members referencia profiles: debe borrarse antes de auth.users.
+  await serviceDelete(`/rest/v1/project_members?diagnostic_id=eq.${state.diagnosticId}`, 'delete members');
   for (const userId of [state.equipoId, state.empresaId]) {
     const res = await request(`/auth/v1/admin/users/${userId}`, { method: 'DELETE', service: true, token: SERVICE });
     expect(res, [200, 204], `delete user ${userId}`);
   }
-  await serviceDelete(`/rest/v1/project_members?diagnostic_id=eq.${state.diagnosticId}`, 'delete members');
   await serviceDelete(`/rest/v1/diagnostics?id=eq.${state.diagnosticId}`, 'delete diagnostic');
   await serviceDelete(`/rest/v1/companies?id=eq.${state.companyId}`, 'delete company');
   await serviceDelete(`/rest/v1/organizations?id=eq.${state.orgId}`, 'delete org');

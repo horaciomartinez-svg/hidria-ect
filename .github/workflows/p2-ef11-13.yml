@@ -233,7 +233,6 @@ jobs:
           node scripts/p2/verify_ef11_ef13_local.mjs ef13-off 2>&1 | tee -a /tmp/p2-evidence.log
 
       - name: Limpieza de fixtures locales
-        continue-on-error: true
         run: |
           set -o pipefail
           node scripts/p2/verify_ef11_ef13_local.mjs cleanup 2>&1 | tee -a /tmp/p2-evidence.log
