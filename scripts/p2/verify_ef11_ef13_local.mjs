@@ -265,6 +265,15 @@ async function ef11() {
   assert.equal(badges[0].id, first.badge.id);
   console.log(JSON.stringify({ step: 'ef11_una_emision', insignias: badges.length, replay_badge: replay.badge.id, repeat_badge: repeat.badge.id, replay_flag: replay.replayed ?? null }));
 
+  // Rol empresa: no puede reutilizar el intento de otro usuario ni ver el banco.
+  const empresaSubmitRes = await request('/functions/v1/ef-11-aula/quiz/submit', {
+    method: 'POST', token: empresaJwt, body: { session_id: start.session_id, answers },
+  });
+  assert.equal(empresaSubmitRes.status, 403, `empresa reutilizó intento ajeno: ${empresaSubmitRes.status}`);
+  const empresaAttempts = await serviceGet(`/rest/v1/quiz_attempts?user_id=eq.${state.empresaId}&select=id`, 'empresa attempts');
+  assert.equal(empresaAttempts.length, 0, 'empresa generó intento ajeno');
+  console.log(JSON.stringify({ step: 'ef11_empresa_intento_ajeno', status: empresaSubmitRes.status, intentos_empresa: empresaAttempts.length }));
+
   // Verificación pública por folio (con anon key si el gateway lo permite).
   let credRes = await request(`/functions/v1/ef-11-aula/quiz/credentials/${encodeURIComponent(first.badge.folio)}`, { token: ANON, headers: { authorization: `Bearer ${ANON}` } });
   let credAuth = 'anon';

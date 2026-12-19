@@ -211,7 +211,11 @@ function resolveEndpoint(config: R2Config): {
 } {
   if (config.endpoint !== undefined) {
     const url = new URL(config.endpoint);
-    return { host: url.host, baseUrl: `${url.protocol}//${url.host}` };
+    const basePath = url.pathname.replace(/\/+$/, "");
+    return {
+      host: url.host,
+      baseUrl: `${url.protocol}//${url.host}${basePath}`,
+    };
   }
   const host = `${config.accountId}.r2.cloudflarestorage.com`;
   return { host, baseUrl: `https://${host}` };
