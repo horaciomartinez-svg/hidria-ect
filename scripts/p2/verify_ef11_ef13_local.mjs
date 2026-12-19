@@ -113,15 +113,15 @@ async function setup() {
     id: diagnosticId, organization_id: orgId, company_id: companyId, tipo: 'inicial',
     estado: 'reportado', fecha_inicio: '2026-01-01', fecha_fin: '2026-02-10', index_version_id: indexId,
   }, 'diagnostic');
-  await serviceInsert('project_members', {
-    diagnostic_id: diagnosticId, user_id: equipoId, organization_id: orgId, role: 'coordinador',
-  }, 'project_members');
   await serviceInsert('profiles', {
     user_id: equipoId, organization_id: orgId, full_name: 'P2 Equipo', email: 'p2-equipo@example.invalid', global_role: 'equipo',
   }, 'profile equipo');
   await serviceInsert('profiles', {
     user_id: empresaId, organization_id: orgId, full_name: 'P2 Empresa', email: 'p2-empresa@example.invalid', global_role: 'empresa',
   }, 'profile empresa');
+  await serviceInsert('project_members', {
+    diagnostic_id: diagnosticId, user_id: equipoId, organization_id: orgId, role: 'coordinador',
+  }, 'project_members');
 
   // Bucket privado + objeto de reporte sintético (para EF-13 mock local).
   const bucket = await request('/storage/v1/bucket', {
