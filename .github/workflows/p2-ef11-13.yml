@@ -123,6 +123,8 @@ jobs:
           supabase start
 
       - name: Descargar snapshot m61 (release asset) y verificar SHA-256
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p /tmp/p2-snapshot
           gh release download snapshot-m61-20261217 --pattern 'snapshot_produccion_base_m61_*.sql' --dir /tmp/p2-snapshot
