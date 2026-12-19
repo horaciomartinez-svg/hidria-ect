@@ -54,11 +54,11 @@ jobs:
           fi
           echo "EDGE_URL=$EDGE_URL" >> "$GITHUB_ENV"
           echo "edge_url=$EDGE_URL"
+          curl -fsS http://127.0.0.1:54321/auth/v1/.well-known/jwks.json -o /tmp/p2-jwks.json
+          echo "jwks_local_kids=$(python3 -c 'import json;print(",".join(k.get("kid","") for k in json.load(open("/tmp/p2-jwks.json")).get("keys",[])))')"
           S3_ACCESS_KEY=$(grep -E '^S3_PROTOCOL_ACCESS_KEY_ID=' /tmp/supa.env | head -n1 | cut -d= -f2- | tr -d '"')
           S3_SECRET_KEY=$(grep -E '^S3_PROTOCOL_ACCESS_KEY_SECRET=' /tmp/supa.env | head -n1 | cut -d= -f2- | tr -d '"')
           S3_REGION=$(grep -E '^S3_PROTOCOL_REGION=' /tmp/supa.env | head -n1 | cut -d= -f2- | tr -d '"')
-          JWT_SECRET=$(grep -E '^JWT_SECRET=' /tmp/supa.env | head -n1 | cut -d= -f2- | tr -d '"')
-          test -n "$JWT_SECRET"
           if [ -z "$S3_ACCESS_KEY" ] || [ -z "$S3_SECRET_KEY" ]; then
             echo "::error::No se encontraron credenciales S3 locales"; cut -d= -f1 /tmp/supa.env | sort; exit 1
           fi
@@ -66,7 +66,6 @@ jobs:
             printf 'S3_ACCESS_KEY=%s\n' "$S3_ACCESS_KEY"
             printf 'S3_SECRET_KEY=%s\n' "$S3_SECRET_KEY"
             printf 'S3_REGION=%s\n' "${S3_REGION:-us-east-1}"
-            printf 'JWT_SECRET=%s\n' "$JWT_SECRET"
           } > /tmp/p2-s3.env
           echo "s3_keys_disponibles=true"
           supabase stop
@@ -120,7 +119,7 @@ jobs:
             printf 'R2_ENDPOINT=%s/storage/v1/s3\n' "${{ env.EDGE_URL }}"
             printf 'R2_REGION=%s\n' "${S3_REGION:-us-east-1}"
             printf 'CORS_ALLOWED_ORIGINS=https://hidria-staging.pages.dev\n'
-            printf 'HIDRIA_LOCAL_HS256_JWT_SECRET=%s\n' "$JWT_SECRET"
+            printf 'HIDRIA_LOCAL_JWKS_B64=%s\n' "$(base64 -w0 /tmp/p2-jwks.json)"
           } > supabase/functions/.env
           cp supabase/functions/.env /tmp/p2-functions.env.base
           echo "secretos locales de funciones escritos (sin imprimir valores)"

@@ -53,27 +53,38 @@ export function createEfRuntimeConfig(
 ): EfRuntimeConfig {
   const supabaseUrl = trimTrailingSlashes(requireEnv(env, "SUPABASE_URL"));
   const serviceKey = requireEnv(env, "SUPABASE_SERVICE_ROLE_KEY");
-  // SEC-PR99-01/02: en producción (SUPABASE_URL https) el auth es JWKS-only.
-  // Seam local explícito: Supabase local sirve HTTP; solo con SUPABASE_URL http
-  // y HIDRIA_LOCAL_HS256_JWT_SECRET (nunca en remoto) se acepta HS256 con el
-  // JWT_SECRET efímero local para poder validar las EF en el runner.
-  const localHs256 = supabaseUrl.startsWith("http://")
-    ? env.HIDRIA_LOCAL_HS256_JWT_SECRET?.trim()
+  // SEC-PR99-01/02: en producción (SUPABASE_URL https) el auth es JWKS-only
+  // contra `${SUPABASE_URL}/auth/v1/.well-known/jwks.json`.
+  // Seam local explícito: Supabase local sirve HTTP y el guard HTTPS de
+  // `assertJwksUrl` rechaza ese origen. Solo si `SUPABASE_URL` es http y el
+  // runtime inyecta `SUPABASE_JWKS` (no existe en remoto) se valida ES256/RS256
+  // con ese JWKS estático, sin red, manteniendo la verificación de firma.
+  const localJwks = supabaseUrl.startsWith("http://")
+    ? (env.SUPABASE_JWKS ??
+      (env.HIDRIA_LOCAL_JWKS_B64 ? atob(env.HIDRIA_LOCAL_JWKS_B64) : undefined))
     : undefined;
+  const jwksUrl = localJwks
+    ? "https://local.invalid/auth/v1/.well-known/jwks.json"
+    : `${supabaseUrl}/auth/v1/.well-known/jwks.json`;
+  const jwksFetch: typeof fetch = localJwks
+    ? (() =>
+      Promise.resolve(
+        new Response(localJwks, {
+          headers: { "content-type": "application/json" },
+        }),
+      )) as typeof fetch
+    : fetchImpl;
+  const expectedJwksOrigin = localJwks ? "https://local.invalid" : supabaseUrl;
   return {
     auth: {
       expectedIssuer: `${supabaseUrl}/auth/v1`,
-      ...(localHs256
-        ? { jwtSecret: localHs256 }
-        : {
-          verify: (token) =>
-            verifyJwtWithJwks(
-              token,
-              `${supabaseUrl}/auth/v1/.well-known/jwks.json`,
-              fetchImpl,
-              { expectedOrigin: supabaseUrl },
-            ),
-        }),
+      verify: (token) =>
+        verifyJwtWithJwks(
+          token,
+          jwksUrl,
+          jwksFetch,
+          { expectedOrigin: expectedJwksOrigin },
+        ),
     },
     cors: {
       allowedOrigins: parseAllowedOrigins(env.CORS_ALLOWED_ORIGINS),

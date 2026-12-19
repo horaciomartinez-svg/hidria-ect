@@ -198,7 +198,9 @@ async function ef11() {
   const state = JSON.parse(await readFile(STATE, 'utf8'));
   const teamJwt = await login(state.equipoEmail);
   const empresaJwt = await login(state.empresaEmail);
+  const teamHeader = JSON.parse(Buffer.from(teamJwt.split('.')[0], 'base64url').toString('utf8'));
   const teamClaims = claimsOf(teamJwt);
+  console.log(JSON.stringify({ step: 'jwt_alg', alg: teamHeader.alg, typ: teamHeader.typ ?? null }));
   const empresaClaims = claimsOf(empresaJwt);
   assert.equal(teamClaims.organization_id, state.orgId, 'claim organization_id equipo');
   assert.equal(teamClaims.global_role, 'equipo', 'claim global_role equipo');
