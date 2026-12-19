@@ -200,6 +200,21 @@ jobs:
           set -o pipefail
           node scripts/p2/verify_ef11_ef13_local.mjs ef13-mock 2>&1 | tee -a /tmp/p2-evidence.log
 
+      - name: Diagnóstico S3/edge si falla EF-13 (sin credenciales)
+        if: always()
+        run: |
+          EDGE=$(docker ps --format '{{.Names}}' | grep -E 'edge_runtime' | head -n1 || true)
+          if [ -n "$EDGE" ]; then
+            echo "edge_tools=$(docker exec "$EDGE" sh -c 'command -v curl wget deno' 2>/dev/null | tr '\n' ' ')"
+            docker exec "$EDGE" sh -c 'printenv | grep -E "^R2_(ENDPOINT|REGION|ACCOUNT_ID)="' || true
+            docker exec "$EDGE" sh -c 'printenv | grep -E "^SUPABASE_URL="' || true
+            docker logs --tail 120 "$EDGE" 2>&1 | grep -iE 'download|storage|r2|s3|error|fetch|connect' | tail -30 || true
+          fi
+          STORAGE=$(docker ps --format '{{.Names}}' | grep -i storage | head -n1 || true)
+          if [ -n "$STORAGE" ]; then
+            docker logs --tail 120 "$STORAGE" 2>&1 | grep -iE 's3|signature|403|404|error|invalid' | tail -30 || true
+          fi
+
       - name: Apagar flags locales y verificar 503 de nuevo
         run: |
           sed -i 's/^NOM151_ENABLED=.*/NOM151_ENABLED=false/; s/^NOM151_ALLOW_MOCK=.*/NOM151_ALLOW_MOCK=false/; s/^PSC_PROVIDER=.*/PSC_PROVIDER=psc/' supabase/functions/.env
