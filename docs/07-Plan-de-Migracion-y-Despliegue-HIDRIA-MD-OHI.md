@@ -136,6 +136,8 @@ supabase secrets set R2_ACCOUNT_ID=... R2_ACCESS_KEY_ID=... R2_SECRET=... PSC_AP
 
 ## 5.2 Cliente PWA (Cloudflare Pages)
 
+> **P3 (2026-12-22):** el despliegue vigente es Cloudflare Worker con static assets; ver **§6.1**. Esta sección conserva el procedimiento histórico de Pages.
+
 ```bash
 cd app
 npm ci && npm run build            # dist/ con service worker + manifest
@@ -312,6 +314,53 @@ No se rotó ninguna clave en P0. La rotación se ejecuta al arranque del piloto 
 | Ejercicios | **Simulacro de restauración trimestral** (cargar backup en proyecto efímero y correr pgTAP + 3 E2E críticos) | — | Constancia archivada |
 
 Escenario pérdida de región Supabase: recrear proyecto en región alterna, restaurar backup + replicar R2, actualizar `VITE_SUPABASE_URL` y redesplegar Pages (dominio propio del cliente facilita el cambio sin tocar DNS de usuarios si se usa dominio propio para API vía gateway; en MVP basta con re-apuntar el proyecto).
+
+### 6.1 Despliegue de la PWA en Cloudflare Worker con static assets (P3 — 2026-12-22)
+
+**Desviación aprobada.** El despliegue de producción de la PWA deja de ser Cloudflare Pages clásico y pasa a un **Worker Git-connected de solo assets** llamado `hidria-ect`. Motivo: Cloudflare retiró el flujo Git clásico de Pages; la PWA es 100 % estática (build Vite + service worker + manifest) y un Worker de solo assets es funcionalmente equivalente. Decisión del Product Owner registrada el **2026-12-22**. El plan original de Pages (§5.2) queda como antecedente histórico; este apartado es el procedimiento vigente.
+
+**Configuración en el repositorio.** `app/wrangler.jsonc` (sin campo `main`, para Worker de solo assets):
+
+```jsonc
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "hidria-ect",
+  "compatibility_date": "2026-12-20",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  }
+}
+```
+
+- `name` idéntico al Worker creado por el PO en el dashboard: `hidria-ect`.
+- `assets.directory` relativo a `app/`: `./dist` (salida de `npm run build`).
+- `not_found_handling: single-page-application` es obligatorio para que las rutas profundas de React Router (p. ej. `/ivoh`) no devuelvan 404 al recargar.
+- `"main"` ausente: Worker de solo assets, sin script.
+- No hay `wrangler.toml`/`wrangler.json` en la raíz ni en `app/` que compitan; `.wrangler/` está ignorado por Git y `app/wrangler.jsonc` no está excluido.
+
+**Valores que configura el Product Owner en el dashboard de Cloudflare (solo nombres; los valores se capturan en el dashboard):**
+
+| Campo | Valor |
+|---|---|
+| Worker Git-connected | `hidria-ect` |
+| Deploy command | `cd app && npx wrangler deploy` |
+| Build command | `npm run build` (desde la raíz del repo; orquesta el workspace y genera `app/dist`) |
+| Build variable | `VITE_SUPABASE_URL` |
+| Build variable | `VITE_SUPABASE_ANON_KEY` |
+| Archivo de configuración | `app/wrangler.jsonc` (versionado) |
+
+Los valores de `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` los carga el PO como build variables del dashboard; **no se versionan en Git**. No se requieren secretos de Worker para este despliegue estático.
+
+**Checklist de verificación post-deploy:**
+
+1. La URL temporal del Worker (`*.workers.dev` u otra asignada por Cloudflare) responde **200** y sirve `index.html`.
+2. **Ruta profunda `/ivoh`** (recarga directa) responde **200** con el shell de la SPA, no 404; idem para otras rutas de React Router.
+3. **Service worker servido:** `GET /sw.js` responde **200** con JavaScript; el registro de PWA no falla en consola.
+4. **La app carga y redirige a login** con las build variables `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`; no aparecen errores de configuración de Supabase en consola.
+5. `manifest.webmanifest` y los assets de `app/dist` se sirven correctamente; no hay rutas de API confundidas con fallback SPA.
+
+**Evidencia local P3:** `app/wrangler.jsonc` válido (JSON parse OK); `npm run build` en la raíz success y `app/dist` con `index.html`, `sw.js`, `manifest.webmanifest`, `offline.html`; `cd app && npx wrangler deploy --dry-run` success (Wrangler 4.162.0: leyó 16 archivos de assets; sin bindings; salida `--dry-run: exiting now`). Ver `coding_team_report41.md`.
 
 ---
 
