@@ -1,7 +1,7 @@
 # HIDRIA-ECT — Informe de cierre R1: Runbook de Operación y documentación del perímetro
 
 **Fecha:** 2026-12-22 (America/Mexico_City)  
-**Rama:** `feat/R1-runbook-operacion` · **Base:** `main@46bfbd5` (P3 mergeado)  
+**Rama:** `feat/R1-runbook-operacion` · **Base:** `main@46bfbd5` (P3 mergeado) · **PR:** #144  
 **Alcance:** documentación operativa de producción del piloto; sin cambios en migraciones, `app/`, `supabase/functions/`, gates ni ADR. Sin secretos reales. `docs/02` intacto.
 
 ## 1. Resumen ejecutivo
@@ -10,7 +10,7 @@ Se elaboró el **Runbook de Operación de HIDRIA-ECT** para la producción del p
 
 **Opción elegida:** el runbook completo vive en **`docs/09-Runbook-de-Operacion-HIDRIA-ECT.md`**; **`docs/07` §7** es ahora el **resumen de una página** y punto de entrada, con enlace a `docs/09`. El rollback que antes era §7 se conserva como **§7.1**; no se renumeraron las secciones §8–§11.
 
-**Resultado:** el runbook cubre los 10 contenidos obligatorios, está escrito para ejecutarse sin conocimiento tácito, marca como **pendientes de confirmación PO** los datos que no están en el repositorio ni en la instrucción R1 y no contiene secretos. Se actualizó la cabecera/índice de `docs/07` (v1.1, 2026-12-22), se reubicaron 5.9.5/5.9.6/Estado de migraciones para que el documento sea coherente y se verificaron los enlaces internos de los documentos nuevos.
+**Resultado:** el runbook cubre los 10 contenidos obligatorios, está escrito para ejecutarse sin conocimiento tácito, marca como **pendientes de confirmación PO** los datos que no están en el repositorio ni en la instrucción R1 y no contiene secretos. Se actualizó la cabecera/índice de `docs/07` (v1.1, 2026-12-22), se reubicaron 5.9.5/5.9.6/Estado de migraciones para que el documento sea coherente y se verificaron los enlaces internos de los documentos nuevos. CI en success: run `51152008996` (8/8 jobs).
 
 ## 2. Opción elegida y justificación (§7 vs docs/09)
 
@@ -145,4 +145,5 @@ Los enlaces a archivos externos al repo no se comprueban como archivos locales; 
 | Sin secretos/migraciones/cambios funcionales; docs/02 intacto | Cumplido |
 | Cabecera/índice docs/07 actualizados | Cumplido (v1.1; índice; §7/§7.1) |
 | Enlaces internos verificados | Cumplido (0 rotos) |
-| Un solo PR; CI | Pendiente de cierre; se registra en el PR |
+| Un solo PR; CI | PR #144; CI en success: run `51152008996` (8/8 jobs) |
+| BD=61; sin migraciones/cambios funcionales; docs/02 intacto | Cumplido (`docs/02` SHA-256 `2A7B6F8888040990B109F580F6BE50F7F03BF7D9FF7B2299D7BD50BC85442CB5`) |
