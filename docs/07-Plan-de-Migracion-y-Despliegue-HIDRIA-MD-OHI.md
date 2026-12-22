@@ -1,6 +1,6 @@
 # HIDRIA — Plan de Migración y Despliegue
 
-## Documento v1.0 — Ecosistema de Circularidad Tecnológica (ECT) · Metodología MD-OHI
+## Documento v1.1 — Ecosistema de Circularidad Tecnológica (ECT) · Metodología MD-OHI
 
 ---
 
@@ -9,14 +9,29 @@
 | Campo | Valor |
 |---|---|
 | Documento | HIDRIA — Plan de migración y despliegue (ítem 6 del roadmap) |
-| Versión | 1.0 |
-| Fecha | 2026-11-08 |
-| Dependencias | `Arquitectura HIDRIA-ECT con MD-OHI v2.0.md` (§9 arquitectura técnica, §10 roadmap); `02-supabase_schema_hidria_mdohi.sql`; `03-seed_catalogos.sql`; addendum de privacidad (§12 del doc `06`); `04-Contratos-API-y-Tablas-de-Decision-HIDRIA-MD-OHI.md` (EF-01…EF-13); `05-Plan-de-Pruebas-HIDRIA-MD-OHI.md` (entornos, criterios de salida, CAP) |
-| Stack | Cliente **React 18 + TS + Vite como PWA** · núcleo **Supabase** (Postgres + RLS + Edge Functions + Realtime + Auth) · perímetro **Cloudflare** (DNS, CDN, WAF, Pages, R2) |
+| Versión | 1.1 |
+| Fecha | 2026-12-22 |
+| Dependencias | `Arquitectura HIDRIA-ECT con MD-OHI v2.0.md` (§9 arquitectura técnica, §10 roadmap); `02-supabase_schema_hidria_mdohi.sql`; `03-seed_catalogos.sql`; addendum de privacidad (§12 del doc `06`); `04-Contratos-API-y-Tablas-de-Decision-HIDRIA-MD-OHI.md` (EF-01…EF-13); `05-Plan-de-Pruebas-HIDRIA-MD-OHI.md` (entornos, criterios de salida, CAP); `09-Runbook-de-Operacion-HIDRIA-ECT.md` (runbook operativo de producción); `app/wrangler.jsonc` (Worker de static assets) |
+| Stack | Cliente **React 18 + TS + Vite como PWA** · núcleo **Supabase** (Postgres + RLS + Edge Functions + Realtime + Auth) · perímetro **Cloudflare** (DNS, CDN, WAF, Worker de static assets, R2) |
 | Audiencia | Equipo de agentes de IA / desarrollo / administración TI de la SDFI-SRHDS |
-| Alcance | Entornos, secuencia de despliegue por fases del roadmap, orden y estrategia de migraciones, runbooks de despliegue, CI/CD, respaldos y DR, rollback, monitoreo, costos y criterios de salida |
+| Alcance | Entornos, secuencia de despliegue por fases del roadmap, orden y estrategia de migraciones, runbooks de despliegue, CI/CD, respaldos y DR, runbook de operación de producción, rollback, monitoreo, costos y criterios de salida |
 
 ---
+
+## Índice del documento
+
+- 0. Control del documento
+- 1. Principios rectores
+- 2. Arquitectura de entornos
+- 3. Secuencia de despliegue por fases (alineada al roadmap §10)
+- 4. Migraciones y seeds
+- 5. Runbooks de despliegue (5.1–5.9)
+- 6. Respaldo, recuperación y continuidad (6.1 Worker de static assets)
+- 7. Runbook de Operación (producción piloto) — resumen; runbook completo en `docs/09`; rollback en 7.1
+- 8. Checklists operativos
+- 9. Monitoreo y alertas
+- 10. Costos de referencia
+- 11. Responsables y ventanas de despliegue
 
 # 1. Principios rectores
 
@@ -36,7 +51,7 @@
 | `piloto` | Proyecto Supabase del Programa | Cuenta CF de la SDFI: Pages `hidria`, R2 `hidria-reports` / `hidria-docs` | Build de rama `main` | Datos reales del Programa Piloto | Aceptación con equipo SDFI/UCI (CAP-01…04) |
 | `producción` (fase 4) | Mismo proyecto que piloto, escalado | Igual, con multi-equipo | Igual | Padrón estatal completo | Escalamiento estatal |
 
-**Aislamiento entre entornos:** un proyecto Supabase por entorno (nunca compartir base entre staging y piloto); secretos distintos por entorno (§9); el cliente obtiene la configuración por variables de entorno en build time (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) — la clave `service_role` **jamás** se empaqueta en el cliente.
+**Aislamiento entre entornos:** un proyecto Supabase por entorno (nunca compartir base entre staging y piloto); secretos distintos por entorno (§5.4); el cliente obtiene la configuración por variables de entorno en build time (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) — la clave `service_role` **jamás** se empaqueta en el cliente.
 
 **Ramas:** `main` (producción/piloto) ← `develop` (staging) ← ramas de función. Las migraciones SQL viven en `supabase/migrations/` con prefijo de fecha; los seeds en `supabase/seed.sql` (contenido de `03`) y el addendum de privacidad como migración fechada posterior.
 
@@ -174,7 +189,7 @@ npm ci && npm run build            # dist/ con service worker + manifest
 | Push a rama | Lint + build cliente + pgTAP en local CLI | Fallo = bloquea merge |
 | Merge a `develop` | Migraciones en staging + deploy EF + build Pages staging + contratos API + unitarias | Verde → disponible en staging |
 | Nightly | E2E completo (Playwright) contra staging | Reporte en repo |
-| Release a `main` (tag `vX.Y.Z`) | Mismas etapas contra piloto + tag de migración aplicada + backup previo (§7) | Verde + checklist §8 → disponible para el equipo |
+| Release a `main` (tag `vX.Y.Z`) | Mismas etapas contra piloto + tag de migración aplicada + backup previo (§7.1) | Verde + checklist §8 → disponible para el equipo |
 | Semanal | k6 (PER) en staging | Regresión > 20 % abre incidente |
 
 ---
@@ -304,6 +319,34 @@ No se rotó ninguna clave en P0. La rotación se ejecuta al arranque del piloto 
 - **Secretos remotos pendientes (no añadidos en P2):** EF-11 `BADGE_SIGNING_PRIVATE_KEY`, `BADGE_SIGNING_PUBLIC_KEY` (opcionales `BADGE_SIGNING_KID`, `BADGE_ISSUER`); EF-13 `PSC_PROVIDER`, `PSC_BASE_URL`, `PSC_ALLOWED_HOSTS`, `PSC_API_KEY` (solo para activación futura). `NOM151_ALLOW_MOCK` no existe ni debe añadirse.
 - Los valores viven en `.env` local/CI y en el gestor de secretos; no se versionan ni se imprimen. Los fixtures sintéticos de CI están excluidos de la guarda de secretos.
 
+### 5.9.5 Decisión de plan gratuito y continuidad
+
+**Decisión del Product Owner (2026-12-17):** el proyecto `zucalshlfcxejpukshxl` permanece en el **plan gratuito de Supabase** como producción del piloto. Se acepta el riesgo de **pausa por inactividad** del proyecto.
+
+**Mitigación acordada:**
+
+1. **Actividad programada semanal** en el proyecto (consulta/health autenticada o tarea supervisada de bajo impacto) para evitar la pausa por inactividad; no se cargan datos sintéticos ni se modifica el esquema.
+2. **Monitoreo del estado del proyecto** y alerta al equipo UCI/Coordinación; el estado se consulta por Management API. La restauración del proyecto ya fue probada en P0 (proyecto `INACTIVE` → `ACTIVE_HEALTHY`).
+3. **Revisión de plan como hito previo a escalar el piloto**: antes de ampliar el número de empresas o el padrón estatal, el PO revisa el plan contratado, backups/PITR, límites de conexión y la necesidad de un proyecto/staging dedicado.
+
+**Referencia:** acta de decisión del Product Owner; ver también `hidria_coding_team/reports/P0_verificacion_produccion.md` (restauración) y `P1_restauracion_supabase_local.md` (restauración oficial).
+
+### 5.9.6 Estado de despliegue EF-11/EF-13 (P2 — 2026-12-18)
+
+- **13/13 Edge Functions desplegadas.** EF-11 `ef-11-aula` **v3** y EF-13 `ef-13-nom151` **v6**, desplegadas desde `feat/P2-ef11-ef13`; EF-13 con `verify_jwt=false` para que el fail-closed 503 ocurra antes de auth; el resto de EF mantienen `verify_jwt=true` (EF-01/EF-02/EF-03/EF-04/EF-05/EF-06/EF-07/EF-08/EF-09/EF-10/EF-12).
+- **Sondas remotas (sin JWT, 2026-12-18):** `GET /functions/v1/ef-11-aula` → **401** `UNAUTHORIZED_NO_AUTH_HEADER`; `POST /functions/v1/ef-13-nom151/reports/{uuid}/sign-nom151` → **503** `FEATURE_DISABLED` (la ruta base `GET /functions/v1/ef-13-nom151` responde 404 de router, no es la sonda de contrato); `GET /functions/v1/ef-01-advance-phase` → **401**. Ninguna escribió datos.
+- **Flag remoto:** `NOM151_ENABLED=false` verificado por digest SHA-256; `NOM151_ALLOW_MOCK` ausente. No se añadieron secretos.
+- **Secretos faltantes para EF-11 (pendientes de autorización del PO):** `BADGE_SIGNING_PRIVATE_KEY`, `BADGE_SIGNING_PUBLIC_KEY`; opcionales `BADGE_SIGNING_KID` (default `k1`) y `BADGE_ISSUER` (default `https://hidria-staging.pages.dev`). Sin esas claves EF-11 autentica pero no puede firmar OB3; no se inventaron valores.
+- **Secretos faltantes para activación EF-13:** `PSC_PROVIDER`, `PSC_BASE_URL`, `PSC_ALLOWED_HOSTS`, `PSC_API_KEY` (ver §5.9.3.1); `NOM151_ALLOW_MOCK` no se añade.
+- **Validación local oficial:** run `50427084313` (workflow `P2 EF-11/EF-13`) en Supabase local: EF-11 examen 10 preguntas, calificación 100, OB3 ES256 verificada contra JWKS, una sola emisión; EF-13 503 con flag off y mock local con constancia, replay idempotente, compensación ok:false y sin PII; limpieza de fixtures (0 organizaciones/perfiles/documentos/firmas/intentos/insignias/sesiones; `audit_log` local inmutable y stack efímero destruido). El flag local se apagó al terminar; el remoto no se tocó.
+- **Evidencia:** `hidria_coding_team/reports/P2_despliegue_ef11_ef13.md`; reporte de cierre `coding_team_report40.md`.
+
+## Estado de migraciones (F3-03)
+
+- **BD=repo=61**; migraciones 57 (U1 banco IVOH), 58 (U2 EF-06 v2/gate R4), 59 (U3 candado checks R4), 60 (U4 aceptación TdR/ficha de acción/fuentes) y 61 (P1 restricción responsable_rol) forward-only; `docs/02` intacto.
+
+---
+
 # 6. Respaldo, recuperación y continuidad
 
 | Elemento | Estrategia | RPO | RTO |
@@ -364,11 +407,32 @@ Los valores de `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` los carga el PO co
 
 ---
 
-# 7. Rollback
+# 7. Runbook de Operación (producción piloto)
+
+> **Runbook completo:** [`docs/09-Runbook-de-Operacion-HIDRIA-ECT.md`](./09-Runbook-de-Operacion-HIDRIA-ECT.md). Esta sección es el **resumen de una página** y el punto de entrada desde el plan; el procedimiento operativo detallado, ejecutable paso a paso, se mantiene en `docs/09`. El rollback se conserva en **§7.1**.
+
+**Decisión editorial R1 (2026-12-22):** el runbook operativo se separó a `docs/09` porque reúne diez procedimientos con comandos, checklists y rutas de dashboard; mantenerlo dentro de este plan (que ya documenta fases, migraciones, respaldo y rollback) dificultaría su mantenimiento y lectura. Este plan conserva el resumen y la navegación.
+
+**Resumen operativo:**
+
+- **Arquitectura:** navegador → Cloudflare (DNS + WAF + CDN) → Worker `hidria-ect` (static assets de `app/dist` desde Git) → Supabase `zucalshlfcxejpukshxl` (Auth/Postgres/Storage/EF). Producción en **`https://app.hidriaect.com`**; respaldo **`https://hidria-ect.horacio-martinez.workers.dev`**; el apex `hidriaect.com` queda reservado para la página institucional y **no** se conecta al Worker.
+- **Despliegue:** build variables `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` (públicas/anon; **jamás** `service_role`); Build command `npm run build`; Deploy command `cd app && npx wrangler deploy` desde la raíz del monorepo; `app/wrangler.jsonc` con `not_found_handling: single-page-application`.
+- **Post-deploy:** `/` 200; `/ivoh` 200 (fallback SPA); `/sw.js` 200 `text/javascript`; login real redirige al panel; consola sin errores de Supabase.
+- **Dominio/SSL:** Workers & Pages → `hidria-ect` → Domains → Add Domain → `app`; SSL/TLS **Full (strict)**; Edge Certificates; nunca conectar el apex.
+- **Perímetro:** Bot Fight Mode ON; regla custom `HIDRIA - Bloqueo probes y rutas administrativas` (Block; probes y `TRACE`); rate limit `HIDRIA - Rate limit general app` (100 req/10 s, Block 10 s). El campo Host no existe en rate limiting; usar expression builder visual. Verificar `/.env` y `/wp-login.php` → 403 y eventos en Security → Analytics.
+- **Supabase:** `custom_access_token_hook` **ENABLED** apuntando a `public.custom_access_token_hook`; no desactivar (sin él el login falla por claims). Site URL `https://app.hidriaect.com`; redirects del dominio y de workers.dev. Alta operativa por invitación; bootstrap del primer administrador y SQL de `organizations`/`profiles` en `docs/09` §6.3. Rate limits de Auth por defecto.
+- **Respaldo:** línea base **m61**; snapshot `C:\Proyectos\hidria_backups\snapshot_produccion_base_m61_20261217.sql` (676,256 bytes; SHA-256 `8290b1523b206f2c5d5cad84d8df2f67508b99cbee9a5e598fddbaaaa34bf2b2`). Restauración con workflow **`P1 Restore (Supabase local oficial)`** (release asset `snapshot-m61-20261217`). Frecuencia: **antes de cada migración en producción y semanal**.
+- **Plan FREE:** riesgo de pausa por inactividad; mitigación con actividad semanal + monitoreo; reactivación documentada (incluida la restauración ya probada en P0); revisión de plan como hito previo a escalar el piloto.
+- **Seguridad:** prohibición absoluta de `service_role` en frontend/build; rotación de claves según **§5.9.3.2**; `PSC_*` son placeholders pendientes de contrato; `NOM151_ALLOW_MOCK` no se añade en producción.
+- **Monitoreo:** Security → Analytics (WAF/eventos), Supabase Logs (Auth/Postgres/API/EF), estado del proyecto para pausa, certificados y respaldos. Destinos de alerta y responsables de guardia: **pendientes de confirmación PO**.
+
+**Diagnóstico rápido:** login con “claims inválidos” → revisar hook, perfil y organización; `/ivoh` 404 → revisar `app/wrangler.jsonc` y redeploy; 403 legítimo → revisar regla WAF/evento antes de desactivar; proyecto `INACTIVE` → reactivar y verificar; EF-13 503 → comportamiento esperado con `NOM151_ENABLED=false`; EF-11 sin OB3 → faltan `BADGE_SIGNING_*` (pendiente PO).
+
+## 7.1 Rollback
 
 1. **Migraciones:** forward-only; el rollback es *restore* del backup previo al release (§6) más una migración correctiva si el daño es de datos. Por eso **todo release a `main` exige backup verificado** (automático en pipeline).
 2. **Edge Functions:** redeploy del tag anterior (`supabase functions deploy` desde el commit previo); las EF son stateless.
-3. **Cliente Pages:** Pages conserva despliegues anteriores; rollback = re-asignar el despliegue anterior (instantáneo).
+3. **Cliente (Worker de static assets):** usar las versiones/deployments del Worker en Cloudflare; rollback = promover la versión anterior. Pages queda como antecedente histórico (§5.2) y no es el despliegue vigente.
 4. **Feature flags:** EF-13 y M13 viajan detrás de flags; desactivar no requiere redeploy.
 5. **Corte de datos del piloto (Fase 2.3):** reversible durante la primera semana (diagnósticos aún en fase 1); pasado ese punto, los ajustes se hacen como reprogramación documentada (EF-12), nunca borrando capturas.
 
@@ -420,28 +484,3 @@ Ventanas: despliegues a piloto en horario hábil acordado (martes/jueves, ≤ 30
 
 *Fin del plan. La ejecución real de cada runbook queda registrada (quién, cuándo, evidencia) en el registro de despliegues del repo; este documento se actualiza cuando cambie el stack o los proveedores.*
 
-### 5.9.5 Decisión de plan gratuito y continuidad
-
-**Decisión del Product Owner (2026-12-17):** el proyecto `zucalshlfcxejpukshxl` permanece en el **plan gratuito de Supabase** como producción del piloto. Se acepta el riesgo de **pausa por inactividad** del proyecto.
-
-**Mitigación acordada:**
-
-1. **Actividad programada semanal** en el proyecto (consulta/health autenticada o tarea supervisada de bajo impacto) para evitar la pausa por inactividad; no se cargan datos sintéticos ni se modifica el esquema.
-2. **Monitoreo del estado del proyecto** y alerta al equipo UCI/Coordinación; el estado se consulta por Management API. La restauración del proyecto ya fue probada en P0 (proyecto `INACTIVE` → `ACTIVE_HEALTHY`).
-3. **Revisión de plan como hito previo a escalar el piloto**: antes de ampliar el número de empresas o el padrón estatal, el PO revisa el plan contratado, backups/PITR, límites de conexión y la necesidad de un proyecto/staging dedicado.
-
-**Referencia:** acta de decisión del Product Owner; ver también `hidria_coding_team/reports/P0_verificacion_produccion.md` (restauración) y `P1_restauracion_supabase_local.md` (restauración oficial).
-
-### 5.9.6 Estado de despliegue EF-11/EF-13 (P2 — 2026-12-18)
-
-- **13/13 Edge Functions desplegadas.** EF-11 `ef-11-aula` **v3** y EF-13 `ef-13-nom151` **v6**, desplegadas desde `feat/P2-ef11-ef13`; EF-13 con `verify_jwt=false` para que el fail-closed 503 ocurra antes de auth; el resto de EF mantienen `verify_jwt=true` (EF-01/EF-02/EF-03/EF-04/EF-05/EF-06/EF-07/EF-08/EF-09/EF-10/EF-12).
-- **Sondas remotas (sin JWT, 2026-12-18):** `GET /functions/v1/ef-11-aula` → **401** `UNAUTHORIZED_NO_AUTH_HEADER`; `POST /functions/v1/ef-13-nom151/reports/{uuid}/sign-nom151` → **503** `FEATURE_DISABLED` (la ruta base `GET /functions/v1/ef-13-nom151` responde 404 de router, no es la sonda de contrato); `GET /functions/v1/ef-01-advance-phase` → **401**. Ninguna escribió datos.
-- **Flag remoto:** `NOM151_ENABLED=false` verificado por digest SHA-256; `NOM151_ALLOW_MOCK` ausente. No se añadieron secretos.
-- **Secretos faltantes para EF-11 (pendientes de autorización del PO):** `BADGE_SIGNING_PRIVATE_KEY`, `BADGE_SIGNING_PUBLIC_KEY`; opcionales `BADGE_SIGNING_KID` (default `k1`) y `BADGE_ISSUER` (default `https://hidria-staging.pages.dev`). Sin esas claves EF-11 autentica pero no puede firmar OB3; no se inventaron valores.
-- **Secretos faltantes para activación EF-13:** `PSC_PROVIDER`, `PSC_BASE_URL`, `PSC_ALLOWED_HOSTS`, `PSC_API_KEY` (ver §5.9.3.1); `NOM151_ALLOW_MOCK` no se añade.
-- **Validación local oficial:** run `50427084313` (workflow `P2 EF-11/EF-13`) en Supabase local: EF-11 examen 10 preguntas, calificación 100, OB3 ES256 verificada contra JWKS, una sola emisión; EF-13 503 con flag off y mock local con constancia, replay idempotente, compensación ok:false y sin PII; limpieza de fixtures (0 organizaciones/perfiles/documentos/firmas/intentos/insignias/sesiones; `audit_log` local inmutable y stack efímero destruido). El flag local se apagó al terminar; el remoto no se tocó.
-- **Evidencia:** `hidria_coding_team/reports/P2_despliegue_ef11_ef13.md`; reporte de cierre `coding_team_report40.md`.
-
-## Estado de migraciones (F3-03)
-
-- **BD=repo=61**; migraciones 57 (U1 banco IVOH), 58 (U2 EF-06 v2/gate R4), 59 (U3 candado checks R4), 60 (U4 aceptación TdR/ficha de acción/fuentes) y 61 (P1 restricción responsable_rol) forward-only; `docs/02` intacto.
