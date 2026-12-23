@@ -1,4 +1,7 @@
-import { test, type Page, type Route } from '@playwright/test';
+import { test, expect, type Page, type Route } from '@playwright/test';
+import { createServer } from 'node:http';
+import { existsSync, readFileSync } from 'node:fs';
+import { extname, resolve } from 'node:path';
 import { AUTH_STORAGE_KEY, DIAGNOSTIC_ID, ORG_ID, sessionFor } from './support/session';
 
 /**
@@ -317,5 +320,176 @@ test.describe('Guía del Usuario — capturas sintéticas', () => {
     await page.goto(`/ivoh/${DIAGNOSTIC_ID}`);
     await page.waitForTimeout(1600);
     await page.screenshot({ path: `${OUT}/guia-20-post-r4.png`, fullPage: false });
+  });
+
+  test('captura PWA instalación (guia-21)', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await mockInstitutional(page);
+    await page.addInitScript(
+      ({ key, value }) => window.localStorage.setItem(key, value),
+      { key: AUTH_STORAGE_KEY, value: JSON.stringify(sessionFor(CLAIMS)) },
+    );
+    await page.goto('/acerca');
+    const section = page.locator('section[aria-labelledby="instalar-titulo"]');
+    await expect(section).toBeVisible();
+
+    // Simula el evento nativo de Chrome sin instalar nada; la app lo captura y
+    // habilita el botón real «Instalar HIDRIA» (no se inyecta HTML).
+    await page.evaluate(() => {
+      const event = new Event('beforeinstallprompt', { cancelable: true });
+      Object.defineProperty(event, 'prompt', { value: async () => undefined });
+      Object.defineProperty(event, 'userChoice', {
+        value: Promise.resolve({ outcome: 'accepted' }),
+      });
+      window.dispatchEvent(event);
+    });
+
+    await expect(page.locator('[data-install-state="available"]')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Instalar HIDRIA' })).toBeEnabled();
+    await expect(section).toContainText('Preparar almacenamiento sin conexión');
+    await section.screenshot({ path: `${OUT}/guia-21-pwa-install.png` });
+  });
+
+  test('captura PWA actualización (guia-22)', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await mockInstitutional(page);
+    await page.addInitScript(
+      ({ key, value }) => window.localStorage.setItem(key, value),
+      { key: AUTH_STORAGE_KEY, value: JSON.stringify(sessionFor(CLAIMS)) },
+    );
+
+    // Se intentó `page.route('**/sw.js')`, pero Playwright no intercepta el fetch del
+    // Service Worker al comprobar actualización. Técnica estable: servidor estático
+    // temporal sobre `app/dist` que sirve una copia de `sw.js` con bytes distintos;
+    // la app sigue registrando y detectando el SW real (el banner lo renderiza la app).
+    const distDir = resolve(process.cwd(), 'app/dist');
+    const originalSw = readFileSync(resolve(distDir, 'sw.js'), 'utf8');
+    let swBody = originalSw;
+    const mime: Record<string, string> = {
+      '.html': 'text/html; charset=utf-8',
+      '.js': 'application/javascript; charset=utf-8',
+      '.mjs': 'application/javascript; charset=utf-8',
+      '.css': 'text/css; charset=utf-8',
+      '.json': 'application/json; charset=utf-8',
+      '.webmanifest': 'application/manifest+json',
+      '.svg': 'image/svg+xml',
+      '.png': 'image/png',
+      '.ico': 'image/x-icon',
+      '.woff2': 'font/woff2',
+    };
+    const server = createServer((request, response) => {
+      const pathname = decodeURIComponent(new URL(request.url ?? '/', 'http://127.0.0.1').pathname);
+      if (pathname === '/sw.js') {
+        response.writeHead(200, {
+          'content-type': 'application/javascript; charset=utf-8',
+          'cache-control': 'no-store',
+          'service-worker-allowed': '/',
+        });
+        response.end(swBody);
+        return;
+      }
+      const filePath = resolve(distDir, `.${pathname}`);
+      const isFile = existsSync(filePath) && pathname !== '/';
+      const target = isFile ? filePath : resolve(distDir, 'index.html');
+      response.writeHead(200, {
+        'content-type': mime[extname(target)] ?? 'application/octet-stream',
+        'cache-control': 'no-store',
+      });
+      response.end(readFileSync(target));
+    });
+    await new Promise<void>((resolveListen) => server.listen(0, '127.0.0.1', resolveListen));
+    const address = server.address();
+    const port = typeof address === 'object' && address ? address.port : 0;
+    const baseUrl = `http://127.0.0.1:${port}`;
+
+    try {
+      await page.goto(baseUrl);
+      await page.evaluate(async () => {
+        await navigator.serviceWorker.ready;
+      });
+
+      swBody = `${originalSw}\n// e2e-guia-22 synthetic update ${Date.now()}\n`;
+      await page.evaluate(async () => {
+        const registration = await navigator.serviceWorker.ready;
+        await registration.update();
+      });
+
+      const banner = page.locator('[data-pwa-update="true"]');
+      await expect(banner).toContainText('Hay una versión nueva de HIDRIA', { timeout: 15000 });
+      await expect(banner).toContainText('Actualizar ahora');
+      await expect(banner).toContainText('Después');
+      await page.screenshot({ path: `${OUT}/guia-22-pwa-update.png`, fullPage: false });
+      test.info().annotations.push({
+        type: 'pwa-update-technique',
+        description: 'proxy estático temporal sobre app/dist con /sw.js de bytes distintos + registration.update()',
+      });
+    } finally {
+      await new Promise<void>((resolveClose) => server.close(() => resolveClose()));
+    }
+  });
+
+  test('captura notificaciones abiertas (guia-23)', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await mockInstitutional(page);
+    const notifications = [
+      {
+        id: 3,
+        kind: 'hito',
+        payload: { title: 'Fase 4 iniciada', body: 'El diagnóstico avanzó a la fase de cartera y plan.' },
+        read_at: null,
+        created_at: '2026-12-18T15:30:00Z',
+      },
+      {
+        id: 2,
+        kind: 'validacion',
+        payload: { title: 'BHE validado en R3', body: 'El balance hídrico quedó validado; el gate F5 está desbloqueado.' },
+        read_at: null,
+        created_at: '2026-12-18T12:10:00Z',
+      },
+      {
+        id: 1,
+        kind: 'firma',
+        payload: { title: 'Reporte R1 emitido', body: 'El Reporte de Diagnóstico está listo para descarga.' },
+        read_at: null,
+        created_at: '2026-12-18T09:00:00Z',
+      },
+    ];
+    await page.route('**/rest/v1/notifications**', (route) => {
+      const method = route.request().method();
+      const headers = {
+        'access-control-allow-origin': '*',
+        'access-control-expose-headers': 'content-range',
+        'content-range': '0-2/3',
+      };
+      if (method === 'HEAD') {
+        return route.fulfill({ status: 200, headers, body: '' });
+      }
+      if (method === 'GET') {
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          headers,
+          body: JSON.stringify(notifications),
+        });
+      }
+      return route.fulfill({ status: 200, contentType: 'application/json', headers, body: '[]' });
+    });
+    await page.addInitScript(
+      ({ key, value }) => {
+        window.localStorage.setItem(key, value);
+        window.localStorage.setItem('hidria:pwa-offline-ready-ack', '1');
+      },
+      { key: AUTH_STORAGE_KEY, value: JSON.stringify(sessionFor(CLAIMS)) },
+    );
+    await page.goto('/');
+    await expect(page.getByTestId('notifications')).toBeVisible();
+    await expect(page.getByTestId('notifications-unread')).toHaveText('3');
+    await page.getByTestId('notifications-summary').click();
+    const panel = page.getByTestId('notifications-panel');
+    await expect(panel).toBeVisible();
+    await expect(page.getByTestId('notification-3')).toContainText('Fase 4 iniciada');
+    await expect(page.getByTestId('notification-2')).toContainText('BHE validado en R3');
+    await expect(page.getByTestId('notification-1')).toContainText('Reporte R1 emitido');
+    await page.screenshot({ path: `${OUT}/guia-23-notificaciones.png`, fullPage: false });
   });
 });
