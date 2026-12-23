@@ -1208,7 +1208,7 @@ Supabase Auth ── custom_access_token_hook ──► Postgres (RLS 51 tablas)
 
 | Migraciones | `supabase/migrations/*.sql` (56) |
 
-| Guía del Usuario | `docs/guia_usuario/HIDRIA_Guia_Usuario_v1.0.docx` |
+| Guía del Usuario | `docs/guia_usuario/HIDRIA_Guia_Usuario_v1.2.docx` |
 
 | Snapshot | fuera de Git: `C:\Proyectos\hidria_backups\snapshot_pre_piloto_2026-12-05.sql` |
 
