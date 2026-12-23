@@ -1,6 +1,7 @@
 # HIDRIA-ECT — Runbook de Operación (producción piloto)
 
-**Documento:** 09 · **Versión:** 1.0 · **Fecha:** 2026-12-22  
+**Documento:** 09 · **Versión:** 1.1 · **Fecha:** 2026-12-23  
+**Cambio v1.1:** §2.4 documenta el check externo de preview builds de Cloudflare en PRs y su tratamiento; sin cambios de Worker ni de configuración.  
 **Entorno:** producción del piloto (SDFI · SRHDS · UCI)  
 **Proyecto Supabase:** `zucalshlfcxejpukshxl` (us-east-1, PostgreSQL 17, plan FREE)  
 **Aplicación:** `https://app.hidriaect.com` · **Respaldo:** `https://hidria-ect.horacio-martinez.workers.dev`  
@@ -126,6 +127,18 @@
 **Validación local antes del PR (sin desplegar):** `npm run build` en la raíz; `cd app && npx wrangler deploy --dry-run`. El dry-run no requiere autenticación de Cloudflare y debe leer los assets de `app/dist` y terminar sin publicar (evidencia P3 en `coding_team_report41.md`). No usar el dry-run como sustituto del checklist post-deploy.
 
 **Prohibición:** no ejecutar `wrangler deploy` desde la raíz, no añadir `service_role` a las build variables y no versionar `app/dist`, `.wrangler/` ni archivos `.env`.
+
+### 2.4 Preview builds de Cloudflare en PRs (check externo, no bloqueante)
+
+El check **`Workers Builds: hidria-ect`** lo publica la GitHub App de Cloudflare, **no un workflow de este repositorio**. Desde que el Worker quedó Git-connected (PR #143), Cloudflare crea un preview build por cada rama/PR distinto de `main`, aunque el PR sea documental o no modifique `app/`. Por eso el check aparece también en PRs como #143, #144 y #145.
+
+**Por qué falla.** `app/wrangler.jsonc` es un Worker de solo assets y no incluye un bloque `previews`. En ramas no productivas, Workers Builds ejecuta `npx wrangler preview`; sin el bloque `previews`, ese comando falla con un error de configuración. El preview ignora además el root y los watch paths del Worker, así que también se dispara en cambios solo documentales. No es un fallo de `npm run build`, del Worker de producción ni de la CI de GitHub Actions. El log del build no es accesible desde el repositorio con las credenciales de Wrangler disponibles; la conclusión se sostiene en la configuración versionada, en el historial de checks (#143, #144 y #145 con preview en `failure`) y en el comportamiento documentado de Workers Builds ([issue de Cloudflare](https://github.com/cloudflare/developer-platform/issues/75)).
+
+**Qué no hacer.** No añadir el bloque `previews` ni modificar `app/wrangler.jsonc` en un PR documental: habilitaría despliegues de preview no autorizados y está fuera del alcance del Worker de solo assets. No ejecutar `wrangler preview` desde local.
+
+**Cómo tratarlo.** El check de preview **puede ignorarse** en PRs documentales y, en general, mientras no se requiera un preview; no bloquea el merge. La compuerta del repositorio es la CI de GitHub Actions (8/8 jobs) y el despliegue de producción se valida con el build de `main` y los checklists §2.3 y §3. La lógica `docs-only` de `.github/workflows/ci.yml` y `scripts/ci/docs-only.sh` no puede omitir este check porque es externo a Actions.
+
+**Para eliminar el ruido (decisión PO, fuera de este cambio):** deshabilitar los preview builds de `hidria-ect` en Cloudflare (Workers & Pages → hidria-ect → Settings → Builds → Branch control/Previews, según la UI vigente) o, si el PO decide habilitar previews reales, agregar el bloque `previews` en un PR separado y con autorización. Hasta esa decisión, el fallo del preview es esperado y no afecta producción.
 
 ---
 
@@ -473,6 +486,7 @@ curl -sS -o /dev/null -w 'waf /.env -> %{http_code}\\n' https://app.hidriaect.co
 7. **Versionado/lifecycle y respaldo de R2**; el snapshot de Postgres no incluye R2.
 8. Confirmación de que `app.hidriaect.com` está agregado y activo en Cloudflare, y política de exposición de la URL temporal `workers.dev`.
 9. Ruta de callback/redirect adicional si la invitación o recuperación la requieren.
+10. Preview builds de Cloudflare: definir si se deshabilitan para `hidria-ect` o si se autoriza un bloque `previews` en un PR separado; mientras tanto, el check de preview en PRs no bloquea.
 
 ---
 
